@@ -11,34 +11,34 @@ class DruglandingList(ListAPIView):
         serializer_class = DruglandingSerializer
         #pagination_class = DrugResultPagination
         filter_backends  = (DatatablesFilterBackend,DjangoFilterBackend,)
-        filter_fields    = ('number','drug','tool','netzoo','netzooRel','tfs','genes','samples','nnets','nsamples','avgtftar','avggenetar','moa','indication')
+        filterset_fields = ('number','drug','tool','netzoo','netzooRel','tfs','genes','samples','nnets','nsamples','avgtftar','avggenetar','moa','indication')
 
 class TissuelandingList(ListAPIView):
         queryset         = Tissuelanding.objects.all()
         serializer_class = TissuelandingSerializer
         filter_backends  = (DatatablesFilterBackend,DjangoFilterBackend,)
-        filter_fields    = ('tissue','tool','netzoo','netzooRel','tfs','genes','samples')
+        filterset_fields = ('tissue','tool','netzoo','netzooRel','tfs','genes','samples')
 
 class CancerlandingList(ListAPIView):
         queryset         = Cancerlanding.objects.all()
         serializer_class = CancerlandingSerializer
         filter_backends  = (DatatablesFilterBackend,DjangoFilterBackend,)
-        filter_fields    = ('cancer','tool','netzoo','netzooRel','tfs','genes','samples')
+        filterset_fields = ('cancer','tool','netzoo','netzooRel','tfs','genes','samples')
 
 class GenelandingList(ListAPIView):
         queryset         = Genelanding.objects.all()
         serializer_class = GenelandingSerializer
         filter_backends  = (DatatablesFilterBackend,DjangoFilterBackend,)
-        filter_fields    = ('pr_gene_id','pr_gene_symbol','pr_gene_title','pr_is_lm','pr_is_bing')
+        filterset_fields = ('pr_gene_id','pr_gene_symbol','pr_gene_title','pr_is_lm','pr_is_bing')
 
 class GobplandingList(ListAPIView):
         queryset         = Gobp.objects.all()
         serializer_class = GobplandingSerializer
         filter_backends  = (DatatablesFilterBackend,DjangoFilterBackend,)
-        filter_fields    = ('idd','term','goid','genelist')
+        filterset_fields = ('idd','term','goid','genelist')
 
 class GwaslandingList(ListAPIView):
         queryset         = Gwascata.objects.all()
         serializer_class = GwaslandingSerializer
         filter_backends  = (DatatablesFilterBackend,DjangoFilterBackend,)
-        filter_fields    = ('idd','term','genelist')
+        filterset_fields = ('idd','term','genelist')

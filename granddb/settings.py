@@ -134,7 +134,7 @@ TIME_ZONE = 'UTC'
 
 USE_I18N = True
 
-USE_L10N = True
+USE_L10N = True  # only read by Django < 5.0; localization is always on since 5.0
 
 USE_TZ = True
 
@@ -148,6 +148,11 @@ STATICFILES_DIRS = [
 	os.path.join(BASE_DIR, 'static')
 ]
 #STATIC_ROOT=os.path.join(BASE_DIR, 'static')
+
+# Since Django 4.0, a POST is rejected unless its Origin header matches the scheme and host Django sees.
+# Behind nginx, Django sees https only through the X-Forwarded-Proto header (sent by nginx's
+# proxy_params, trusted by gunicorn on a unix socket); listing the origins keeps forms working without it.
+CSRF_TRUSTED_ORIGINS = ['https://grand.networkmedicine.org', 'https://www.grand.networkmedicine.org']
 
 EMAIL_BACKEND       = 'django.core.mail.backends.smtp.EmailBackend'
 EMAIL_USE_TLS       = True
@@ -167,6 +172,10 @@ REST_FRAMEWORK = {
     'PAGE_SIZE': 50,
 }
 
+# drf-yasg: schema renderers use format names without a leading dot (the site only uses
+# /swagger/ and /redoc/, which are unaffected).
+SWAGGER_USE_COMPAT_RENDERERS = False
+
 # Release shown on the home page, in the footer and in the changelog.
 # Bump both when deploying a new version (and tag the commit on GitHub).
 GRAND_VERSION = '1.8.0'
@@ -178,3 +187,8 @@ SITE_NOTICE = {
     'text': 'the data migration is complete.',
     'date': datetime.date(2026, 12, 17),
 }
+
+# Per-server settings that are not tracked by git: granddb/local_settings.py can override
+# DEBUG and ALLOWED_HOSTS (production: DEBUG = False and the site's host names).
+DEBUG = getattr(local_settings, 'DEBUG', DEBUG)
+ALLOWED_HOSTS = getattr(local_settings, 'ALLOWED_HOSTS', ALLOWED_HOSTS)

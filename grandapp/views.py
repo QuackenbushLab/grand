@@ -51,6 +51,16 @@ import mygene
 import networkx as nx #for network analysis
 mg = mygene.MyGeneInfo()
 
+def _set_first_column_name(df, name):
+    """Rename the first column of df, whatever its current name."""
+    df.columns = [name] + list(df.columns[1:])
+
+def _add_edge_labels(nodes, edges):
+    """Add the labels of each edge's source and target nodes (one-element lists, shown on hover)."""
+    labels = dict(zip(nodes['id'], nodes['label']))
+    edges['sourcelabel'] = pd.Series([[labels[i]] for i in edges['from']], index=edges.index, dtype=object)
+    edges['targetlabel'] = pd.Series([[labels[i]] for i in edges['to']], index=edges.index, dtype=object)
+
 # For monitoring in Aviator
 def aviator_api(request):
     if "input" in request.GET:
@@ -196,14 +206,14 @@ def networksagg(request,slug):
                 deDf = deDf.mean(axis=1)
             df.index.name='TF'
             df,found,ngwas,ngenesfound=selectgenes(df,tfgenesel,geneform,tfform,goform,gwasform)
-            df=df.stack().reset_index().rename(columns={'TF':'source','level_1':'target', 0:'value'})
+            df=df.stack().dropna().reset_index().rename(columns={'TF':'source','level_1':'target', 0:'value'})
             if edgetargeting == 'on':
                 object_key,ew1,ew2,ew3,ew4,attr1,attr2,attr3,attr4,attr11,attr12,attr13,attr14,mid,fid=mapObjectkey(slug,modality='motif',sex=attr2)
                 motif=fetchNetwork(object_key,how='motif')
                 motif=motif[motif['value'] >0]
                 df = pd.merge(df, motif, how ='left', on =['source', 'target'])
                 df.columns=['source','target','value','dashes']
-                df['dashes'] = df['dashes'].fillna(False)
+                df['dashes'] = df['dashes'].astype(object).fillna(False)
             if absval == 'on':
                 df['sigval']=df['value']
                 df['value'] =np.abs(df['value'])
@@ -226,8 +236,8 @@ def networksagg(request,slug):
                 nodes['value'] = deDfmean
                 bb1  = np.intersect1d(b1,deDf.index)
                 bb2  = np.intersect1d(b2,deDf.index)
-                indInter = np.in1d(nodes['label'], np.concatenate((bb1,bb2)))
-                nodes['value'][indInter] = np.concatenate((deDf[bb1],deDf[bb2]))
+                indInter = np.isin(nodes['label'], np.concatenate((bb1,bb2)))
+                nodes.loc[indInter, 'value'] = np.concatenate((deDf[bb1],deDf[bb2]))
                 bb1,bb2,deDf=[],[],[]
             if dt=='dtt':
                 tff=(tftar[b1] - np.min(tftar[b1]))/(np.max(tftar[b1]) - np.min(tftar[b1]))
@@ -238,10 +248,10 @@ def networksagg(request,slug):
             edges['to']    = np.max(c1)+1+c2
             edges['color'] = 'green'
             if absval == 'on':
-                edges['color'][df.sigval < 0] = 'red'
+                edges.loc[(df.sigval < 0).to_numpy(), 'color'] = 'red'
                 edges['dispval'] = edges['sigval']
             elif absval == False:
-                edges['color'][df.value < 0] = 'red'
+                edges.loc[(df.value < 0).to_numpy(), 'color'] = 'red'
                 edges['dispval'] = edges['value']
             if brd==False:
                 edges['dispval'] = 1
@@ -289,13 +299,7 @@ def networksagg(request,slug):
                 except:
                     print('gene not found')
             nodes['title'] = titlearray
-            edges['sourcelabel']=''
-            edges['targetlabel']=''
-            for i in range(edges.shape[0]):
-                a,b,c = np.intersect1d(nodes['id'], edges['from'].iloc[i], return_indices=True)
-                edges['sourcelabel'].iloc[i]=nodes['label'].iloc[b].values
-                a,b,c = np.intersect1d(nodes['id'], edges['to'].iloc[i], return_indices=True)
-                edges['targetlabel'].iloc[i]=nodes['label'].iloc[b].values
+            _add_edge_labels(nodes, edges)
             nodes=nodes.to_json(orient='records')
             edges=edges.to_json(orient='records')
             form.save()
@@ -371,7 +375,7 @@ def netcomp(request,slug):
                 genetar= df.sum(axis=0)
             df.index.name='TF'
             df,found,ngwas,ngenesfound=selectgenes(df,tfgenesel,geneform,tfform,goform,gwasform)
-            df=df.stack().reset_index().rename(columns={'TF':'source','level_1':'target', 0:'value'})
+            df=df.stack().dropna().reset_index().rename(columns={'TF':'source','level_1':'target', 0:'value'})
             if edgetargeting == 'on':
                 object_key='tissues/motif/tissues_motif.txt'
                 motif=fetchNetwork(object_key,how='motif')
@@ -401,8 +405,8 @@ def netcomp(request,slug):
                 nodes['value'] = deDfmean
                 bb1  = np.intersect1d(b1,deDf.index)
                 bb2  = np.intersect1d(b2,deDf.index)
-                indInter = np.in1d(nodes['label'], np.concatenate((bb1,bb2)))
-                nodes['value'][indInter] = np.concatenate((deDf[bb1],deDf[bb2]))
+                indInter = np.isin(nodes['label'], np.concatenate((bb1,bb2)))
+                nodes.loc[indInter, 'value'] = np.concatenate((deDf[bb1],deDf[bb2]))
                 bb1,bb2,deDf=[],[],[]
             if dt=='dtt':
                 tff=(tftar[b1] - np.min(tftar[b1]))/(np.max(tftar[b1]) - np.min(tftar[b1]))
@@ -413,10 +417,10 @@ def netcomp(request,slug):
             edges['to']    = np.max(c1)+1+c2
             edges['color'] = 'green'
             if absval == 'on':
-                edges['color'][df.sigval < 0] = 'red'
+                edges.loc[(df.sigval < 0).to_numpy(), 'color'] = 'red'
                 edges['dispval'] = edges['sigval']
             elif absval == False:
-                edges['color'][df.value < 0] = 'red'
+                edges.loc[(df.value < 0).to_numpy(), 'color'] = 'red'
                 edges['dispval'] = edges['value']
             if brd==False:
                 edges['dispval'] = 1
@@ -465,13 +469,7 @@ def netcomp(request,slug):
                 except:
                     print('gene not found')
             nodes['title'] = titlearray
-            edges['sourcelabel']=''
-            edges['targetlabel']=''
-            for i in range(edges.shape[0]):
-                a,b,c = np.intersect1d(nodes['id'], edges['from'].iloc[i], return_indices=True)
-                edges['sourcelabel'].iloc[i]=nodes['label'].iloc[b].values
-                a,b,c = np.intersect1d(nodes['id'], edges['to'].iloc[i], return_indices=True)
-                edges['targetlabel'].iloc[i]=nodes['label'].iloc[b].values
+            _add_edge_labels(nodes, edges)
             nodes=nodes.to_json(orient='records')
             edges=edges.to_json(orient='records')
             form.save()
@@ -572,7 +570,7 @@ def ownnet(request,slug):
             df,found,ngwas,ngenesfound=selectgenes(df,tfgenesel,geneform,tfform,goform,gwasform)
             # Rename then name of the index column
             df.index.name='TF'
-            df=df.stack().reset_index().rename(columns={'TF':'source','level_1':'target', 0:'value'})
+            df=df.stack().dropna().reset_index().rename(columns={'TF':'source','level_1':'target', 0:'value'})
             if absval == 'on':
                 df['sigval']=df['value']
                 df['value'] =np.abs(df['value'])
@@ -620,10 +618,10 @@ def ownnet(request,slug):
             edges['to']    = np.max(c1)+1+c2
             edges['color'] = 'green'
             if absval == 'on':
-                edges['color'][df.sigval < 0] = 'red'
+                edges.loc[(df.sigval < 0).to_numpy(), 'color'] = 'red'
                 edges['dispval'] = edges['sigval']
             elif absval == False:
-                edges['color'][df.value < 0] = 'red'
+                edges.loc[(df.value < 0).to_numpy(), 'color'] = 'red'
                 edges['dispval'] = edges['value']
             print(brd)
             if brd==False:
@@ -673,13 +671,7 @@ def ownnet(request,slug):
                 except:
                     print('gene not found')
             nodes['title'] = titlearray
-            edges['sourcelabel']=''
-            edges['targetlabel']=''
-            for i in range(edges.shape[0]):
-                a,b,c = np.intersect1d(nodes['id'], edges['from'].iloc[i], return_indices=True)
-                edges['sourcelabel'].iloc[i]=nodes['label'].iloc[b].values
-                a,b,c = np.intersect1d(nodes['id'], edges['to'].iloc[i], return_indices=True)
-                edges['targetlabel'].iloc[i]=nodes['label'].iloc[b].values
+            _add_edge_labels(nodes, edges)
             nodes=nodes.to_json(orient='records')
             edges=edges.to_json(orient='records')
             seconds2 = time.time()
@@ -773,8 +765,8 @@ def drugtarg(request,slug):
             dfgene=fetchNetwork(object_keygene, how='sig')
             genetarscore, found, ngwas, ngenesfound        = computetargeting(dfgene,absvaltar,topbottomtar,nedgestar,'gene',tfgeneseltar,geneformtar,goformtar,gwasformtar,modality='precompute')
             tftarscore, foundslug, ngwasslug, ngenesfoundslug  = computetargeting(dftf,absvaltartf,topbottomtartf,nedgestartf,'tf',tfgeneseltar,geneformtar,goformtar,gwasformtar,modality='precompute')
-            tftarscore.columns.values[0]  = 'TF'
-            genetarscore.columns.values[0]= 'index'
+            _set_first_column_name(tftarscore, 'TF')
+            _set_first_column_name(genetarscore, 'index')
             upgenes     = genetarscore[genetarscore['tar'] > 0]
             downgenes   = genetarscore[genetarscore['tar'] < 0]
             upgenestf   = tftarscore[tftarscore['tar'] > 0]
@@ -864,8 +856,8 @@ def taragg(request,slug):
             df=fetchNetwork(object_key)
             genetarscore, found, ngwas, ngenesfound = computetargeting(df,absvaltar,topbottomtar,nedgestar,'gene',tfgeneseltar,geneformtar,goformtar,gwasformtar)
             tftarscore, foundslug, ngwasslug, negensfoundslug    = computetargeting(df,absvaltartf,topbottomtartf,nedgestartf,'tf',tfgeneseltar,geneformtar,goformtar,gwasformtar)
-            tftarscore.columns.values[0]  = 'TF'
-            genetarscore.columns.values[0]= 'index'
+            _set_first_column_name(tftarscore, 'TF')
+            _set_first_column_name(genetarscore, 'index')
             upgenes     = genetarscore[genetarscore['tar'] > 0]
             downgenes   = genetarscore[genetarscore['tar'] < 0]
             upgenestf   = tftarscore[tftarscore['tar'] > 0]
@@ -970,8 +962,8 @@ def difftaragg(request,slug):
             object_key,ssagg,categorynet,regnetdisp,backpage,attr1,attr2,attr3,attr4,attr11,attr12,attr13,attr14='','','','','','','','','','','','',''
             genetarscore, found, ngwas, ngenesfound = computetargeting(df,absvaltar,topbottomtar,nedgestar,'gene',tfgeneseltar,geneformtar,goformtar,gwasformtar)
             tftarscore, foundslug, ngwasslug, negensfoundslug    = computetargeting(df,absvaltartf,topbottomtartf,nedgestartf,'tf',tfgeneseltar,geneformtar,goformtar,gwasformtar)
-            tftarscore.columns.values[0]  = 'TF'
-            genetarscore.columns.values[0]= 'index'
+            _set_first_column_name(tftarscore, 'TF')
+            _set_first_column_name(genetarscore, 'index')
             upgenes     = genetarscore[genetarscore['tar'] > 0]
             downgenes   = genetarscore[genetarscore['tar'] < 0]
             upgenestf   = tftarscore[tftarscore['tar'] > 0]
@@ -1063,8 +1055,8 @@ def owntaragg(request,slug):
             documents = Document.objects.all()
             genetarscore, found, ngwas, ngenesfound = computetargeting(df,absvaltar,topbottomtar,nedgestar,'gene',tfgeneseltar,geneformtar,goformtar,gwasformtar)
             tftarscore, foundslug, ngwasslug, ngenesfoundslug  = computetargeting(df,absvaltartf,topbottomtartf,nedgestartf,'tf',tfgeneseltar,geneformtar,goformtar,gwasformtar)
-            tftarscore.columns.values[0]  = 'TF'
-            genetarscore.columns.values[0]= 'index'
+            _set_first_column_name(tftarscore, 'TF')
+            _set_first_column_name(genetarscore, 'index')
             upgenes     = genetarscore[genetarscore['tar'] > 0]
             downgenes   = genetarscore[genetarscore['tar'] < 0]
             upgenestf   = tftarscore[tftarscore['tar'] > 0]
@@ -1432,7 +1424,7 @@ def babelomic(request):
             edges['to']    = c1[edges.shape[0]:]
             edges['arrows']= 'to'
             edges['color'] = 'green'
-            edges['color'][edges.value < 0] = 'red'
+            edges.loc[(edges.value < 0).to_numpy(), 'color'] = 'red'
             edges['value'] = np.abs(edges['value'])
             del edges['source'] 
             del edges['target']
@@ -1536,10 +1528,10 @@ def selectEdges(edges,topbottom,nedges,absval):
 def findTarget(methylEdges,edges,source='target'):
     if source=='source':
         dd=np.unique(methylEdges.source)
-        ss=np.in1d(edges.target, dd)
+        ss=np.isin(edges.target, dd)
     elif source=='target':
         dd=np.unique(methylEdges.target)
-        ss=np.in1d(edges.source, dd)
+        ss=np.isin(edges.source, dd)
     expEdges=edges[ss]
     return expEdges
 
@@ -2155,8 +2147,8 @@ def enrichCmapReg(gene,sampleGenesUp,sampleGenesDown,brd,max_display,combin):
 
     # Construct input vector
     print('Computing enrichment score to ' + str(len(drugNames)) + ' drugs')
-    intersectUp     = np.array(np.in1d(genNames,sampleGenesUp) ,dtype=int)
-    intersectDown   = np.array(np.in1d(genNames,sampleGenesDown),dtype=int)
+    intersectUp     = np.array(np.isin(genNames,sampleGenesUp).ravel(), dtype=int)
+    intersectDown   = np.array(np.isin(genNames,sampleGenesDown).ravel(), dtype=int)
     intersectUpOv   = np.concatenate([intersectUp, intersectUp])
     intersectDownOv = np.concatenate([intersectDown, intersectDown])
 
@@ -2245,14 +2237,14 @@ def computetargeting(df,absvaltartf,topbottomtartf,nedgestartf,how,tfgenesel,gen
     elif modality=='precompute':
         print(df)
         tftarscore = df.sort_values(axis=0,ascending=False,by=df.columns[1])
-        tftarscore.drop(labels='Unnamed: 0',axis=1,inplace=True)
+        tftarscore = tftarscore.drop(labels='Unnamed: 0',axis=1)
     # zscore
     tftarscore = (tftarscore - tftarscore.mean())/tftarscore.std(ddof=0)
     if modality == 'compute':
         tftarscore=pd.DataFrame(data=tftarscore,columns=['tar'])
     elif modality=='precompute':
         tftarscore.columns=['tar']
-    tftarscore.reset_index(inplace=True)
+    tftarscore = tftarscore.reset_index()
     if how=='gene':
         tftarscore,found,ngwas,ngenesfound=selectgenestar(tftarscore,tfgenesel,geneform,goform,gwasform)
     if absvaltartf==False:
@@ -2360,7 +2352,7 @@ def fetchNetwork(object_key,how='net',sexind=[]):
     elif how=='motif':
         if (str.split(object_key,'_')[-2] == 'otter') | (str.split(object_key,'/')[-1][0:3]=='GSM'):
             df = pd.read_csv(StringIO(csv_string), sep=',',index_col=0)
-            df=df.stack().reset_index().rename(columns={'TF':'source','level_1':'target', 0:'value'})
+            df=df.stack().dropna().reset_index().rename(columns={'TF':'source','level_1':'target', 0:'value'})
         else:
             df = pd.read_csv(StringIO(csv_string), sep='\t', header=None)
         df.columns=['source','target','value']

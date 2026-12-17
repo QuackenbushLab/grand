@@ -40,7 +40,9 @@ urlpatterns = [
     re_path(r'^tissues/phenotypes\.csv$', view=views.tissue_phenotypes_csv, name='tissue_phenotypes_all'),
     re_path(r'^tissues/(\w+)/phenotypes\.csv$', view=views.tissue_phenotypes_csv, name='tissue_phenotypes'),
     re_path(r'^tissues/(\w+)/', view=views.tissuelanding, name='tissuelanding'),
-    re_path(r'_drug/$', view=views.druglanding, name='druglanding'),
+    # Django >= 4 matches a pattern ending in '$' against the whole path, so anchor it
+    # (drug names may contain '/', ',' and other characters).
+    re_path(r'^drugs/.+_drug/$', view=views.druglanding, name='druglanding'),
     re_path(r'^thanks/', views.thanks, name='thanks'),
     re_path(r'^cclemap/', views.babelomic, name='babelomic'),
     re_path(r'^upload/', views.upload, name='upload'),
