@@ -1,6 +1,9 @@
-{% load static %} 
-{% include "header.html" %}
+{% extends "base.html" %}
+{% load static %}
 
+{% block title %}{{ drugdesc.pert_iname }} | Small molecule networks | GRAND{% endblock %}
+
+{% block content %}
 <div class="row">
   <div class="col-1 mt-5">
     <ul class="list-group">
@@ -14,7 +17,7 @@
   <div data-step="2" data-intro="This tab shows the chemical structure of the small molecule." class="col-4">
 
       <div class="card-header bg-transparent border-light">
-      <h6 style="color:white;">{{ drugdesc.pert_iname }} </h1>
+      <h6 style="color:white;">{{ drugdesc.pert_iname }} </h6>
       </div>
     {% with 'images/'|add:drugdesc.image_name|add:'.svg' as image_static %}
       <img class=card-img src="{% static image_static %}" >
@@ -354,11 +357,9 @@
 </div>
 </div>
 </div>
+{% endblock content %}
 
-
-</div>
-{% include "footer.html" %}
-
+{% block scripts %}
 <!-- Load tour components-->
 <script src="{% static 'js/tourenrich.js' %}"></script> 
 
@@ -392,7 +393,4 @@ $(document).ready(function() {
 
 <script src="{% static 'js/exptfsdrug.js' %}"></script>
 <script src="{% static 'js/pieChartdrugs.js' %}"></script>
-</body>
-</html>
-
-
+{% endblock scripts %}

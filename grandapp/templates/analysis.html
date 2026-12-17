@@ -1,9 +1,21 @@
-{% load static %} 
-{% include "header.html" %}
-{% load widget_tweaks %}
+{% extends "base.html" %}
+{% load static widget_tweaks humanize %}
 
+{% block title %}CLUEreg drug repurposing | GRAND{% endblock %}
+
+{% block content %}
 <div class="offset-sm-1 col-10 mt-5 mb-5">
-        <div class="form-area"> 
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+          <div>
+            <h1 class="h3 mb-1">CLUEreg</h1>
+            <p class="text-muted mb-0">Find small molecules that reverse or enhance a gene or TF regulatory profile.</p>
+          </div>
+          <div class="usage-stat" title="Gene sets submitted to CLUEreg and to the enrichment analysis tool">
+            <span class="usage-stat__value">{{ analyses_count|intcomma }}</span>
+            <span class="usage-stat__label">gene sets analyzed so far</span>
+          </div>
+        </div>
+        <div class="form-area">
               <form action="{% url 'analysis' %}" role="form" method="post">
 	 	               {% csrf_token %}
                    <div class="row">
@@ -59,10 +71,7 @@
 			  <div class="card-body">
 			    <p class="card-text">Select parameters for the analysis.
                     <div class="col-10 offset-1">
-                      <span class="badge rounded-pill bg-primary">{{ params.0.genesupin }}</span> 
-                        gene sets analyzed so far!
-                       <br> <br>
-                       <center><button id="MSL-initialize-tour" type="button" class="btn btn-primary btn-sm">Guided tour</button></center><br><br> <br>
+                       <div class="text-center my-3"><button id="MSL-initialize-tour" type="button" class="btn btn-primary btn-sm">Guided tour</button></div><br>
                        <div class="row">
                         <label data-step="5" data-intro="Then, we need to select the number of results to compute." for="myRange" class="form-label">Display results</label>
                         {{ geneform.ngenes }} 
@@ -108,8 +117,9 @@
 </div>
 
 </div>
-{% include "footer.html" %}
+{% endblock content %}
 
+{% block scripts %}
 <script src="{% static 'js/tourenrich.js' %}"></script> 
 
 <script>
@@ -139,6 +149,4 @@ $(document).ready(function() {
     })
 });
 </script>
-</body>
-</html>
-
+{% endblock scripts %}

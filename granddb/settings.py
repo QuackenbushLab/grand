@@ -10,7 +10,9 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/1.11/ref/settings/
 """
 
+import datetime
 import os
+from . import local_settings
 from .local_settings import EMAIL_HOST_USER, EMAIL_HOST_PASSWORD
 
 # Build paths inside the project like this: os.path.join(BASE_DIR, ...)
@@ -21,7 +23,8 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # See https://docs.djangoproject.com/en/1.11/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'xigekntf99wnyz5(tuqxo)jm!za=*^6z3^9lwh_%c8ndxa^^-_'
+# Production sets SECRET_KEY in granddb/local_settings.py, which is not tracked by git.
+SECRET_KEY = getattr(local_settings, 'SECRET_KEY', 'django-insecure-local-development-only')
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
@@ -39,6 +42,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'django.contrib.humanize',
     'grandapp',
     'widget_tweaks',
     'rest_framework',
@@ -70,6 +74,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'grandapp.context_processors.site',
             ],
         },
     },
@@ -82,11 +87,23 @@ WSGI_APPLICATION = 'granddb.wsgi.application'
 # https://docs.djangoproject.com/en/1.11/ref/settings/#databases
 
 DATABASES = {
+    # GRAND data. This file is replaced wholesale when the data is updated.
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': os.path.join(BASE_DIR, 'db.sqlite3'),
-    }
+    },
+    # Site usage counters (e.g. "gene sets analyzed so far" on CLUEreg). Kept in
+    # their own file so that replacing db.sqlite3 never resets them. Create it with
+    #   python manage.py migrate --database=stats
+    'stats': {
+        'ENGINE': 'django.db.backends.sqlite3',
+        'NAME': os.path.join(BASE_DIR, 'stats.sqlite3'),
+    },
 }
+DATABASE_ROUTERS = ['grandapp.routers.StatsRouter']
+
+# Keep the implicit primary key type of the existing tables.
+DEFAULT_AUTO_FIELD = 'django.db.models.AutoField'
 
 
 # Password validation
@@ -148,4 +165,16 @@ REST_FRAMEWORK = {
     ),
     'DEFAULT_PAGINATION_CLASS': 'rest_framework_datatables.pagination.DatatablesPageNumberPagination',
     'PAGE_SIZE': 50,
+}
+
+# Release shown on the home page, in the footer and in the changelog.
+# Bump both when deploying a new version (and tag the commit on GitHub).
+GRAND_VERSION = '1.8.0'
+GRAND_LAST_UPDATE = datetime.date(2026, 12, 17)
+
+# Optional notice shown above the navigation bar on every page; set to None to hide it.
+SITE_NOTICE = {
+    'title': 'GRAND is active again:',
+    'text': 'the data migration is complete.',
+    'date': datetime.date(2026, 12, 17),
 }

@@ -1,7 +1,9 @@
-{% load static %} 
-{% include "header.html" %}
-{% load widget_tweaks %}
+{% extends "base.html" %}
+{% load static widget_tweaks %}
 
+{% block title %}Contact | GRAND{% endblock %}
+
+{% block content %}
 <div class="container">
     <div class="row">
     <div class="offset-sm-1 col-sm-9 mb-5">
@@ -35,9 +37,4 @@
 </div>
 
 </div>
-{% include "footer.html" %}
-
-
-</body>
-</html>
-
+{% endblock content %}

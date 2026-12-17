@@ -1,0 +1,54 @@
+{% load static %}
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark grand-navbar" aria-label="Main navigation">
+  <div class="container">
+    <a class="navbar-brand m-0" href="/">
+      <img src="{% static 'images/logo.svg' %}" class="grand-logo" alt="GRAND: Gene Regulatory Network Database">
+    </a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#grandNavbar" aria-controls="grandNavbar" aria-expanded="false" aria-label="Toggle navigation">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="grandNavbar">
+      <ul class="navbar-nav ms-auto mb-2 mb-lg-0">
+        <li class="nav-item">
+          <a class="nav-link{% if nav_section == 'home' %} active{% endif %}"{% if nav_section == 'home' %} aria-current="page"{% endif %} href="/">Home</a>
+        </li>
+        <li class="nav-item dropdown">
+          <a class="nav-link dropdown-toggle{% if nav_section == 'networks' %} active{% endif %}" href="#" id="navbarDropdown1" role="button" data-bs-toggle="dropdown" aria-expanded="false">Networks</a>
+          <ul class="dropdown-menu dropdown-menu-dark" aria-labelledby="navbarDropdown1">
+            <li><a class="dropdown-item" href="/drugs/">Small molecules</a></li>
+            <li><a class="dropdown-item" href="/cancers/">Cancer</a></li>
+            <li><a class="dropdown-item" href="/tissues/">Tissues</a></li>
+            <li><a class="dropdown-item" href="/cell/">Cell lines</a></li>
+          </ul>
+        </li>
+        <li class="nav-item dropdown">
+          <a class="nav-link dropdown-toggle{% if nav_section == 'analysis' %} active{% endif %}" href="#" id="navbarDropdown2" role="button" data-bs-toggle="dropdown" aria-expanded="false">Analysis</a>
+          <ul class="dropdown-menu dropdown-menu-dark" aria-labelledby="navbarDropdown2">
+            <li><a class="dropdown-item" href="/analysis/">Drug repurposing (CLUEreg)</a></li>
+            <li><a class="dropdown-item" href="/disease/">Enrichment analysis</a></li>
+            <li><a class="dropdown-item" href="/ownnet/1/">Upload your network</a></li>
+            <li><a class="dropdown-item" href="/netcomp/aggregate/1/">Network comparison</a></li>
+            <li><a class="dropdown-item" href="/cclemap/">CCLE map</a></li>
+          </ul>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link{% if nav_section == 'downloads' %} active{% endif %}"{% if nav_section == 'downloads' %} aria-current="page"{% endif %} href="/downloads/">Downloads</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link{% if nav_section == 'help' %} active{% endif %}"{% if nav_section == 'help' %} aria-current="page"{% endif %} href="/help/">Help</a>
+        </li>
+        <li class="nav-item dropdown">
+          <a class="nav-link dropdown-toggle{% if nav_section == 'about' %} active{% endif %}" href="#" id="navbarDropdown3" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+            <i class="fas fa-cog" aria-hidden="true"></i><span class="visually-hidden">More</span>
+          </a>
+          <ul class="dropdown-menu dropdown-menu-dark dropdown-menu-end" aria-labelledby="navbarDropdown3">
+            <li><a class="dropdown-item" href="{{ GRAND_GITHUB_URL }}" target="_blank" rel="noopener"><i class="fab fa-github fa-fw" aria-hidden="true"></i> GitHub</a></li>
+            <li><a class="dropdown-item" href="/redoc/"><i class="fas fa-code fa-fw" aria-hidden="true"></i> API</a></li>
+            <li><a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#changelogModal"><i class="fas fa-history fa-fw" aria-hidden="true"></i> Changelog</a></li>
+            <li><a class="dropdown-item" href="/about/"><i class="fas fa-envelope fa-fw" aria-hidden="true"></i> Contact</a></li>
+          </ul>
+        </li>
+      </ul>
+    </div>
+  </div>
+</nav>

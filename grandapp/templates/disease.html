@@ -1,7 +1,9 @@
-{% load static %} 
-{% include "header.html" %}
-{% load widget_tweaks %}
+{% extends "base.html" %}
+{% load static widget_tweaks %}
 
+{% block title %}Enrichment analysis | GRAND{% endblock %}
+
+{% block content %}
 <div class="container mt-5 mb-5">
 	
 <div class="row">
@@ -58,10 +60,9 @@
         </div>
 </div>
 </div>
+{% endblock content %}
 
-</div>
-{% include "footer.html" %}
-
+{% block scripts %}
 <script>
 $(document).ready(function() {
     $("#btnFetch").click(function() {
@@ -73,7 +74,5 @@ function setImage() {
     document.getElementById("id_content").value='BHLHE23\nMAX\nMYOD1\nARNTL\nBHLHE40\nMYCN\nCLOCK\nHEY2\nASCL1\nTCF12\nHES6\nFERD3L\nMSGN1\nUSF1\nNEUROD1\nHAND2\nHEY1\nMESP1\nPTF1A\nNPAS2\nNEUROD2\nNHLH1\nATOH1\nARNT2\nOLIG3\nNHLH2\nNEUROG2\nMSC\nHES7\nFOXL1\nTCF3\nVAX1\nBATF\nMAF\nMYC\nDLX2\nIRF4\nIRF8\nKLF4\nCEBPE\n';
   }
 </script>
-<script src="{% static 'js/tourenrich.js' %}"></script> 
-</body>
-</html>
-
+<script src="{% static 'js/tourenrich.js' %}"></script>
+{% endblock scripts %}

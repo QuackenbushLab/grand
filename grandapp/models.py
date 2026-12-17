@@ -826,3 +826,17 @@ class compmod(models.Model):
 
     def natural_key(self):
        return self.my_natural_key
+
+class UsageCounter(models.Model):
+    """Site usage statistics, e.g. the number of gene sets analyzed with CLUEreg.
+
+    Stored in the separate 'stats' database (see grandapp/routers.py) so that
+    replacing db.sqlite3 during a data update never resets the counts.
+    Use grandapp.usage to read and update them.
+    """
+    name       = models.CharField(max_length=100, unique=True)
+    count      = models.BigIntegerField(default=0)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return '{}: {}'.format(self.name, self.count)

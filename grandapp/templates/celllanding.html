@@ -1,6 +1,9 @@
-{% load static %} 
-{% include "header.html" %}
+{% extends "base.html" %}
+{% load static %}
 
+{% block title %}Cell line networks | GRAND{% endblock %}
+
+{% block content %}
 <div class="hidden">
 <div class="row pt-3">
 
@@ -865,9 +868,9 @@
 </div>
 
 <div class="hidden">
-{% include "footer.html" %}
-</div>
+{% endblock content %}
 
+{% block scripts %}
 <script>
 // Basic example
 $(document).ready(function() {
@@ -920,7 +923,4 @@ $(document).ready(function() {
 
 <script src="{% static 'js/exptfs.js' %}"></script>
 <script src="{% static 'js/scatterChartcell.js' %}"></script>
-
-
-</body>
-</html>
+{% endblock scripts %}

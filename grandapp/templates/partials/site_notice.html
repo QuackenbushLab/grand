@@ -1,0 +1,7 @@
+{% if SITE_NOTICE %}
+<!-- MIGRATION BANNER START (edit or disable via SITE_NOTICE in granddb/settings.py) -->
+<div id="data-migration-banner" role="status" style="background:#d1e7dd;color:#0a3622;border-bottom:1px solid #a3cfbb;padding:10px 16px;text-align:center;font-size:15px;line-height:1.4;box-sizing:border-box;max-width:100vw;">
+  <strong>{{ SITE_NOTICE.title }}</strong> {{ SITE_NOTICE.text }}{% if SITE_NOTICE.date %} <span style="white-space:nowrap">Last update: {{ SITE_NOTICE.date|date:"F j, Y" }}.</span>{% endif %}
+</div>
+<!-- MIGRATION BANNER END -->
+{% endif %}

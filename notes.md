@@ -1,3 +1,34 @@
+# Deploying (current setup)
+
+Server: Ubuntu, nginx -> gunicorn (`/run/gunicorn.sock`), Python 3.8 virtualenv in `~/venv38`,
+code in `~/granddb` (deployed with `git pull`). Packages: `requirements.txt`.
+
+**Code update** (after pushing to GitHub `master`):
+
+    cd ~/granddb && git pull --no-edit origin master
+    ~/venv38/bin/python manage.py migrate
+    ~/venv38/bin/python manage.py migrate --database=stats
+    sudo systemctl restart gunicorn
+
+**Data update** (`scp` of a new `db.sqlite3`): run the two `migrate` commands above, then restart gunicorn.
+The usage counters ("gene sets analyzed so far", CLUEreg result slots) live in `stats.sqlite3`,
+so replacing `db.sqlite3` no longer resets them. Never overwrite `stats.sqlite3`.
+
+**Release checklist**
+- bump `GRAND_VERSION` and `GRAND_LAST_UPDATE` in `granddb/settings.py` (shown on the home page and footer)
+- add an entry to `grandapp/templates/partials/changelog.html`
+- tag it: `git tag 1.8.0 && git push origin 1.8.0` (the version links to the GitHub release of that tag)
+- the green banner is `SITE_NOTICE` in `granddb/settings.py`; set it to `None` to hide it
+
+**Secrets**: `SECRET_KEY` and the email credentials are in `granddb/local_settings.py`, which is not tracked by git.
+
+**Templates**: every page extends `grandapp/templates/base.html` (head, CDN libraries, navbar,
+footer); shared pieces are in `grandapp/templates/partials/`. Site styles: `static/css/site.css`.
+
+---
+
+# Historical setup notes (2019)
+
 Creation date of GRAND October 1st 2019 at 8:37:39pm
 
 Disks:

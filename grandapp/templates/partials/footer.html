@@ -1,0 +1,50 @@
+{% load static %}
+<footer class="page-footer grand-footer mt-auto">
+  <div class="container py-4">
+    <div class="row gy-4">
+      <div class="col-md-5">
+        <h6 class="text-uppercase mb-2">GRAND</h6>
+        <p class="small mb-2">Gene regulatory networks for human tissues, cancers, cell lines, and small-molecule drugs.</p>
+        <p class="small mb-0">If you use GRAND, please cite Ben Guebila, Lopes-Ramos et al.,
+          <a href="https://doi.org/10.1093/nar/gkab778" target="_blank" rel="noopener" class="text-decoration-none">Nucleic Acids Research, 2022</a>.</p>
+      </div>
+      <div class="col-6 col-md-2">
+        <h6 class="text-uppercase mb-2">Resources</h6>
+        <ul class="list-unstyled small mb-0">
+          <li><a href="/downloads/" class="text-decoration-none">Downloads</a></li>
+          <li><a href="/redoc/" class="text-decoration-none">API</a></li>
+          <li><a href="/help/" class="text-decoration-none">Help</a></li>
+          <li><a href="{{ GRAND_GITHUB_URL }}" target="_blank" rel="noopener" class="text-decoration-none">GitHub</a></li>
+        </ul>
+      </div>
+      <div class="col-6 col-md-3">
+        <h6 class="text-uppercase mb-2">Contact</h6>
+        <p class="small mb-0">
+          <a href="https://www.hsph.harvard.edu/biostatistics/" target="_blank" rel="noopener" class="text-decoration-none">Department of Biostatistics</a><br>
+          <a href="https://www.hsph.harvard.edu/" target="_blank" rel="noopener" class="text-decoration-none">Harvard T.H. Chan School of Public Health</a><br>
+          <a href="/about/" class="text-decoration-none">Contact form</a>
+        </p>
+      </div>
+      <div class="col-md-2">
+        <h6 class="text-uppercase mb-2">Share</h6>
+        <a href="https://www.facebook.com/sharer/sharer.php?u=https://grand.networkmedicine.org" target="_blank" rel="noopener" class="share-link" aria-label="Share on Facebook"><i class="fab fa-facebook-square fa-2x"></i></a>
+        <a href="https://twitter.com/intent/tweet?text=GRAND: Integrated gene regulatory network database of cell lines, tissues, and small molecules. https://grand.networkmedicine.org" target="_blank" rel="noopener" class="share-link" aria-label="Share on X/Twitter"><i class="fab fa-twitter-square fa-2x"></i></a>
+        <a href="https://www.linkedin.com/sharing/share-offsite/?url=https://grand.networkmedicine.org" target="_blank" rel="noopener" class="share-link" aria-label="Share on LinkedIn"><i class="fab fa-linkedin fa-2x"></i></a>
+        <a href="/about/" class="share-link" aria-label="Contact us"><i class="fas fa-envelope-square fa-2x"></i></a>
+      </div>
+    </div>
+    <div class="footer-meta d-flex flex-wrap justify-content-between gap-2 small mt-4 pt-3">
+      <span>GRAND <a href="{{ GRAND_RELEASE_URL }}" target="_blank" rel="noopener" class="text-decoration-none">v{{ GRAND_VERSION }}</a> &middot; Last update: {{ GRAND_LAST_UPDATE|date:"F j, Y" }}</span>
+      <span>License: <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener" class="text-decoration-none"><i class="fab fa-creative-commons"></i> CC BY-SA 4.0</a></span>
+    </div>
+  </div>
+</footer>
+
+<script>
+  // Enable every Bootstrap popover on the page.
+  $(document).ready(function () {
+    [].slice.call(document.querySelectorAll('[data-bs-toggle="popover"]')).map(function (el) {
+      return new bootstrap.Popover(el);
+    });
+  });
+</script>

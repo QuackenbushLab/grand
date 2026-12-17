@@ -1,8 +1,11 @@
-{% load static %} 
-{% include "header.html" %}
+{% extends "base.html" %}
+{% load static %}
 
+{% block title %}Tissue networks | GRAND{% endblock %}
+
+{% block content %}
 <div class="container pb-5 mb-5 mt-4">
-  <center>  <h3><span class="badge bg-secondary">Normal tissues</span></h1> The normal tissues resource includes 36 aggregate tissue-specific gene regulatory networks for TF and miRNA regulation and sample-specific networks for 8,279 donors using <a target="_blank" href="https://gtexportal.org/" class="text-decoration-none">GTEx</a> data.  <br><br></center>
+  <center>  <h3><span class="badge bg-secondary">Normal tissues</span></h3> The normal tissues resource includes 36 aggregate tissue-specific gene regulatory networks for TF and miRNA regulation and sample-specific networks for 8,279 donors using <a target="_blank" href="https://gtexportal.org/" class="text-decoration-none">GTEx</a> data.  <br><br></center>
   <div class="row">
   <div class=" col-md-8">
     <canvas id="cellbar" style="width:100%; height:400px;"></canvas>
@@ -62,10 +65,9 @@
   </div>
 
   <div class="hidden">
-    {% include "footer.html" %}
-  </div>
+{% endblock content %}
 
-
+{% block scripts %}
 <script> 
   var data2 = JSON.parse("{{data|escapejs}}");  
   var data2drag=JSON.parse("{{datadrag|escapejs}}");
@@ -77,8 +79,4 @@
     $('div.hidden').fadeIn(300).removeClass('hidden');
 });
 </script>
-
-</body>
-</html>
-
-
+{% endblock scripts %}

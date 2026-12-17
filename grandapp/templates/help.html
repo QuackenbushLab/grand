@@ -1,6 +1,9 @@
-{% load static %} 
-{% include "header.html" %}
+{% extends "base.html" %}
+{% load static %}
 
+{% block title %}Help | GRAND{% endblock %}
+
+{% block content %}
 <div class="container mb-5">
   <div class="alert alert-secondary" role="alert">
     <nav aria-label="breadcrumb">
@@ -16,8 +19,8 @@
   </div>
     <div class="container">
       <div class="row">
-        <div class="col-md-12 offset-md-2">
-          <div id="highcontainer" style="width: 70%; height: 400px"></div>
+        <div class="col-md-12">
+          <div id="highcontainer" style="width: 70%; height: 400px; margin: 0 auto"></div>
         </div>
       </div>
     </div>
@@ -271,10 +274,9 @@
     <br></div>
     </p>
 </div>
+{% endblock content %}
 
-</div>
-{% include "footer.html" %}
-
+{% block scripts %}
 <script src="{% static 'js/highAnnoChart.js' %}"></script>
 <script> var dataurl = "{% static 'js/annoChart.csv' %}";</script>
 
@@ -285,7 +287,4 @@
 
 
 <script src="{% static 'js/barChartPanda.js' %}"></script>
-
-</body>
-</html>
-
+{% endblock scripts %}

@@ -1,7 +1,9 @@
-{% load static %} 
-{% include "header.html" %}
-{% load widget_tweaks %}
+{% extends "base.html" %}
+{% load static widget_tweaks %}
 
+{% block title %}Message not sent | GRAND{% endblock %}
+
+{% block content %}
 <div class="container alert alert-danger alert-dismissible fade show col-9" role="alert">
   <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close">
   </button>
@@ -44,8 +46,4 @@
 </div>
 
 </div>
-{% include "footer.html" %}
-
-</body>
-</html>
-
+{% endblock content %}

@@ -1,4 +1,4 @@
-var recuerdaAgentes = introJs();
+var recuerdaAgentes = introJs.tour();
 recuerdaAgentes.setOptions({
     showStepNumbers: true,
   });
@@ -6,7 +6,7 @@ $('#MSL-initialize-tour').on('click', function(e){
     recuerdaAgentes.start();
 });
 
-var recuerdaAgentes2 = introJs();
+var recuerdaAgentes2 = introJs.tour();
 recuerdaAgentes2.setOptions({
     showStepNumbers: true,
     steps: [
@@ -77,7 +77,7 @@ $('#MSL-initialize-tour2').on('click', function(e){
 });
 
 
-var recuerdaAgentes3 = introJs();
+var recuerdaAgentes3 = introJs.tour();
 recuerdaAgentes3.setOptions({
     showStepNumbers: true,
     steps: [
@@ -152,7 +152,7 @@ $('#MSL-initialize-tour3').on('click', function(e){
 });
 
 
-var recuerdaAgentes4 = introJs();
+var recuerdaAgentes4 = introJs.tour();
 recuerdaAgentes4.setOptions({
     showStepNumbers: true,
     steps: [
@@ -186,7 +186,7 @@ recuerdaAgentes4.setOptions({
     recuerdaAgentes4.start();
 });
 
-var recuerdaAgentes5 = introJs();
+var recuerdaAgentes5 = introJs.tour();
 recuerdaAgentes5.setOptions({
     showStepNumbers: true,
   });

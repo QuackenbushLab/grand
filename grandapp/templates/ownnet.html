@@ -1,7 +1,9 @@
-{% load static %} 
-{% include "header.html" %}
-{% load widget_tweaks %}
+{% extends "base.html" %}
+{% load static widget_tweaks %}
 
+{% block title %}Upload your network | GRAND{% endblock %}
+
+{% block content %}
 {% if tfgeneseltar != 'nosel' %}
 <div class="container alert alert-warning alert-dismissible fade show" role="alert">
   <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close">
@@ -641,10 +643,9 @@ First upload the file in the first tab. Then, in the second tab, please click on
 
 
 </div><!-- End div for container-->
+{% endblock content %}
 
-
-{% include "footer.html" %}
-
+{% block scripts %}
 <script src="https://cdn.datatables.net/buttons/1.5.6/js/dataTables.buttons.min.js"></script>
 <script src="https://cdn.datatables.net/buttons/1.5.6/js/buttons.flash.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.1.3/jszip.min.js"></script>
@@ -797,5 +798,4 @@ var genetarscore = JSON.parse("{{genetarscore|escapejs}}");
   
   } );
 </script>
-</body>
-</html>
+{% endblock scripts %}

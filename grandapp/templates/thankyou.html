@@ -1,8 +1,9 @@
-{% load static %} 
-{% include "header.html" %}
-{% load widget_tweaks %}
+{% extends "base.html" %}
+{% load static widget_tweaks %}
 
+{% block title %}Thank you | GRAND{% endblock %}
 
+{% block content %}
 <div class="container alert alert-info alert-dismissible fade show col-9" role="alert">
   <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close">
   </button>
@@ -45,8 +46,4 @@
 </div>
 
 </div>
-{% include "footer.html" %}
-
-</body>
-</html>
-
+{% endblock content %}

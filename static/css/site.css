@@ -1,0 +1,58 @@
+/* Site-wide layout for GRAND (v1.8 refresh). Page-specific styles stay in main.css. */
+
+:root {
+  --grand-accent: #993333;        /* brand red used by the logo and the old footer */
+  --grand-accent-soft: rgba(153, 51, 51, 0.08);
+}
+
+/* Navigation bar */
+.grand-navbar { padding-top: .6rem; padding-bottom: .6rem; }
+.grand-logo { width: 400px; max-width: 68vw; height: auto; }
+.grand-navbar .nav-link { font-size: 1.02rem; }
+.grand-navbar .dropdown-item i { margin-right: .35rem; }
+
+/* Footer */
+.page-footer.grand-footer {
+  background-color: var(--grand-accent-soft);
+  box-shadow: none;
+  border-top: 1px solid rgba(153, 51, 51, 0.18);
+}
+.grand-footer h6 { letter-spacing: .04em; color: #5c1f1f; font-weight: 700; }
+.grand-footer .share-link { color: #495057; margin-right: .25rem; }
+.grand-footer .share-link:hover { color: var(--grand-accent); }
+.grand-footer .footer-meta { border-top: 1px solid rgba(153, 51, 51, 0.15); color: #6c757d; }
+
+/* Home page */
+.grand-hero {
+  background: linear-gradient(135deg, #f8f9fa 0%, #eef1f4 55%, #f6ecec 100%);
+  border-bottom: 1px solid #e3e6ea;
+}
+.grand-hero .lead { font-size: 1.15rem; }
+.grand-hero .hero-title { font-weight: 700; letter-spacing: -.01em; }
+.release-card { border: 0; border-left: 4px solid var(--grand-accent); }
+.release-card .release-version { font-size: 1.6rem; font-weight: 700; }
+
+.resource-card { transition: transform .15s ease, box-shadow .15s ease; }
+.resource-card:hover { transform: translateY(-3px); box-shadow: 0 .5rem 1rem rgba(0, 0, 0, .08); }
+.resource-card .card-img-top { padding: 1rem 1.25rem 0; }
+
+.tool-link { display: block; color: inherit; text-decoration: none; height: 100%; }
+.tool-link:hover { color: inherit; }
+.tool-link .card { transition: border-color .15s ease, box-shadow .15s ease; }
+.tool-link:hover .card { border-color: var(--grand-accent); box-shadow: 0 .25rem .75rem rgba(0, 0, 0, .06); }
+.tool-icon { color: var(--grand-accent); font-size: 1.5rem; }
+
+/* CLUEreg usage counter */
+.usage-stat {
+  display: inline-flex; align-items: baseline; gap: .5rem;
+  padding: .55rem 1rem; border-radius: 999px;
+  background: #e7f1ff; color: #084298;
+}
+.usage-stat__value { font-size: 1.35rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.usage-stat__label { font-size: .95rem; }
+
+/* Changelog */
+.changelog li { padding: .15rem 0; }
+.changelog a { display: inline-block; min-width: 3.6rem; text-decoration: none; font-weight: 600; }
+/* Keep data-source links clickable above the card-wide stretched link. */
+.resource-card .card-text a { position: relative; z-index: 2; }

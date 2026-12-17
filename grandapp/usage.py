@@ -1,0 +1,50 @@
+"""Site usage counters, such as the "gene sets analyzed so far" figure on CLUEreg.
+
+Counters are stored in the 'stats' database (see routers.py) and updated
+atomically, so concurrent requests can neither lose an increment nor be handed
+the same result slot.
+"""
+from django.db import IntegrityError, transaction
+from django.db.models import F
+from django.utils import timezone
+
+from .models import Params, UsageCounter
+from .routers import STATS_DB
+
+# Gene sets submitted to CLUEreg (/analysis) or the enrichment tool (/disease).
+GENE_SETS_ANALYZED = 'gene_sets_analyzed'
+# Rotates through the result rows pre-allocated in db.sqlite3 (nuser = 0..9).
+RESULT_SLOTS = 'result_slots'
+N_RESULT_SLOTS = 10
+
+
+def _initial_value(name):
+    if name == GENE_SETS_ANALYZED:
+        # Before v1.8 this count was kept in Params(id=-1).genesupin in db.sqlite3.
+        legacy = Params.objects.filter(id=-1).values_list('genesupin', flat=True).first()
+        return legacy or 0
+    return 0
+
+
+def increment(name, by=1):
+    """Atomically add `by` to counter `name` and return its new value."""
+    with transaction.atomic(using=STATS_DB):
+        counters = UsageCounter.objects.filter(name=name)
+        if not counters.update(count=F('count') + by, updated_at=timezone.now()):
+            try:
+                with transaction.atomic(using=STATS_DB):
+                    UsageCounter.objects.create(name=name, count=_initial_value(name) + by)
+            except IntegrityError:  # another request created it first
+                counters.update(count=F('count') + by, updated_at=timezone.now())
+        return counters.values_list('count', flat=True).get()
+
+
+def get_count(name):
+    """Current value of counter `name`."""
+    value = UsageCounter.objects.filter(name=name).values_list('count', flat=True).first()
+    return increment(name, by=0) if value is None else value
+
+
+def next_result_slot():
+    """Which of the pre-allocated result rows the next analysis should write to."""
+    return increment(RESULT_SLOTS) % N_RESULT_SLOTS

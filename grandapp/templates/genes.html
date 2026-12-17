@@ -1,7 +1,9 @@
-{% load static %} 
-{% include "header.html" %}
+{% extends "base.html" %}
+{% load static %}
 
+{% block title %}Genes | GRAND{% endblock %}
 
+{% block content %}
 <div class="container col-10 pb-5 mt-4">
   <div class="card">
   <h5 class="card-header">Genes</h5>
@@ -54,11 +56,9 @@
   </div>
   </div>
 </div>
+{% endblock content %}
 
-</div>
-{% include "footer.html" %}
-
-
+{% block scripts %}
 <script>
 // Basic example
 $(document).ready(function() {
@@ -83,8 +83,4 @@ $(document).ready(function() {
     });
 } );
 </script>
-
-</body>
-</html>
-
-
+{% endblock scripts %}

@@ -11,7 +11,9 @@ from .models import Gobpbygene, Gwascata, Gwascatabygene, Pandaac, Dragonac, Sen
 from .models import Enrichtfs, Enrichgenes, Otterac, Egret, Tissuesampleegret, Tissuesamplethy
 from django.core.mail import BadHeaderError, EmailMessage, send_mail
 from .forms import ContactForm, GeneForm, DiseaseForm, NetForm, BabelForm, TarForm, ClueForm, DocumentForm, CompForm, DiffTarForm
+from . import usage
 from django.conf import settings
+import csv
 import os
 import random
 import time
@@ -478,24 +480,8 @@ def netcomp(request,slug):
 
 def upload(request):
     if request.method == 'GET':
-        # doc form
-        docform = DocumentForm()
-        # network form
-        form = NetForm({'dt':'no','topbottom':'Largest','nedges':100,'tfgenesel':'nosel'})
-        formtar = TarForm({'topbottomtar':'Largest','nedgestar':100,'topbottomtartf':'Largest','nedgestartf':100,'tfgeneseltar':'nosel'})
-        nodes = pd.DataFrame(data=['TF','Gene'])
-        nodes['id']   = [0,1]
-        nodes.columns = ['label','id']
-        nodes['group']= ['tf','exp'] 
-        nodes['x'] = [100,110]
-        nodes['y'] = [200,200]
-        edges= pd.DataFrame(data=[0.5])
-        edges.columns= ['value']
-        edges['from']= 0
-        edges['to']  = 1
-        edges['arrows']='to'
-        nodes=nodes.to_json(orient='records')
-        edges=edges.to_json(orient='records')
+        # The upload form lives on the "Upload your network" page.
+        return redirect('/ownnet/1/')
     else:
         activetab='uptab'
         # network form
@@ -830,6 +816,8 @@ def drugtarg(request,slug):
     return render(request, page, outputDict)
 
 def taragg(request,slug):
+    if request.method != 'POST':  # results of the Targeting form; send a refresh/bookmark back to the form
+        return redirect('/networks/aggregate/%s/' % slug)
     activetab='tar'
     nodes = pd.DataFrame(data=['TF','Gene'])
     nodes['id']   = [0,1]
@@ -1025,6 +1013,8 @@ def difftaragg(request,slug):
     return render(request, page, outputDict)
 
 def owntaragg(request,slug):
+    if request.method != 'POST':  # results of the Targeting form; send a refresh/bookmark back to the form
+        return redirect('/ownnet/%s/' % slug)
     activetab='tar'
     nodes = pd.DataFrame(data=['TF','Gene'])
     nodes['id']   = [0,1]
@@ -1170,8 +1160,7 @@ def disease(request):
                  nCondVec  = nCondVec[indSortP]
                  tfdb      = tfdb.iloc[indSortP]
                  max_display=100
-                 counter = Params.objects.get(id=-1)
-                 newID   = counter.genesupin % 10
+                 newID   = usage.next_result_slot()
                  for i in range(max_display):
                      disease = Disease.objects.get(idd=i+1, nuser=newID)
                      disease.disease  =tfdb.iloc[i,0]
@@ -1221,10 +1210,8 @@ def disease(request):
                  param.genesdownin   =stat1
                  param.genesupin     =stat2
                  param.query         =randid
-                 param.save()  
-                 counter=Params.objects.get(id=-1)
-                 counter.genesupin+=1
-                 counter.save()
+                 param.save()
+                 usage.increment(usage.GENE_SETS_ANALYZED)
              except BadHeaderError: #find a better exception
                  return HttpResponse('Invalid header found.')
              return redirect('/diseaseresult/'+str(accessKey)+'/gwas/')
@@ -1478,11 +1465,57 @@ def tissuelanding(request,slug):
     data = serializers.serialize("json", tissuesample)
     datathy = serializers.serialize("json", tissuesamplethy)
     name= 'yes'
-    if slug in ['Lymphoblastoid_cell_line_tissue','Fibroblast_cell_line_tissue','Kidney_cortex_tissue','Minor_salivary_gland_tissue',
-               'Ovary_tissue','Prostate_tissue','Testis_tissue','Uterus_tissue','Vagina_tissue']:
+    if slug in TISSUES_WITHOUT_SAMPLE_NETWORKS:
         name='no'
-    print(tissuesamplethy)
-    return render(request, "tissueslanding.html", {'datathy': datathy, 'tissuesamplethy': tissuesamplethy,'tissuelanding': tissuelanding, 'slug':slug,'tissuesample':tissuesample, 'name':name, 'data':data, 'ndata':ndata, 'nagg':nagg, 'nsamples':nsamples, 'slug2':slug2})
+    return render(request, "tissueslanding.html", {'datathy': datathy, 'tissuesamplethy': tissuesamplethy,'tissuelanding': tissuelanding, 'slug':slug,'tissuesample':tissuesample, 'name':name, 'data':data, 'ndata':ndata, 'nagg':nagg, 'nsamples':nsamples, 'slug2':slug2, 'unavailable_downloads': UNAVAILABLE_DOWNLOADS})
+
+# Tissues with an aggregate network but no single-sample (LIONESS) networks.
+TISSUES_WITHOUT_SAMPLE_NETWORKS = {
+    'Lymphoblastoid_cell_line_tissue', 'Fibroblast_cell_line_tissue', 'Kidney_cortex_tissue',
+    'Minor_salivary_gland_tissue', 'Ovary_tissue', 'Prostate_tissue', 'Testis_tissue',
+    'Uterus_tissue', 'Vagina_tissue',
+}
+
+# Bulk files that are missing from S3: shown as "Unavailable" instead of a link that returns 403.
+UNAVAILABLE_DOWNLOADS = {
+    'https://granddb.s3.amazonaws.com/tissues/networks/lioness/Artery_Aorta_AllSamples.csv',
+}
+
+# GTEx v6 sample phenotypes as CSV (GitHub issue #13). Column names follow the GTEx
+# sample/subject attribute names so the file can be joined with other GTEx data.
+PHENOTYPE_COLUMNS = [
+    ('SAMPID', 'sampleid'), ('SUBJID', 'subjectid'), ('SEX', 'gender'), ('AGE', 'age'),
+    ('DTHHRDY', 'dthhrdy'), ('SMATSSCR', 'smatsscr'), ('SMRIN', 'smrin'), ('SMTS', 'smts'),
+    ('SMTSD', 'smtsd'), ('SMUBRID', 'smubrid'), ('SMTSISCH', 'smtsisch'),
+    ('SMTSTPTREF', 'smtstptref'), ('SMMNCPB', 'smmncpb'), ('SMGNSDTC', 'smgnsdtc'),
+    ('GRAND_TISSUE', 'grdid'), ('NETWORK_URL', 'link'), ('NETWORK_SIZE', 'size'),
+]
+
+def tissue_phenotypes_csv(request, slug=None):
+    samples = Tissuesample.objects.exclude(sampleid='All')  # 'All' rows describe the bulk network file
+    if slug is None:
+        filename = 'GRAND_GTEx_phenotypes_all_tissues.csv'
+    else:
+        if slug == 'Skeletal_muscle_tissue':
+            slug = 'Muscle_skeletal_tissue'
+        samples = samples.filter(grdid=slug)
+        if not samples.exists():
+            raise Http404('Unknown tissue')
+        filename = 'GRAND_GTEx_phenotypes_%s.csv' % slug
+    response = HttpResponse(content_type='text/csv')
+    response['Content-Disposition'] = 'attachment; filename="%s"' % filename
+    writer = csv.writer(response)
+    writer.writerow([column for column, _ in PHENOTYPE_COLUMNS])
+    fields = [field for _, field in PHENOTYPE_COLUMNS]
+    network_columns = [fields.index('link'), fields.index('size')]
+    tissue_column = fields.index('grdid')
+    for row in samples.order_by('grdid', 'sampleid').values_list(*fields):
+        row = ['' if value in (None, '-') else value for value in row]
+        if row[tissue_column] in TISSUES_WITHOUT_SAMPLE_NETWORKS:
+            for i in network_columns:
+                row[i] = ''
+        writer.writerow(row)
+    return response
 
 def cancer(request):
     cancer = Cancer.objects.all()
@@ -1694,10 +1727,7 @@ def celllanding(request,slug):
     return render(request, "celllanding.html", returntupl)
 
 def analysis(request):
-    params = ''
     if request.method == 'GET':
-        params  = Params.objects.filter(id=-1)
-        print(params)
         form = GeneForm({'tfgene':''}, auto_id=True)
         combin = False
     else:
@@ -1762,8 +1792,7 @@ def analysis(request):
                      tvalDfDown = loadPvals(c,name,how='tau')
                  #max_display=100
                  randid      =random.randint(1,1000000)
-                 counter= Params.objects.get(id=-1)
-                 newID  = counter.genesupin % 10
+                 newID  = usage.next_result_slot()
                  i=0
                  pvalsUp,pvalsDown=[],[]
                  for i in range(max_display):
@@ -1841,13 +1870,12 @@ def analysis(request):
                  param.query       = randid
                  param.combin     = combin
                  param.save()
-                 counter=Params.objects.get(id=-1)
-                 counter.genesupin+=1
-                 counter.save()
+                 usage.increment(usage.GENE_SETS_ANALYZED)
              except BadHeaderError: #find a better exception
                  return HttpResponse('Invalid header found.')
              return redirect('/drugresult/' + str(accessKey) + '/reverse/')
-    return render(request, 'analysis.html', {'geneform':form, 'params':params})
+    analyses_count = usage.get_count(usage.GENE_SETS_ANALYZED)
+    return render(request, 'analysis.html', {'geneform':form, 'analyses_count':analyses_count})
 
 def drugresult(request, id):
     params   = Params.objects.filter(query=id)

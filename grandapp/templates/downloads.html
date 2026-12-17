@@ -1,5 +1,9 @@
-{% load static %} 
-{% include "header.html" %}
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Downloads | GRAND{% endblock %}
+
+{% block content %}
 <br>
 <center><h1><span class="badge bg-secondary">Download</span></h1></center>
 <div class="container mt-5 mb-5">
@@ -100,10 +104,18 @@
             <td><a href="https://zenodo.org/record/838734#.YPsYy1NKiL8"><i class="fas fa-file-download"></i></a></td>
         </tr>
         <tr>
+		    <td>GTEx sample phenotypes (all tissues)</td>
+            <td>GRAND_GTEx_phenotypes_all_tissues.csv</td>
+            <td>CSV</td>
+            <td>9,408*17</td>
+            <td>2.6 MB</td>
+            <td><a href="/tissues/phenotypes.csv" download><i class="fas fa-file-download"></i></a></td>
+        </tr>
+        <tr>
 		    <td>Adipose subcutaneous single-sample networks GTEx</td>
             <td>Adipose_Subcutaneous_AllSamples.csv</td>
             <td>CSV</td>
-            <td>1,9476,492*380</td>
+            <td>19,476,492*380</td>
             <td>126 GB</td>
             <td><a href="https://granddb.s3.amazonaws.com/tissues/networks/lioness/Adipose_Subcutaneous_AllSamples.csv"><i class="fas fa-file-download"></i></a></td>
         </tr>
@@ -111,31 +123,31 @@
 		    <td>Adipose visceral single-sample networks GTEx</td>
             <td>Adipose_Visceral_AllSamples.csv</td>
             <td>CSV</td>
-            <td>1,9476,492*234</td>
+            <td>19,476,492*234</td>
             <td>78 GB</td>
             <td><a href="https://granddb.s3.amazonaws.com/tissues/networks/lioness/Adipose_Visceral_AllSamples.csv"><i class="fas fa-file-download"></i></a></td>
         </tr>
         <tr>
 		    <td>Adrenal gland single-sample networks GTEx</td>
-            <td>Adipose_Gland_AllSamples.csv</td>
+            <td>Adrenal_Gland_AllSamples.csv</td>
             <td>CSV</td>
-            <td>1,9476,492*159</td>
+            <td>19,476,492*159</td>
             <td>53 GB</td>
-            <td><a href="https://granddb.s3.amazonaws.com/tissues/networks/lioness/Adipose_Gland_AllSamples.csv"><i class="fas fa-file-download"></i></a></td>
+            <td><a href="https://granddb.s3.amazonaws.com/tissues/networks/lioness/Adrenal_Gland_AllSamples.csv"><i class="fas fa-file-download"></i></a></td>
         </tr>
         <tr>
 		    <td>Artery aorta single-sample networks GTEx</td>
             <td>Artery_Aorta_AllSamples.csv</td>
             <td>CSV</td>
-            <td>1,9476,492*247</td>
+            <td>19,476,492*247</td>
             <td>82 GB</td>
-            <td><a href="https://granddb.s3.amazonaws.com/tissues/networks/lioness/Artery_Aorta_AllSamples.csv"><i class="fas fa-file-download"></i></a></td>
+            <td><span class="badge bg-light text-muted" title="This file is temporarily unavailable. Single-sample networks can still be downloaded from the Artery aorta tissue page.">Unavailable</span></td>
         </tr>
         <tr>
 		    <td>Artery coronary single-sample networks GTEx</td>
             <td>Artery_Coronary_AllSamples.csv</td>
             <td>CSV</td>
-            <td>1,9476,492*140</td>
+            <td>19,476,492*140</td>
             <td>47 GB</td>
             <td><a href="https://granddb.s3.amazonaws.com/tissues/networks/lioness/Artery_Coronary_AllSamples.csv"><i class="fas fa-file-download"></i></a></td>
         </tr>
@@ -143,7 +155,7 @@
 		    <td>Artery tibial single-sample networks GTEx</td>
             <td>Artery_Tibial_AllSamples.csv</td>
             <td>CSV</td>
-            <td>1,9476,492*357</td>
+            <td>19,476,492*357</td>
             <td>118 GB</td>
             <td><a href="https://granddb.s3.amazonaws.com/tissues/networks/lioness/Artery_Tibial_AllSamples.csv"><i class="fas fa-file-download"></i></a></td>
         </tr>
@@ -151,7 +163,7 @@
 		    <td>Brain other single-sample networks GTEx</td>
             <td>Brain_Other_AllSamples.csv</td>
             <td>CSV</td>
-            <td>1,9476,492*779</td>
+            <td>19,476,492*779</td>
             <td>256 GB</td>
             <td><a href="https://granddb.s3.amazonaws.com/tissues/networks/lioness/Brain_Other_AllSamples.csv"><i class="fas fa-file-download"></i></a></td>
         </tr>
@@ -159,7 +171,7 @@
 		    <td>Brain cerebellum single-sample networks GTEx</td>
             <td>Brain_Cerebellum_AllSamples.csv</td>
             <td>CSV</td>
-            <td>1,9476,492*254</td>
+            <td>19,476,492*254</td>
             <td>84 GB</td>
             <td><a href="https://granddb.s3.amazonaws.com/tissues/networks/lioness/Brain_Cerebellum_AllSamples.csv"><i class="fas fa-file-download"></i></a></td>
         </tr>
@@ -167,7 +179,7 @@
 		    <td>Brain basal ganglia single-sample networks GTEx</td>
             <td>Brain_Basal_Ganglia_AllSamples.csv</td>
             <td>CSV</td>
-            <td>1,9476,492*360</td>
+            <td>19,476,492*360</td>
             <td>119 GB</td>
             <td><a href="https://granddb.s3.amazonaws.com/tissues/networks/lioness/Brain_Basal_Ganglia_AllSamples.csv"><i class="fas fa-file-download"></i></a></td>
         </tr>
@@ -175,7 +187,7 @@
 		    <td>Breast single-sample networks GTEx</td>
             <td>Breast_AllSamples.csv</td>
             <td>CSV</td>
-            <td>1,9476,492*217</td>
+            <td>19,476,492*217</td>
             <td>72 GB</td>
             <td><a href="https://granddb.s3.amazonaws.com/tissues/networks/lioness/Breast_AllSamples.csv"><i class="fas fa-file-download"></i></a></td>
         </tr>
@@ -183,7 +195,7 @@
 		    <td>Colon sigmoid single-sample networks GTEx</td>
             <td>Colon_Sigmoid_AllSamples.csv</td>
             <td>CSV</td>
-            <td>1,9476,492*173</td>
+            <td>19,476,492*173</td>
             <td>58 GB</td>
             <td><a href="https://granddb.s3.amazonaws.com/tissues/networks/lioness/Colon_Sigmoid_AllSamples.csv"><i class="fas fa-file-download"></i></a></td>
         </tr>
@@ -191,7 +203,7 @@
 		    <td>Colon transverse single-sample networks GTEx</td>
             <td>Colon_Transverse_AllSamples.csv</td>
             <td>CSV</td>
-            <td>1,9476,492*203</td>
+            <td>19,476,492*203</td>
             <td>67 GB</td>
             <td><a href="https://granddb.s3.amazonaws.com/tissues/networks/lioness/Colon_Transverse_AllSamples.csv"><i class="fas fa-file-download"></i></a></td>
         </tr>
@@ -199,7 +211,7 @@
 		    <td>Gastroesophageal junction single-sample networks GTEx</td>
             <td>Gastroesophageal_Junction_AllSamples.csv</td>
             <td>CSV</td>
-            <td>1,9476,492*176</td>
+            <td>19,476,492*176</td>
             <td>59 GB</td>
             <td><a href="https://granddb.s3.amazonaws.com/tissues/networks/lioness/Gastroesophageal_Junction_AllSamples.csv"><i class="fas fa-file-download"></i></a></td>
         </tr>
@@ -207,7 +219,7 @@
 		    <td>Esophagus mucosa single-sample networks GTEx</td>
             <td>Esophagus_Mucosa_AllSamples.csv</td>
             <td>CSV</td>
-            <td>1,9476,492*330</td>
+            <td>19,476,492*330</td>
             <td>110 GB</td>
             <td><a href="https://zenodo.org/https://granddb.s3.amazonaws.com/tissues/networks/lioness/Esophagus_Mucosa_AllSamples.csv"><i class="fas fa-file-download"></i></a></td>
         </tr>
@@ -215,7 +227,7 @@
 		    <td>Esophagus muscularis single-sample networks GTEx</td>
             <td>Esophagus_Muscularis_AllSamples.csv</td>
             <td>CSV</td>
-            <td>1,9476,492*283</td>
+            <td>19,476,492*283</td>
             <td>94 GB</td>
             <td><a href="https://granddb.s3.amazonaws.com/tissues/networks/lioness/Esophagus_Muscularis_AllSamples.csv"><i class="fas fa-file-download"></i></a></td>
         </tr>
@@ -223,7 +235,7 @@
 		    <td>Heart atrial appendage single-sample networks GTEx</td>
             <td>Heart_Atrial_Appendage_AllSamples.csv</td>
             <td>CSV</td>
-            <td>1,9476,492*217</td>
+            <td>19,476,492*217</td>
             <td>72 GB</td>
             <td><a href="https://zenodo.org/https://granddb.s3.amazonaws.com/tissues/networks/lioness/Heart_Atrial_Appendage_AllSamples.csv"><i class="fas fa-file-download"></i></a></td>
         </tr>
@@ -231,7 +243,7 @@
 		    <td>Heart left ventricle single-sample networks GTEx</td>
             <td>Heart_Left_Ventricle_AllSamples.csv</td>
             <td>CSV</td>
-            <td>1,9476,492*267</td>
+            <td>19,476,492*267</td>
             <td>88 GB</td>
             <td><a href="https://granddb.s3.amazonaws.com/tissues/networks/lioness/Heart_Left_Ventricle_AllSamples.csv"><i class="fas fa-file-download"></i></a></td>
         </tr>
@@ -239,7 +251,7 @@
 		    <td>Liver single-sample networks GTEx</td>
             <td>Liver_AllSamples.csv</td>
             <td>CSV</td>
-            <td>1,9476,492*137</td>
+            <td>19,476,492*137</td>
             <td>45 GB</td>
             <td><a href="https://granddb.s3.amazonaws.com/tissues/networks/lioness/Liver_AllSamples.csv"><i class="fas fa-file-download"></i></a></td>
         </tr>
@@ -247,23 +259,23 @@
 		    <td>Lung single-sample networks GTEx</td>
             <td>Lung_AllSamples.csv</td>
             <td>CSV</td>
-            <td>1,9476,492*360</td>
+            <td>19,476,492*360</td>
             <td>119 GB</td>
             <td><a href="https://granddb.s3.amazonaws.com/tissues/networks/lioness/Lung_AllSamples.csv"><i class="fas fa-file-download"></i></a></td>
         </tr>
         <tr>
 		    <td>Skeletal muscle single-sample networks GTEx</td>
-            <td>Skeletal_Muscle_AllSamples.csv</td>
+            <td>Muscle_Skeletal_AllSamples.csv</td>
             <td>CSV</td>
-            <td>1,9476,492*469</td>
+            <td>19,476,492*469</td>
             <td>154 GB</td>
-            <td><a href="https://granddb.s3.amazonaws.com/tissues/networks/lioness/Skeletal_Muscle_AllSamples.csv"><i class="fas fa-file-download"></i></a></td>
+            <td><a href="https://granddb.s3.amazonaws.com/tissues/networks/lioness/Muscle_Skeletal_AllSamples.csv"><i class="fas fa-file-download"></i></a></td>
         </tr>
         <tr>
 		    <td>Tibial nerve single-sample networks GTEx</td>
             <td>Tibial_Nerve_AllSamples.csv</td>
             <td>CSV</td>
-            <td>1,9476,492*334</td>
+            <td>19,476,492*334</td>
             <td>110 GB</td>
             <td><a href="https://granddb.s3.amazonaws.com/tissues/networks/lioness/Tibial_Nerve_AllSamples.csv"><i class="fas fa-file-download"></i></a></td>
         </tr>
@@ -271,7 +283,7 @@
 		    <td>Pancreas single-sample networks GTEx</td>
             <td>Pancreas_AllSamples.csv</td>
             <td>CSV</td>
-            <td>1,9476,492*193</td>
+            <td>19,476,492*193</td>
             <td>64 GB</td>
             <td><a href="https://granddb.s3.amazonaws.com/tissues/networks/lioness/Pancreas_AllSamples.csv"><i class="fas fa-file-download"></i></a></td>
         </tr>
@@ -279,7 +291,7 @@
 		    <td>Pituitary single-sample networks GTEx</td>
             <td>Pituitary_AllSamples.csv</td>
             <td>CSV</td>
-            <td>1,9476,492*124</td>
+            <td>19,476,492*124</td>
             <td>41 GB</td>
             <td><a href="https://granddb.s3.amazonaws.com/tissues/networks/lioness/Pituitary_AllSamples.csv"><i class="fas fa-file-download"></i></a></td>
         </tr>
@@ -287,7 +299,7 @@
 		    <td>Skin single-sample networks GTEx</td>
             <td>Skin_AllSamples.csv</td>
             <td>CSV</td>
-            <td>1,9476,492*661</td>
+            <td>19,476,492*661</td>
             <td>219 GB</td>
             <td><a href="https://granddb.s3.amazonaws.com/tissues/networks/lioness/Skin_AllSamples.csv"><i class="fas fa-file-download"></i></a></td>
         </tr>
@@ -295,7 +307,7 @@
 		    <td>Intestine terminal ileum single-sample networks GTEx</td>
             <td>Intestine_Terminal_Ileum_AllSamples.csv</td>
             <td>CSV</td>
-            <td>1,9476,492*104</td>
+            <td>19,476,492*104</td>
             <td>34 GB</td>
             <td><a href="https://granddb.s3.amazonaws.com/tissues/networks/lioness/Intestine_Terminal_Ileum_AllSamples.csv"><i class="fas fa-file-download"></i></a></td>
         </tr>
@@ -303,7 +315,7 @@
 		    <td>Spleen single-sample networks GTEx</td>
             <td>Spleen_AllSamples.csv</td>
             <td>CSV</td>
-            <td>1,9476,492*118</td>
+            <td>19,476,492*118</td>
             <td>39 GB</td>
             <td><a href="https://granddb.s3.amazonaws.com/tissues/networks/lioness/Spleen_AllSamples.csv"><i class="fas fa-file-download"></i></a></td>
         </tr>
@@ -311,7 +323,7 @@
 		    <td>Stomach single-sample networks GTEx</td>
             <td>Stomach_AllSamples.csv</td>
             <td>CSV</td>
-            <td>1,9476,492*204</td>
+            <td>19,476,492*204</td>
             <td>68 GB</td>
             <td><a href="https://granddb.s3.amazonaws.com/tissues/networks/lioness/Stomach_AllSamples.csv"><i class="fas fa-file-download"></i></a></td>
         </tr>
@@ -319,7 +331,7 @@
 		    <td>Thyroid single-sample networks GTEx</td>
             <td>Thyroid_AllSamples.csv</td>
             <td>CSV</td>
-            <td>1,9476,492*355</td>
+            <td>19,476,492*355</td>
             <td>117 GB</td>
             <td><a href="https://granddb.s3.amazonaws.com/tissues/networks/lioness/Thyroid_AllSamples.csv"><i class="fas fa-file-download"></i></a></td>
         </tr>
@@ -327,7 +339,7 @@
 		    <td>Whole blood single-sample networks GTEx</td>
             <td>Whole_Blood_AllSamples.csv</td>
             <td>CSV</td>
-            <td>1,9476,492*444</td>
+            <td>19,476,492*444</td>
             <td>142 GB</td>
             <td><a href="https://granddb.s3.amazonaws.com/tissues/networks/lioness/Whole_Blood_AllSamples.csv"><i class="fas fa-file-download"></i></a></td>
         </tr>
@@ -676,9 +688,9 @@
 </div>
 
 </div>
+{% endblock content %}
 
-</div>
-{% include "footer.html" %}
+{% block scripts %}
 <script>
 
     // Basic example
@@ -698,6 +710,4 @@
     
     } );
     </script>
-</body>
-</html>
-
+{% endblock scripts %}

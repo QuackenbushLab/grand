@@ -1,6 +1,9 @@
-{% load static %} 
-{% include "header.html" %}
+{% extends "base.html" %}
+{% load static %}
 
+{% block title %}Cancer networks | GRAND{% endblock %}
+
+{% block content %}
 <div class="hidden">
 <div class="row pt-3">
   {% if slug == 'GBM' %}
@@ -1028,10 +1031,10 @@
 
 </div>
 <div class="hidden">
-{% include "footer.html" %}
 </div>
+{% endblock content %}
 
-
+{% block scripts %}
 <!-- Load tour components-->
 <script src="{% static 'js/tourenrich.js' %}"></script> 
 
@@ -1157,6 +1160,4 @@ $(document).ready(function() {
 });
 
 </script>
-
-</body>
-</html>
+{% endblock scripts %}
