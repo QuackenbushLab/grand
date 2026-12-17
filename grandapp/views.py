@@ -1763,31 +1763,24 @@ def analysis(request):
                  drugNames, cosDist, overlap, indSort, stat1, stat2, stat3, stat4, drugDF, resdfcombup, resdfcombdown = \
                             enrichCmapReg(gene,sampleUp,sampleDown,brd,max_display,combin)
                  if gene==0:
-                     # load pvals
                      name='resDfTF'
-                     c=np.append(indSort[0:max_display]+1,0)
-                     d=np.append(indSort[-max_display:]+1,0)
-                     pvalDfUp = loadPvals(d,name)
-                     pvalDfDown = loadPvals(c,name)
-                     # load tvals
-                     name='resDfTF'
-                     c=np.append(indSort[0:max_display]+1,0)
-                     d=np.append(indSort[-max_display:]+1,0)
-                     tvalDfUp = loadPvals(d,name,how='tau')
-                     tvalDfDown = loadPvals(c,name,how='tau')
                  elif gene==1:
-                     # load pvals
-                     c=np.append(indSort[0:max_display]+1,0)
-                     d=np.append(indSort[-max_display:]+1,0)
                      name='resDfGene'
-                     pvalDfUp = loadPvals(d,name)
-                     pvalDfDown = loadPvals(c,name)
-                     # load tvals
-                     c=np.append(indSort[0:max_display]+1,0)
-                     d=np.append(indSort[-max_display:]+1,0)
-                     name='resDfGene'
-                     tvalDfUp = loadPvals(d,name,how='tau')
-                     tvalDfDown = loadPvals(c,name,how='tau')
+                 # Null distributions of the drugs each table lists, in the order it lists
+                 # them: the Up table below shows indSort[i] and the Down table indSort[-1-i],
+                 # so the rows of the Down table run backwards through the end of indSort.
+                 # drugDF still holds each drug's place in the drug list after the BRD-
+                 # compounds have been dropped (brd='on'), so go through it, not indSort,
+                 # which counts the drugs that are left. Row 0 of the file is the header.
+                 drugRow    = np.asarray(drugDF.index)+1
+                 upRows     = np.append(drugRow[indSort[0:max_display]],0)
+                 downRows   = np.append(drugRow[indSort[-max_display:][::-1]],0)
+                 # load pvals
+                 pvalDfUp   = loadPvals(upRows,name)
+                 pvalDfDown = loadPvals(downRows,name)
+                 # load tvals
+                 tvalDfUp   = loadPvals(upRows,name,how='tau')
+                 tvalDfDown = loadPvals(downRows,name,how='tau')
                  #max_display=100
                  randid      =random.randint(1,1000000)
                  newID  = usage.next_result_slot()
@@ -2202,6 +2195,10 @@ def enrichCmapReg(gene,sampleGenesUp,sampleGenesDown,brd,max_display,combin):
     return drugNames, cosDist, overlap, indSort, stat1, stat2, stat3, stat4, drugDF, resdfcombup, resdfcombdown
 
 def loadPvals(includedIndex,name,how='pval'):
+    # One row of null values per drug. includedIndex holds the drugs' row numbers in the
+    # file (row 0 being the header), in the order the results table shows them, while
+    # read_csv returns the rows it keeps in file order: reorder them to match, or every
+    # drug is given another drug's p-values.
     skiprowVecs   = []
     ndrugs=19792
     if how=='pval':
@@ -2212,6 +2209,9 @@ def loadPvals(includedIndex,name,how='pval'):
         if i not in includedIndex:
             skiprowVecs.append(i)
     a=pd.read_csv('data/'+name+addStr+'.csv',index_col=0,skiprows=skiprowVecs)
+    drugRows  = [i for i in includedIndex if i != 0]  # 0 is the header, kept by read_csv
+    fileOrder = sorted(drugRows)
+    a         = a.iloc[[fileOrder.index(i) for i in drugRows]]
     return a
 
 def buildNxGraph(nodes,edges,brd):
