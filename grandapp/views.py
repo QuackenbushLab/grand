@@ -1477,9 +1477,7 @@ TISSUES_WITHOUT_SAMPLE_NETWORKS = {
 }
 
 # Bulk files that are missing from S3: shown as "Unavailable" instead of a link that returns 403.
-UNAVAILABLE_DOWNLOADS = {
-    'https://granddb.s3.amazonaws.com/tissues/networks/lioness/Artery_Aorta_AllSamples.csv',
-}
+UNAVAILABLE_DOWNLOADS = set()
 
 # GTEx v6 sample phenotypes as CSV (GitHub issue #13). Column names follow the GTEx
 # sample/subject attribute names so the file can be joined with other GTEx data.
