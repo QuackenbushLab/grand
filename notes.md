@@ -2,6 +2,7 @@
 
 Server: Ubuntu, nginx -> gunicorn (`/run/gunicorn.sock`), Python 3.8 virtualenv in `~/venv38`,
 code in `~/granddb` (deployed with `git pull`). Packages: `requirements.txt`.
+On a host built with "Fresh server (Ubuntu 24.04)" below, the virtualenv is `~/venv312` instead.
 
 **Code update** (after pushing to GitHub `master`):
 
@@ -24,6 +25,190 @@ so replacing `db.sqlite3` no longer resets them. Never overwrite `stats.sqlite3`
 
 **Templates**: every page extends `grandapp/templates/base.html` (head, CDN libraries, navbar,
 footer); shared pieces are in `grandapp/templates/partials/`. Site styles: `static/css/site.css`.
+
+---
+
+# Fresh server (Ubuntu 24.04)
+
+How to build a new host for GRAND on Python 3.12 and Django 5.2 LTS (`requirements.txt`) next to the
+old Ubuntu 18.04 / Python 3.8 one, then move the site over. Everything runs as `ubuntu`, and the checkout
+must be `/home/ubuntu/granddb`: the views open `data/`, `src/...` and `media/` relative to the working
+directory, and download single-sample networks (`.h5`) to `/home/ubuntu/` (`pathsys` in `fetchNetwork`).
+Before starting, compare with the old host's own config (`systemctl cat gunicorn gunicorn.socket`,
+`/etc/nginx/sites-available/`, `/etc/nginx/nginx.conf`) and keep any setting it has that is missing below.
+
+**1. Packages** (24.04 ships Python 3.12; the scientific packages install as wheels):
+
+    sudo apt update && sudo apt full-upgrade
+    sudo apt install python3.12-venv git nginx certbot python3-certbot-nginx sqlite3 rsync
+
+Open ports 22, 80 and 443 in the instance's security group (and `sudo ufw allow 'Nginx Full'` if ufw is on).
+Give the instance a disk big enough for the data: check `du -sh ~/granddb ~/granddb/*` on the old host
+(locally `data/` alone is 26 GB).
+
+**2. Code and virtualenv** (once the Django 5.2 upgrade is on `master`; until the switch, do not
+`git pull` on the old host: the code still runs there, but its copies of the admin, DRF and drf-yasg
+static files, described at the end of this section, are for the new versions)
+
+    git clone https://github.com/QuackenbushLab/grand.git ~/granddb
+    python3.12 -m venv ~/venv312
+    ~/venv312/bin/pip install -r ~/granddb/requirements.txt
+
+**3. Files that are not in git**: copy them from the old host into the same paths. With the key loaded
+locally (`ssh-add Virginia.pem`) and logged in with `ssh -A ubuntu@<new host>`, on the new host:
+
+    OLD=ubuntu@3.238.134.118
+    cd ~/granddb
+    rsync -a $OLD:granddb/db.sqlite3 $OLD:granddb/stats.sqlite3 .
+    rsync -a $OLD:granddb/granddb/local_settings.py granddb/
+    rsync -a $OLD:granddb/media/ media/
+    rsync -a $OLD:granddb/data/ data/
+    rsync -a $OLD:granddb/static/data/ static/data/
+    rsync -a $OLD:granddb/static/molcluereg/ static/molcluereg/
+    # these folders mix tracked and untracked files: only add what the clone lacks
+    rsync -a --ignore-existing $OLD:granddb/static/images/ static/images/
+    rsync -a --ignore-existing $OLD:granddb/static/js/ static/js/
+    rsync -a --ignore-existing $OLD:granddb/src/cluereg/data/ src/cluereg/data/
+    rsync -a --ignore-existing $OLD:granddb/src/diseaseEnr/ src/diseaseEnr/
+    git status --short
+
+That is: the database (`db.sqlite3`), the usage counters (`stats.sqlite3`), the secrets
+(`granddb/local_settings.py`), user uploads (`media/`, committed only in the old host's checkout), the
+tables the views read (`data/`, `src/cluereg/data/*.csv`, `src/diseaseEnr/*.csv`) and the files nginx serves
+(`static/data/`, `static/images/`, `static/molcluereg/`, `static/js/*.csv`). On the old host,
+`git status --short --ignored` lists anything else that is not in git. `git status --short` on the new host
+should show no modified tracked files.
+
+`stats.sqlite3` keeps changing on the old host: copy it again right before the switch (step 9), from a
+consistent snapshot. On the old host:
+
+    ~/venv38/bin/python -c "import sqlite3; sqlite3.connect('granddb/stats.sqlite3').backup(sqlite3.connect('stats-copy.sqlite3'))"
+
+then on the new host: `rsync -a $OLD:stats-copy.sqlite3 ~/granddb/stats.sqlite3`.
+
+**4. Settings**: `granddb/local_settings.py` holds `SECRET_KEY` and the email credentials. `settings.py`
+also reads `DEBUG` and `ALLOWED_HOSTS` from it (the tracked values are for local development), so it
+must contain:
+
+    DEBUG = False
+    ALLOWED_HOSTS = ['grand.networkmedicine.org', 'www.grand.networkmedicine.org']
+
+`CSRF_TRUSTED_ORIGINS` in `settings.py` lists the same names with `https://`: Django 4+ rejects a form
+whose `Origin` does not match the site, and behind nginx that match otherwise depends on the
+`X-Forwarded-Proto` header (step 8). Add any new host name there too.
+
+**5. Database and checks**
+
+    cd ~/granddb
+    ~/venv312/bin/python manage.py migrate
+    ~/venv312/bin/python manage.py migrate --database=stats
+    ~/venv312/bin/python manage.py check
+
+Do not run `makemigrations`: it would create a migration for a `max_length` change on `netmod.geneform`
+that was deliberately never applied.
+
+**6. AWS**: networks are read from the `granddb` S3 bucket with `boto3.client('s3')` and the default
+credentials. Give the new instance the same IAM role as the old one (or copy `~/.aws/` from it), then check:
+
+    ~/venv312/bin/python -c "import boto3; print(boto3.client('s3').head_object(Bucket='granddb', Key='tissues/networks/Liver.csv')['ContentLength'])"
+
+**7. gunicorn**, started by systemd on the first request to its socket.
+`/etc/systemd/system/gunicorn.socket`:
+
+    [Unit]
+    Description=gunicorn socket
+
+    [Socket]
+    ListenStream=/run/gunicorn.sock
+
+    [Install]
+    WantedBy=sockets.target
+
+`/etc/systemd/system/gunicorn.service`:
+
+    [Unit]
+    Description=gunicorn daemon for GRAND
+    Requires=gunicorn.socket
+    After=network.target
+
+    [Service]
+    User=ubuntu
+    Group=www-data
+    WorkingDirectory=/home/ubuntu/granddb
+    ExecStart=/home/ubuntu/venv312/bin/gunicorn \
+              --access-logfile - \
+              --workers 3 \
+              --timeout 300 \
+              --bind unix:/run/gunicorn.sock \
+              granddb.wsgi:application
+
+    [Install]
+    WantedBy=multi-user.target
+
+`--timeout 300`: a CLUEreg analysis reads large tables from `data/` and took over a minute in local tests,
+while gunicorn kills a worker after 30 s by default. Then:
+
+    sudo systemctl daemon-reload
+    sudo systemctl enable --now gunicorn.socket
+    curl -s -o /dev/null -w '%{http_code}\n' --unix-socket /run/gunicorn.sock -H 'Host: grand.networkmedicine.org' http://localhost/
+
+The last command should print 200 (logs: `journalctl -u gunicorn`).
+
+**8. nginx** serves `/static/` straight from the checkout (there is no `collectstatic`) and passes
+everything else to gunicorn. `/etc/nginx/sites-available/granddb`:
+
+    server {
+        listen 80;
+        server_name grand.networkmedicine.org www.grand.networkmedicine.org;
+        client_max_body_size 500M;  # network uploads
+
+        location = /favicon.ico { access_log off; log_not_found off; }
+        location /static/ {
+            root /home/ubuntu/granddb;
+        }
+
+        location / {
+            include proxy_params;     # passes X-Forwarded-Proto: Django then knows the request is HTTPS
+            proxy_read_timeout 300s;  # as gunicorn's --timeout
+            proxy_pass http://unix:/run/gunicorn.sock;
+        }
+    }
+
+Then (nginx runs as `www-data`, and 24.04 creates home directories without access for others):
+
+    sudo ln -s /etc/nginx/sites-available/granddb /etc/nginx/sites-enabled/
+    sudo rm /etc/nginx/sites-enabled/default
+    chmod o+x /home/ubuntu
+    sudo nginx -t && sudo systemctl reload nginx
+
+Test from your machine before switching, with the new host's address:
+`curl -H 'Host: grand.networkmedicine.org' http://<new ip>/`, or point the name at it in your
+`/etc/hosts` and try a network page, a drug page, a CLUEreg analysis, an upload and the contact form
+(the mail goes out through Gmail SMTP, which may need attention from a new address).
+
+**9. Switch and HTTPS**: copy `stats.sqlite3` once more (step 3), and any `media/` uploaded since; then
+point the DNS name at the new host (or move the old host's Elastic IP to it). Let's Encrypt checks the
+name over HTTP, so run certbot after the switch:
+
+    sudo certbot --nginx -d grand.networkmedicine.org -d www.grand.networkmedicine.org
+    sudo certbot renew --dry-run
+
+certbot adds the HTTPS server block and the redirect from HTTP, and a systemd timer renews the certificate.
+To avoid the minutes without HTTPS, copy `/etc/letsencrypt/` from the old host first (as root, keeping its
+links) and choose to reinstall the existing certificate. Leave the old host running until the DNS change
+has spread, and keep it (stopped) or a snapshot of its disk until you are sure nothing is missing.
+
+**Library static files**: `static/admin`, `static/rest_framework` and `static/drf-yasg` are copies of
+those packages' static files and must match the installed versions. After upgrading Django,
+djangorestframework or drf-yasg, refresh them on a development machine (virtualenv active) and commit:
+
+    SP=$(python -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')
+    rsync -a --delete --delete-excluded --exclude '*.map' $SP/django/contrib/admin/static/admin/ static/admin/
+    rsync -a --delete --delete-excluded --exclude '*.map' $SP/rest_framework/static/rest_framework/ static/rest_framework/
+    rsync -a --delete --delete-excluded --exclude '*.map' $SP/drf_yasg/static/drf-yasg/ static/drf-yasg/
+
+`gunicorn.service`, `gunicorn.socket` and `granddb.sites.available` at the top of the repository are the
+2019 originals (old virtualenv path and host names); use the versions above.
 
 ---
 
