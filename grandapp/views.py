@@ -1467,8 +1467,8 @@ def tissuelanding(request,slug):
             if model.tool=='PANDA-LIONESS':
                 nsamples = model.samples
     ndata,nagg=1,3
-    data = serializers.serialize("json", tissuesample)
-    datathy = serializers.serialize("json", tissuesamplethy)
+    data = serialize_samples(tissuesample)
+    datathy = serialize_samples(tissuesamplethy)
     name= 'yes'
     if slug in TISSUES_WITHOUT_SAMPLE_NETWORKS:
         name='no'
@@ -1483,6 +1483,27 @@ TISSUES_WITHOUT_SAMPLE_NETWORKS = {
 
 # Bulk files that are missing from S3: shown as "Unavailable" instead of a link that returns 403.
 UNAVAILABLE_DOWNLOADS = set()
+
+# GTEx sample variables that the open-access GTEx annotation files do not publish.
+# Kept out of the phenotype tables, the CSV and the JSON embedded in the page alike:
+# dropping the table column alone would still have shipped the values to every visitor.
+NON_PUBLIC_SAMPLE_FIELDS = ('smtstptref',)
+
+
+def serialize_samples(queryset):
+    """serializers.serialize("json", queryset) without the variables above. The page's
+    charts read .fields.age, .fields.gender and .fields.smrin, none of which are dropped.
+    A no-op for models that do not have any of these fields, and for the empty string
+    the views pass when a page has no samples of that kind."""
+    model = getattr(queryset, 'model', None)
+    if model is None:
+        return serializers.serialize("json", queryset)
+    names = [f.name for f in model._meta.fields if f.name != 'id']
+    kept = [n for n in names if n not in NON_PUBLIC_SAMPLE_FIELDS]
+    if len(kept) == len(names):
+        return serializers.serialize("json", queryset)
+    return serializers.serialize("json", queryset, fields=kept)
+
 
 # GTEx v6 sample phenotypes as CSV (GitHub issue #13). Column names follow the GTEx
 # sample/subject attribute names so the file can be joined with other GTEx data.
@@ -1634,7 +1655,7 @@ def celllanding(request,slug):
         celllanding = Celllanding.objects.filter(cancerref=slug)
         cellsample  = Tissuesampleegret.objects.all() 
         nsamples,ndata,nagg=0,1,1
-        data = serializers.serialize("json", cellsample)
+        data = serialize_samples(cellsample)
         name,tool,slug='yes','','k562'
     elif slug == 'gm12878':
         slug     = 'gm12878'
@@ -1643,7 +1664,7 @@ def celllanding(request,slug):
         celllanding = Celllanding.objects.filter(cancerref=slug)
         cellsample  = Tissuesampleegret.objects.all() 
         nsamples,ndata,nagg=0,1,1
-        data = serializers.serialize("json", cellsample)
+        data = serialize_samples(cellsample)
         name,tool,slug='yes','','gm12878'
     elif slug == 'lcl':
         slug     = 'Lymphoblastoid_cell_line_tissue'
@@ -1657,8 +1678,8 @@ def celllanding(request,slug):
         #print(list(celllanding))
         cellsampleegret  = Egret.objects.filter(net=slug2)
         nsamples,ndata,nagg=0,1,3
-        data  = serializers.serialize("json", cellsample)
-        data3 = serializers.serialize("json", cellsampleegret)
+        data  = serialize_samples(cellsample)
+        data3 = serialize_samples(cellsampleegret)
         name,tool,slug='no','puma','lcl'
     elif slug == 'fibroblast_gtex':
         slug='Fibroblast_cell_line_tissue'
@@ -1668,7 +1689,7 @@ def celllanding(request,slug):
         cellsample  = Tissuesample.objects.filter(grdid=slug) 
         print(cellsample)
         nsamples,ndata,nagg=0,1,3
-        data = serializers.serialize("json", cellsample)
+        data = serialize_samples(cellsample)
         name,tool,slug='no','puma','fibroblast_gtex'
     else:
         slug2=''
@@ -1723,9 +1744,9 @@ def celllanding(request,slug):
                 cells.doublt='NA'
             cells.save()
         if (slug == 'ipsc') or (slug == 'cm'):
-            data = serializers.serialize("json", cellsampleEgret)
+            data = serialize_samples(cellsampleEgret)
         else:
-            data = serializers.serialize("json", cellsample)
+            data = serialize_samples(cellsample)
     returntupl = {'celllanding': celllanding, 'slug':slug, 'slug2':slug2,
                   'nsamples':nsamples,'ndata':ndata, 'nagg':nagg, 'data':data, 'cellsample':cellsample, 'name':name, 'tool':tool, 'tooldrag':tooldrag, 'slugname':slugname, 'cellsampleegret':cellsampleegret, 'data3':data3}
     return render(request, "celllanding.html", returntupl)
