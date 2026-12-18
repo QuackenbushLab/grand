@@ -30,6 +30,25 @@ footer); shared pieces are in `grandapp/templates/partials/`. Site styles: `stat
 
 # Fresh server (Ubuntu 24.04)
 
+**Built on 18 December 2026** by the steps below. What exists now:
+
+| | |
+|---|---|
+| instance | `i-00e52a264f0d1210f`, t3.2xlarge, us-east-1f, Ubuntu 24.04.5, 100 GB gp3 |
+| address | Elastic IP `54.198.242.124` (the old host had none, so its address changed on every stop) |
+| key pair | `grand-2026`, the public half of `Virginia.pem`. The old host's `CommonVirginia` key pair is **not** that key: `Virginia.pem` works there only because its public key was added to `~/.ssh/authorized_keys` by hand |
+| security group | `sg-0dac9caf3712b56c1`, ports 22, 80 and 443 only (the old `grand` group also opened 3389, 3838, 5901, 8000, 8001, 8080, 8787 and 8888) |
+| python | 3.12.3, `~/venv312`, Django 5.2.20, pandas 3.1.2, numpy 2.5.5, scipy 1.18.1 |
+| timeouts | gunicorn `--timeout 1800`, nginx `proxy_read_timeout 1800s`. The old host used 60000 s in gunicorn and 6000 s in `nginx.conf`, so a stuck worker never recovered; a CLUEreg analysis takes about 40 s |
+
+The old host kept `DEBUG`, `ALLOWED_HOSTS` and the `media/` handling in commits of its own, which made every
+`git pull` there a merge. This host keeps them in `granddb/local_settings.py` instead (step 4), so its
+checkout is a clean copy of `master` and `git pull` is a fast-forward.
+
+`postgresql` is enabled on the old host but holds nothing but the empty template databases: the site is
+SQLite only, and `psycopg2-binary` in the old `requirements.txt` was never used.
+
+
 How to build a new host for GRAND on Python 3.12 and Django 5.2 LTS (`requirements.txt`) next to the
 old Ubuntu 18.04 / Python 3.8 one, then move the site over. Everything runs as `ubuntu`, and the checkout
 must be `/home/ubuntu/granddb`: the views open `data/`, `src/...` and `media/` relative to the working
