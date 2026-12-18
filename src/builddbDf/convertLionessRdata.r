@@ -114,7 +114,7 @@ tfs  = net[1:644,1]
 genes= unique(net[,2])
 for(i in 3:195){
   neti = net[,i]
-  d <- matrix(neti, nrow = 644, byrow = TRUE)
+  d <- matrix(neti, nrow = 644) # the edges list the TF fastest, so fill the matrix by column
   d <- as.data.frame(d, row.names = tfs)
   colnames(d) <- genes
   samplename = colnames(net)[i]
