@@ -12,7 +12,7 @@ nTFs=length(unique(lioness_pdac[,1]))
 tissues=colnames(lioness_pdac)[3:length(colnames(lioness_pdac))]
 for(i in (1+offset):nTissues){
   d = lioness_pdac[,i]
-  d <- matrix(d, nrow = nTFs, byrow = TRUE)
+  d <- matrix(d, nrow = nTFs) # the edges list the TF fastest, so fill the matrix by column
   rownames(d) = lioness_pdac[1:nTFs,1]
   colnames(d) = unique(lioness_pdac[,2])
   write.csv(d,paste0(tissues[k],".csv"))
