@@ -341,13 +341,6 @@
                       data-bs-placement="top"
                       data-bs-content="Total Ischemic time for a sample in 4 hour intervals (SMTSISCH)">
                     </i></th>
-                    <th scope="col">Time point<br><i class="far fa-question-circle"
-                      data-bs-toggle="popover"
-                      data-bs-trigger="hover"
-                      data-bs-animation="false"
-                      data-bs-placement="top"
-                      data-bs-content="Time point reference for Start and End times of sample procurement (SMTSTPTREF)">
-                    </i></th>
                     {% if name == 'yes' %}
                     <th scope="col">Net.<br><i class="far fa-question-circle"
                       data-bs-toggle="popover"
@@ -380,7 +373,6 @@
                     <td>{{ tissue.smts }}</td>
                     <td>{{ tissue.smubrid }}</td>
                     <td>{{ tissue.smtsisch }}</td>
-                    <td>{{ tissue.smtstptref }}</td>
                     {% if name == 'yes' %}
                     {% if tissue.sampleid == 'All' %}
                     {% if tissue.link in unavailable_downloads %}
@@ -406,7 +398,6 @@
                     <th>SMTS</th>
                     <th>SMUBRID</th>
                     <th>SMTSISCH</th>
-                    <th>SMTSTPTREF</th>
                     {% if name == 'yes' %}
                     <th>Network</th>
                     {% endif %}

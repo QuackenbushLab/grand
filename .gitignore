@@ -12,3 +12,6 @@ static/images/
 static/data/
 static/molcluereg/
 melanoma/
+/granddb/test_settings.py
+db_scratch.sqlite3
+stats_scratch.sqlite3

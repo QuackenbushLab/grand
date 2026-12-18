@@ -1,4 +1,5 @@
-from django.shortcuts import render, redirect
+from django.shortcuts import render, redirect, get_object_or_404
+from django.core.exceptions import ObjectDoesNotExist
 from django.http import HttpResponse, HttpResponseRedirect
 from django.http import Http404
 from django.core import serializers
@@ -692,6 +693,9 @@ def ownnet(request,slug):
 
 
 def cluesubmit(request,slug):
+    # analysis.html always renders geneform, so a GET (a refresh or a bookmarked link)
+    # needs an empty one just as much as a POST does
+    form     = GeneForm({'contentup':'','contentdown':'','tfgene':'Gene targeting'}, auto_id=True)
     if request.method == 'GET':
         form2     = TarForm({'topbottomtar':'Largest','nedgestar':100,'topbottomtartf':'Largest','nedgestartf':100})
         netform  = NetForm({'dt':'no','topbottom':'Largest','nedges':100,'tfgenesel':'nosel'})
@@ -1109,7 +1113,8 @@ def druglanding(request):
     drugslanding = Druglanding.objects.all()
     drugsample   = Drugsample.objects.all()
     query=request.path_info[7:-6]
-    drugdesc     = Drugdesc.objects.get(pert_iname=query)
+    # the name comes straight from the URL: an unknown one is a missing page, not an error
+    drugdesc     = get_object_or_404(Drugdesc, pert_iname=query)
     if "/" in query:
         query2=query.replace("/", "")
         drugdesc.image_name=query2
@@ -1481,11 +1486,13 @@ UNAVAILABLE_DOWNLOADS = set()
 
 # GTEx v6 sample phenotypes as CSV (GitHub issue #13). Column names follow the GTEx
 # sample/subject attribute names so the file can be joined with other GTEx data.
+# Only variables that GTEx itself publishes openly: SMTSTPTREF (actual or presumed
+# death) is left out because it is not in the open-access GTEx annotation files.
 PHENOTYPE_COLUMNS = [
     ('SAMPID', 'sampleid'), ('SUBJID', 'subjectid'), ('SEX', 'gender'), ('AGE', 'age'),
     ('DTHHRDY', 'dthhrdy'), ('SMATSSCR', 'smatsscr'), ('SMRIN', 'smrin'), ('SMTS', 'smts'),
     ('SMTSD', 'smtsd'), ('SMUBRID', 'smubrid'), ('SMTSISCH', 'smtsisch'),
-    ('SMTSTPTREF', 'smtstptref'), ('SMMNCPB', 'smmncpb'), ('SMGNSDTC', 'smgnsdtc'),
+    ('SMMNCPB', 'smmncpb'), ('SMGNSDTC', 'smgnsdtc'),
     ('GRAND_TISSUE', 'grdid'), ('NETWORK_URL', 'link'), ('NETWORK_SIZE', 'size'),
 ]
 
@@ -1688,12 +1695,11 @@ def celllanding(request,slug):
             cellsample  = Egret.objects.filter(net=slug)
             cellsampleEgret  = Egret.objects.filter(net=slug).filter(presexp=1)
         else:
-            celllanding = Celllanding.objects.get(cancerref=slug)
+            obj = get_object_or_404(Celllanding, cancerref=slug)
             #initialize data variables
-            nsamples,ndata,nagg=celllanding.samples,1,0
+            nsamples,ndata,nagg=obj.samples,1,0
             print(slug)
             celllanding = Celllanding.objects.filter(cancerref=slug)
-            obj = Celllanding.objects.get(cancerref=slug)
             slug2 = obj.cancer
             print(slug2)
             cellsample = Cellsample.objects.filter(disease=slug2).filter(presexp=1)
@@ -2425,6 +2431,17 @@ def selectgenestar(genetarscore,tfgenesel,geneform,goform,gwasform):
     return genetarscore, found, ngwas, ngenesfound
 
 def mapObjectkey(slug,modality='network',how='',sex=''):
+    """What a network id refers to: its S3 key, the page it belongs to and the sample's
+    attributes. The id comes straight from the URL, so a mistyped, truncated or stale one
+    must give a missing page rather than a server error: a slug that matches no record
+    raises Http404. IndexError covers ids with too few '_'-separated parts."""
+    try:
+        return _mapObjectkey(slug,modality=modality,how=how,sex=sex)
+    except (ObjectDoesNotExist, IndexError, UnboundLocalError):
+        raise Http404('unknown network id: ' + slug)
+
+
+def _mapObjectkey(slug,modality='network',how='',sex=''):
     regnetdisp='Transcription factor'
     dict_tiss = {'LUAD': 'lung', 'LUSC': 'lungsquamous', 'KIRC':'kidney', 'PAAD':'pancreas', 'PRAD':'prostate', 'SKCM':'skin', 'STAD': 'stomach', 'LIHC':'liver', 'BRCA':'breast', 'COAD':'colon'}
     attr1,attr2,attr3,attr4,attr11,attr12,attr13,attr14,fid,mid='','','','','','','','','',''
@@ -2652,7 +2669,10 @@ def mapObjectkey(slug,modality='network',how='',sex=''):
                     object_key='tissues/motif/MotifPriorGencode_p5_female_PARonX.txt'
             elif modality=='expression':
                 object_key = 'tissues/expression/GTEx_thyroid_allSex.txt'
-            tissuesample   = Tissuesamplethy.objects.get(sampleid=slug[-24:].replace('_','-'))
+            # the sample id is whatever follows 'THY_PANDA_BONOBO_', 23 or 24 characters
+            # long; a fixed-width slice from the end lost the page for the 186 samples
+            # whose id is the shorter one
+            tissuesample   = Tissuesamplethy.objects.get(sampleid=slug[17:].replace('_','-'))
             mid=np.array(list(Tissuesamplethy.objects.filter(decsex='MALE').values_list('pk', flat=True)), dtype='int')-1
             fid=np.array(list(Tissuesamplethy.objects.filter(decsex='FEMALE').values_list('pk', flat=True)), dtype='int')-1
             attr1  = tissuesample.smts
