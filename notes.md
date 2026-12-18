@@ -12,6 +12,14 @@ On a host built with "Fresh server (Ubuntu 24.04)" below, the virtualenv is `~/v
     sudo systemctl restart gunicorn
 
 **Data update** (`scp` of a new `db.sqlite3`): run the two `migrate` commands above, then restart gunicorn.
+
+**CLUEreg data** are only partly in git. In git: `src/cluereg/data/sparse_cmapreg.npz` and `sparse_cmapregtf.npz`
+(compound signatures). Git-ignored, on the server only: `src/cluereg/data/drugNamesAug.csv` and `drugNames.csv`
+(compound list and annotations), the null tables `data/resDfTF.csv`, `resDfGene.csv`, `resDfTFTau.csv`,
+`resDfGeneTau.csv` (12 GB) and the structure images `static/molcluereg/<compound>.svg`. All of them list the
+compounds in the same order, one row or column per compound, so they are replaced together: copy the server-only
+files, `git pull`, restart gunicorn. Replaced on 18 December 2026 by the rebuilt database (19,812 compounds); the
+files in use until then are kept on the server in `~/cluereg_2019/`.
 The usage counters ("gene sets analyzed so far", CLUEreg result slots) live in `stats.sqlite3`,
 so replacing `db.sqlite3` no longer resets them. Never overwrite `stats.sqlite3`.
 

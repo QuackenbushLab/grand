@@ -2219,7 +2219,8 @@ def loadPvals(includedIndex,name,how='pval'):
     # read_csv returns the rows it keeps in file order: reorder them to match, or every
     # drug is given another drug's p-values.
     skiprowVecs   = []
-    ndrugs=19792
+    # Lines in a null table: the header and one row per drug of the drug list.
+    ndrugs=len(pd.read_csv('src/cluereg/data/drugNamesAug.csv',usecols=[0]))+1
     if how=='pval':
         addStr=''
     elif how=='tau':
