@@ -1,4 +1,5 @@
-from django.shortcuts import render, redirect
+from django.shortcuts import render, redirect, get_object_or_404
+from django.core.exceptions import ObjectDoesNotExist
 from django.http import HttpResponse, HttpResponseRedirect
 from django.http import Http404
 from django.core import serializers
@@ -684,6 +685,9 @@ def ownnet(request,slug):
 
 
 def cluesubmit(request,slug):
+    # analysis.html always renders geneform, so a GET (a refresh or a bookmarked link)
+    # needs an empty one just as much as a POST does
+    form     = GeneForm({'contentup':'','contentdown':'','tfgene':'Gene targeting'}, auto_id=True)
     if request.method == 'GET':
         form2     = TarForm({'topbottomtar':'Largest','nedgestar':100,'topbottomtartf':'Largest','nedgestartf':100})
         netform  = NetForm({'dt':'no','topbottom':'Largest','nedges':100,'tfgenesel':'nosel'})
@@ -1101,7 +1105,8 @@ def druglanding(request):
     drugslanding = Druglanding.objects.all()
     drugsample   = Drugsample.objects.all()
     query=request.path_info[7:-6]
-    drugdesc     = Drugdesc.objects.get(pert_iname=query)
+    # the name comes straight from the URL: an unknown one is a missing page, not an error
+    drugdesc     = get_object_or_404(Drugdesc, pert_iname=query)
     if "/" in query:
         query2=query.replace("/", "")
         drugdesc.image_name=query2
@@ -1454,8 +1459,8 @@ def tissuelanding(request,slug):
             if model.tool=='PANDA-LIONESS':
                 nsamples = model.samples
     ndata,nagg=1,3
-    data = serializers.serialize("json", tissuesample)
-    datathy = serializers.serialize("json", tissuesamplethy)
+    data = serialize_samples(tissuesample)
+    datathy = serialize_samples(tissuesamplethy)
     name= 'yes'
     if slug in TISSUES_WITHOUT_SAMPLE_NETWORKS:
         name='no'
@@ -1469,17 +1474,38 @@ TISSUES_WITHOUT_SAMPLE_NETWORKS = {
 }
 
 # Bulk files that are missing from S3: shown as "Unavailable" instead of a link that returns 403.
-UNAVAILABLE_DOWNLOADS = {
-    'https://granddb.s3.amazonaws.com/tissues/networks/lioness/Artery_Aorta_AllSamples.csv',
-}
+UNAVAILABLE_DOWNLOADS = set()
+
+# GTEx sample variables that the open-access GTEx annotation files do not publish.
+# Kept out of the phenotype tables, the CSV and the JSON embedded in the page alike:
+# dropping the table column alone would still have shipped the values to every visitor.
+NON_PUBLIC_SAMPLE_FIELDS = ('smtstptref',)
+
+
+def serialize_samples(queryset):
+    """serializers.serialize("json", queryset) without the variables above. The page's
+    charts read .fields.age, .fields.gender and .fields.smrin, none of which are dropped.
+    A no-op for models that do not have any of these fields, and for the empty string
+    the views pass when a page has no samples of that kind."""
+    model = getattr(queryset, 'model', None)
+    if model is None:
+        return serializers.serialize("json", queryset)
+    names = [f.name for f in model._meta.fields if f.name != 'id']
+    kept = [n for n in names if n not in NON_PUBLIC_SAMPLE_FIELDS]
+    if len(kept) == len(names):
+        return serializers.serialize("json", queryset)
+    return serializers.serialize("json", queryset, fields=kept)
+
 
 # GTEx v6 sample phenotypes as CSV (GitHub issue #13). Column names follow the GTEx
 # sample/subject attribute names so the file can be joined with other GTEx data.
+# Only variables that GTEx itself publishes openly: SMTSTPTREF (actual or presumed
+# death) is left out because it is not in the open-access GTEx annotation files.
 PHENOTYPE_COLUMNS = [
     ('SAMPID', 'sampleid'), ('SUBJID', 'subjectid'), ('SEX', 'gender'), ('AGE', 'age'),
     ('DTHHRDY', 'dthhrdy'), ('SMATSSCR', 'smatsscr'), ('SMRIN', 'smrin'), ('SMTS', 'smts'),
     ('SMTSD', 'smtsd'), ('SMUBRID', 'smubrid'), ('SMTSISCH', 'smtsisch'),
-    ('SMTSTPTREF', 'smtstptref'), ('SMMNCPB', 'smmncpb'), ('SMGNSDTC', 'smgnsdtc'),
+    ('SMMNCPB', 'smmncpb'), ('SMGNSDTC', 'smgnsdtc'),
     ('GRAND_TISSUE', 'grdid'), ('NETWORK_URL', 'link'), ('NETWORK_SIZE', 'size'),
 ]
 
@@ -1621,7 +1647,7 @@ def celllanding(request,slug):
         celllanding = Celllanding.objects.filter(cancerref=slug)
         cellsample  = Tissuesampleegret.objects.all() 
         nsamples,ndata,nagg=0,1,1
-        data = serializers.serialize("json", cellsample)
+        data = serialize_samples(cellsample)
         name,tool,slug='yes','','k562'
     elif slug == 'gm12878':
         slug     = 'gm12878'
@@ -1630,7 +1656,7 @@ def celllanding(request,slug):
         celllanding = Celllanding.objects.filter(cancerref=slug)
         cellsample  = Tissuesampleegret.objects.all() 
         nsamples,ndata,nagg=0,1,1
-        data = serializers.serialize("json", cellsample)
+        data = serialize_samples(cellsample)
         name,tool,slug='yes','','gm12878'
     elif slug == 'lcl':
         slug     = 'Lymphoblastoid_cell_line_tissue'
@@ -1644,8 +1670,8 @@ def celllanding(request,slug):
         #print(list(celllanding))
         cellsampleegret  = Egret.objects.filter(net=slug2)
         nsamples,ndata,nagg=0,1,3
-        data  = serializers.serialize("json", cellsample)
-        data3 = serializers.serialize("json", cellsampleegret)
+        data  = serialize_samples(cellsample)
+        data3 = serialize_samples(cellsampleegret)
         name,tool,slug='no','puma','lcl'
     elif slug == 'fibroblast_gtex':
         slug='Fibroblast_cell_line_tissue'
@@ -1655,7 +1681,7 @@ def celllanding(request,slug):
         cellsample  = Tissuesample.objects.filter(grdid=slug) 
         print(cellsample)
         nsamples,ndata,nagg=0,1,3
-        data = serializers.serialize("json", cellsample)
+        data = serialize_samples(cellsample)
         name,tool,slug='no','puma','fibroblast_gtex'
     else:
         slug2=''
@@ -1682,12 +1708,11 @@ def celllanding(request,slug):
             cellsample  = Egret.objects.filter(net=slug)
             cellsampleEgret  = Egret.objects.filter(net=slug).filter(presexp=1)
         else:
-            celllanding = Celllanding.objects.get(cancerref=slug)
+            obj = get_object_or_404(Celllanding, cancerref=slug)
             #initialize data variables
-            nsamples,ndata,nagg=celllanding.samples,1,0
+            nsamples,ndata,nagg=obj.samples,1,0
             print(slug)
             celllanding = Celllanding.objects.filter(cancerref=slug)
-            obj = Celllanding.objects.get(cancerref=slug)
             slug2 = obj.cancer
             print(slug2)
             cellsample = Cellsample.objects.filter(disease=slug2).filter(presexp=1)
@@ -1711,9 +1736,9 @@ def celllanding(request,slug):
                 cells.doublt='NA'
             cells.save()
         if (slug == 'ipsc') or (slug == 'cm'):
-            data = serializers.serialize("json", cellsampleEgret)
+            data = serialize_samples(cellsampleEgret)
         else:
-            data = serializers.serialize("json", cellsample)
+            data = serialize_samples(cellsample)
     returntupl = {'celllanding': celllanding, 'slug':slug, 'slug2':slug2,
                   'nsamples':nsamples,'ndata':ndata, 'nagg':nagg, 'data':data, 'cellsample':cellsample, 'name':name, 'tool':tool, 'tooldrag':tooldrag, 'slugname':slugname, 'cellsampleegret':cellsampleegret, 'data3':data3}
     return render(request, "celllanding.html", returntupl)
@@ -1757,31 +1782,24 @@ def analysis(request):
                  drugNames, cosDist, overlap, indSort, stat1, stat2, stat3, stat4, drugDF, resdfcombup, resdfcombdown = \
                             enrichCmapReg(gene,sampleUp,sampleDown,brd,max_display,combin)
                  if gene==0:
-                     # load pvals
                      name='resDfTF'
-                     c=np.append(indSort[0:max_display]+1,0)
-                     d=np.append(indSort[-max_display:]+1,0)
-                     pvalDfUp = loadPvals(d,name)
-                     pvalDfDown = loadPvals(c,name)
-                     # load tvals
-                     name='resDfTF'
-                     c=np.append(indSort[0:max_display]+1,0)
-                     d=np.append(indSort[-max_display:]+1,0)
-                     tvalDfUp = loadPvals(d,name,how='tau')
-                     tvalDfDown = loadPvals(c,name,how='tau')
                  elif gene==1:
-                     # load pvals
-                     c=np.append(indSort[0:max_display]+1,0)
-                     d=np.append(indSort[-max_display:]+1,0)
                      name='resDfGene'
-                     pvalDfUp = loadPvals(d,name)
-                     pvalDfDown = loadPvals(c,name)
-                     # load tvals
-                     c=np.append(indSort[0:max_display]+1,0)
-                     d=np.append(indSort[-max_display:]+1,0)
-                     name='resDfGene'
-                     tvalDfUp = loadPvals(d,name,how='tau')
-                     tvalDfDown = loadPvals(c,name,how='tau')
+                 # Null distributions of the drugs each table lists, in the order it lists
+                 # them: the Up table below shows indSort[i] and the Down table indSort[-1-i],
+                 # so the rows of the Down table run backwards through the end of indSort.
+                 # drugDF still holds each drug's place in the drug list after the BRD-
+                 # compounds have been dropped (brd='on'), so go through it, not indSort,
+                 # which counts the drugs that are left. Row 0 of the file is the header.
+                 drugRow    = np.asarray(drugDF.index)+1
+                 upRows     = np.append(drugRow[indSort[0:max_display]],0)
+                 downRows   = np.append(drugRow[indSort[-max_display:][::-1]],0)
+                 # load pvals
+                 pvalDfUp   = loadPvals(upRows,name)
+                 pvalDfDown = loadPvals(downRows,name)
+                 # load tvals
+                 tvalDfUp   = loadPvals(upRows,name,how='tau')
+                 tvalDfDown = loadPvals(downRows,name,how='tau')
                  #max_display=100
                  randid      =random.randint(1,1000000)
                  newID  = usage.next_result_slot()
@@ -2196,6 +2214,10 @@ def enrichCmapReg(gene,sampleGenesUp,sampleGenesDown,brd,max_display,combin):
     return drugNames, cosDist, overlap, indSort, stat1, stat2, stat3, stat4, drugDF, resdfcombup, resdfcombdown
 
 def loadPvals(includedIndex,name,how='pval'):
+    # One row of null values per drug. includedIndex holds the drugs' row numbers in the
+    # file (row 0 being the header), in the order the results table shows them, while
+    # read_csv returns the rows it keeps in file order: reorder them to match, or every
+    # drug is given another drug's p-values.
     skiprowVecs   = []
     ndrugs=19792
     if how=='pval':
@@ -2206,6 +2228,9 @@ def loadPvals(includedIndex,name,how='pval'):
         if i not in includedIndex:
             skiprowVecs.append(i)
     a=pd.read_csv('data/'+name+addStr+'.csv',index_col=0,skiprows=skiprowVecs)
+    drugRows  = [i for i in includedIndex if i != 0]  # 0 is the header, kept by read_csv
+    fileOrder = sorted(drugRows)
+    a         = a.iloc[[fileOrder.index(i) for i in drugRows]]
     return a
 
 def buildNxGraph(nodes,edges,brd):
@@ -2419,6 +2444,17 @@ def selectgenestar(genetarscore,tfgenesel,geneform,goform,gwasform):
     return genetarscore, found, ngwas, ngenesfound
 
 def mapObjectkey(slug,modality='network',how='',sex=''):
+    """What a network id refers to: its S3 key, the page it belongs to and the sample's
+    attributes. The id comes straight from the URL, so a mistyped, truncated or stale one
+    must give a missing page rather than a server error: a slug that matches no record
+    raises Http404. IndexError covers ids with too few '_'-separated parts."""
+    try:
+        return _mapObjectkey(slug,modality=modality,how=how,sex=sex)
+    except (ObjectDoesNotExist, IndexError, UnboundLocalError):
+        raise Http404('unknown network id: ' + slug)
+
+
+def _mapObjectkey(slug,modality='network',how='',sex=''):
     regnetdisp='Transcription factor'
     dict_tiss = {'LUAD': 'lung', 'LUSC': 'lungsquamous', 'KIRC':'kidney', 'PAAD':'pancreas', 'PRAD':'prostate', 'SKCM':'skin', 'STAD': 'stomach', 'LIHC':'liver', 'BRCA':'breast', 'COAD':'colon'}
     attr1,attr2,attr3,attr4,attr11,attr12,attr13,attr14,fid,mid='','','','','','','','','',''
@@ -2646,7 +2682,10 @@ def mapObjectkey(slug,modality='network',how='',sex=''):
                     object_key='tissues/motif/MotifPriorGencode_p5_female_PARonX.txt'
             elif modality=='expression':
                 object_key = 'tissues/expression/GTEx_thyroid_allSex.txt'
-            tissuesample   = Tissuesamplethy.objects.get(sampleid=slug[-24:].replace('_','-'))
+            # the sample id is whatever follows 'THY_PANDA_BONOBO_', 23 or 24 characters
+            # long; a fixed-width slice from the end lost the page for the 186 samples
+            # whose id is the shorter one
+            tissuesample   = Tissuesamplethy.objects.get(sampleid=slug[17:].replace('_','-'))
             mid=np.array(list(Tissuesamplethy.objects.filter(decsex='MALE').values_list('pk', flat=True)), dtype='int')-1
             fid=np.array(list(Tissuesamplethy.objects.filter(decsex='FEMALE').values_list('pk', flat=True)), dtype='int')-1
             attr1  = tissuesample.smts

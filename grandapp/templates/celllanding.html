@@ -488,13 +488,6 @@
                       data-bs-placement="top"
                       data-bs-content="Total Ischemic time for a sample in 4 hour intervals">
                     </i></th>
-                    <th scope="col">SMTSTPTREF<br><i class="far fa-question-circle"
-                      data-bs-toggle="popover"
-                      data-bs-trigger="hover"
-                      data-bs-animation="false"
-                      data-bs-placement="top"
-                      data-bs-content="Time point reference for Start and End times of sample procurement">
-                    </i></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -510,7 +503,6 @@
                     <td>{{ tissue.smts }}</td>
                     <td>{{ tissue.smubrid }}</td>
                     <td>{{ tissue.smtsisch }}</td>
-                    <td>{{ tissue.smtstptref }}</td>
                     </tr>
                  {% endfor %}
                 </tbody>
@@ -526,7 +518,6 @@
                     <th>SMTS</th>
                     <th>SMUBRID</th>
                     <th>SMTSISCH</th>
-                    <th>SMTSTPTREF</th>
                   </tr>
                 </tfoot>
               </table>
