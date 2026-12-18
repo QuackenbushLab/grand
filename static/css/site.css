@@ -29,8 +29,8 @@
 }
 .grand-hero .lead { font-size: 1.15rem; }
 .grand-hero .hero-title { font-weight: 700; letter-spacing: -.01em; }
-.release-card { border: 0; border-left: 4px solid var(--grand-accent); }
-.release-card .release-version { font-size: 1.6rem; font-weight: 700; }
+/* Publication, version and last update: one line under the description, as before 1.8.0 */
+.grand-hero .hero-meta { color: #5a6169; }
 
 .resource-card { transition: transform .15s ease, box-shadow .15s ease; }
 .resource-card:hover { transform: translateY(-3px); box-shadow: 0 .5rem 1rem rgba(0, 0, 0, .08); }
