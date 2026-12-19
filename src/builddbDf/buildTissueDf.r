@@ -49,7 +49,7 @@ if(generateNetworks){
     setwd('/Users/mab8354/granddb/networks')
     for(i in 1:nTissues){
         d = net[,i]
-        d <- matrix(d, nrow = nTFs, byrow = TRUE)
+        d <- matrix(d, nrow = nTFs) # the edges list the TF fastest, so fill the matrix by column
         rownames(d) = edges$TF[1:nTFs]
         colnames(d) = unique(edges$Gene)
         write.csv(d,paste0(tissues[i],".csv"))
@@ -206,7 +206,7 @@ if(generateNetworks){
     setwd('/Users/mab8354/granddb/data/networks')
     for(i in 1:nTissues){
         d = netM[,tissues2[i]]
-        d <- matrix(d, nrow = nMir, byrow = TRUE)
+        d <- matrix(d, nrow = nMir) # the edges list the miRNA fastest, so fill the matrix by column
         rownames(d) = a[1:nMir,1] 
         colnames(d) = b[,1]
         write.csv(d,paste0(tissues[i],"_miRanda_PUMA.csv"))
@@ -221,7 +221,7 @@ if(generateNetworks){
     setwd('/Users/mab8354/granddb/data/networks')
     for(i in 1:nTissues){
         d = netT[,tissues2[i]]
-        d <- matrix(d, nrow = nMir, byrow = TRUE)
+        d <- matrix(d, nrow = nMir) # the edges list the miRNA fastest, so fill the matrix by column
         rownames(d) = a[1:nMir,1] 
         colnames(d) = b[,1]
         write.csv(d,paste0(tissues[i],"_TargetScan_PUMA.csv"))

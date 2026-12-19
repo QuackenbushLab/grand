@@ -10,7 +10,7 @@ if(generateNetworks){
   k=1
   for(i in (1+offset):nTissues){
     d = net[,i]
-    d <- matrix(d, nrow = nTFs, byrow = TRUE)
+    d <- matrix(d, nrow = nTFs) # the edges list the TF fastest, so fill the matrix by column
     rownames(d) = net[1:nTFs,1]
     colnames(d) = unique(net[,2])
     write.csv(d,paste0(tissues[k],".csv"))
