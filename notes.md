@@ -26,7 +26,7 @@ so replacing `db.sqlite3` no longer resets them. Never overwrite `stats.sqlite3`
 **Release checklist**
 - bump `GRAND_VERSION` and `GRAND_LAST_UPDATE` in `granddb/settings.py` (shown on the home page and footer)
 - add an entry to `grandapp/templates/partials/changelog.html`
-- tag it: `git tag 1.8.0 && git push origin 1.8.0` (the version links to the GitHub release of that tag)
+- tag it: `git tag -a 1.8.1 -m 'GRAND 1.8.1' && git push origin 1.8.1` (the version links to the GitHub page of that tag)
 - the green banner is `SITE_NOTICE` in `granddb/settings.py`; set it to `None` to hide it
 
 **Secrets**: `SECRET_KEY` and the email credentials are in `granddb/local_settings.py`, which is not tracked by git.
