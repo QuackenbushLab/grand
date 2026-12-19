@@ -7,7 +7,9 @@ import numpy as np
 geotcga=pd.read_csv('Colon_cancer_TCGA_AllSamples.txt',sep='\t')
 
 for i in range(3,geotcga.shape[1]):
-    sampleNet = pd.DataFrame(index=geotcga.iloc[0:661,0], columns=np.unique(geotcga.iloc[:,1])
+    # the table lists the genes in the order of the expression file, and the values keep that order:
+    # np.unique would sort the names and put 3,628 (TCGA) or 54 (GEO) of them over another gene's column
+    sampleNet = pd.DataFrame(index=geotcga.iloc[0:661,0], columns=pd.unique(geotcga.iloc[:,1])
                          , data=geotcga.iloc[:, i].values.reshape((12817, 661)).T)
     fileName = 'Colon_cancer_sample_' + geotcga.columns[i] + '.csv'
     bucket = 'granddb'  # already created on S3
@@ -26,7 +28,9 @@ for i in range(3,geotcga.shape[1]):
 geotcga=pd.read_csv('Colon_cancer_GEO_AllSamples.txt',sep='\t')
 
 for i in range(3,geotcga.shape[1]):
-    sampleNet = pd.DataFrame(index=geotcga.iloc[0:661,0], columns=np.unique(geotcga.iloc[:,1])
+    # the table lists the genes in the order of the expression file, and the values keep that order:
+    # np.unique would sort the names and put 3,628 (TCGA) or 54 (GEO) of them over another gene's column
+    sampleNet = pd.DataFrame(index=geotcga.iloc[0:661,0], columns=pd.unique(geotcga.iloc[:,1])
                          , data=geotcga.iloc[:, i].values.reshape((12817, 661)).T)
     fileName = 'Colon_cancer_sample_' + geotcga.columns[i] + '.csv'
     bucket = 'granddb'  # already created on S3
