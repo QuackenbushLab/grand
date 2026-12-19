@@ -1,5 +1,8 @@
 a=readtable('motif.txt');
-varNames=unique(a.Var2);
+% AgNet lists the genes in the order of the expression file: unique(a.Var2) would sort the names
+% and put 31 of them over another gene's column
+b=readtable('expression.txt','ReadRowNames',1);
+varNames=b.Properties.RowNames;
 rowNames=unique(a.Var1);
 tblNet=array2table(AgNet, 'VariableNames', varNames','RowNames', rowNames);
 writetable(tblNet,'gbm_cancer_TCGA1.csv','WriteVariableNames',1,'WriteRowNames',1);
@@ -10,7 +13,10 @@ expTbl.Properties.VariableNames=sampleOrder{:,:};
 writetable(expTbl,'cancer_glioblastoma_d1_expression.txt','WriteVariableNames',1,'WriteRowNames',1);
 %%
 a=readtable('motif.txt');
-varNames=unique(a.Var2);
+% AgNet lists the genes in the order of the expression file: unique(a.Var2) would sort the names
+% and put 31 of them over another gene's column
+b=readtable('expression.txt','ReadRowNames',1);
+varNames=b.Properties.RowNames;
 rowNames=unique(a.Var1);
 tblNet=array2table(AgNet, 'VariableNames', varNames','RowNames', rowNames);
 writetable(tblNet,'gbm_cancer_TCGA2.csv','WriteVariableNames',1,'WriteRowNames',1);
