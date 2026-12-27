@@ -16,6 +16,7 @@ from . import usage
 from django.conf import settings
 from django.db import transaction
 import csv
+import json
 import os
 import random
 import time
@@ -69,18 +70,91 @@ def aviator_api(request):
         return HttpResponse(sum(int(e) for e in request.GET["input"]), content_type="text/plain")
     return HttpResponse()
 
-def convertGenelist(geneform,how='sym',mod='notfound',known=None):
+_databaseAliases = {}
+
+def databaseAliases(path,names):
+    """Other names for the names a database uses, so that a query may give the current symbol of a
+    gene the database still lists under an older one: THAP12 for CLUEreg's PRKRIR, BMAL1 for ARNTL.
+
+    Asked of mygene.info for the names in path, and inverted. Left out: a name the database itself
+    uses, one that two of its names both claim, and one that is the current symbol of a different
+    gene, which would quietly answer a query about that gene with this one. Kept in the worker and
+    in <path>.aliases.json, so only the first query after the database changes waits for it. An
+    empty map if mygene.info cannot be reached, and then it is asked again on the next query."""
+    stat = os.stat(path)
+    if _databaseAliases.get(path, (None,))[0] == stat.st_mtime_ns:
+        return _databaseAliases[path][1]
+    cache = path + '.aliases.json'
+    try:
+        with open(cache) as f:
+            saved = json.load(f)
+        if saved['size'] == stat.st_size and saved['mtime_ns'] == stat.st_mtime_ns:
+            _databaseAliases[path] = (stat.st_mtime_ns, saved['aliases'])
+            return saved['aliases']
+    except (FileNotFoundError, ValueError, KeyError):
+        pass
+    names = [str(n) for n in names]
+    try:
+        found = mg.querymany(names, scopes=['symbol','alias'], fields='symbol,alias,entrezgene',
+                             species='human', as_dataframe=True, returnall=True, verbose=False)['out']
+        found = found[~found.index.duplicated(keep='first')]
+        aliases, gene = {}, {}
+        own = set(names)
+        for name in names:
+            if name not in found.index:
+                continue
+            row  = found.loc[name]
+            gene[name] = row['entrezgene'] if 'entrezgene' in found.columns else None
+            other = []
+            for field in ('symbol', 'alias'):
+                if field not in found.columns:
+                    continue
+                v = row[field]
+                other.extend(v if isinstance(v, list) else ([v] if isinstance(v, str) else []))
+            for alt in other:
+                if alt in own or alt == name:          # the database's own names stay as they are
+                    continue
+                aliases[alt] = name if aliases.get(alt, name) == name else None
+        aliases = {alt: name for alt, name in aliases.items() if name is not None}
+        # Drop any that another gene goes by today, unless that gene is this one under a new name.
+        if aliases:
+            symbols = mg.querymany(list(aliases), scopes='symbol', fields='entrezgene', species='human',
+                                   as_dataframe=True, returnall=True, verbose=False)['out']
+            symbols = symbols[~symbols.index.duplicated(keep='first')]
+            taken   = symbols['entrezgene'] if 'entrezgene' in symbols.columns else None
+            if taken is not None:
+                aliases = {alt: name for alt, name in aliases.items()
+                           if alt not in taken.index or pd.isna(taken[alt]) or taken[alt] == gene.get(name)}
+    except Exception as e:                       # a query must not fail because mygene.info is down
+        print('GRAND: could not ask mygene.info for the names in ' + path + ': ' + str(e), file=sys.stderr)
+        return {}
+    _databaseAliases[path] = (stat.st_mtime_ns, aliases)
+    try:
+        tmp = cache + '.tmp'
+        with open(tmp, 'w') as f:
+            json.dump({'size': stat.st_size, 'mtime_ns': stat.st_mtime_ns, 'aliases': aliases}, f)
+        os.replace(tmp, cache)
+    except OSError as e:
+        print('GRAND: could not write ' + cache + ': ' + str(e), file=sys.stderr)
+    print('GRAND: %d other names for the %d names in %s' % (len(aliases), len(names), path))
+    return aliases
+
+def convertGenelist(geneform,how='sym',mod='notfound',known=None,aliases=None):
     """The submitted names as the databases spell them, through mygene.info.
 
     known: the names a database uses.  A name already among them is kept as it is typed, so a
     database that still has a symbol mygene.info has since renamed (PRKRIR, now THAP12) keeps
     matching, and a gene mygene.info gives several Ensembl IDs for is given the one that
-    database holds instead of being dropped."""
+    database holds instead of being dropped.
+    aliases: from databaseAliases, other names for those names, so that the query may also give
+    the current symbol of a gene the database lists under an older one."""
     #geneform=str.split(geneform,'\r\n')
     # convert to gene symbols
     if len(geneform) == 0:
         return geneform
     known   = set() if known is None else set(known)
+    aliases = {} if aliases is None else aliases
+    geneform     = [g if g in known else aliases.get(g, g) for g in geneform]
     alreadyNamed = [g for g in geneform if g in known]
     toConvert    = [g for g in geneform if g not in known]
     if not toConvert:
@@ -1163,7 +1237,9 @@ def disease(request):
              content   = request.POST['content']
              data = content.split('\r\n')
              data = list(filter(None, data))
-             data = convertGenelist(data,known=set(pd.read_csv('src/diseaseEnr/TF_names_v_1.01.csv',header=None).iloc[:,0]))
+             tfFile  = 'src/diseaseEnr/TF_names_v_1.01.csv'
+             tfNames = set(pd.read_csv(tfFile,header=None).iloc[:,0])
+             data = convertGenelist(data,known=tfNames,aliases=databaseAliases(tfFile, tfNames))
              contentdf = pd.DataFrame(data, columns = ['Gene'])
              try:
                  #u = open('src/diseaseEnr/sampleTFGWAS.csv','w')
@@ -1784,13 +1860,16 @@ def analysis(request):
              gene       = 1 if tfgene=='Gene targeting' else 0
              how        = 'ens' if gene==1 else 'sym'
              dbNames    = set(drugDatabase(gene)[2].iloc[:,0])
+             # The TF database lists symbols, some of them since renamed; the gene database lists
+             # Ensembl IDs, which mygene.info resolves a symbol to on its own.
+             dbAliases  = databaseAliases('src/cluereg/data/tfNames.csv', dbNames) if gene==0 else None
              data = contentup.split('\r\n')
              data = list(filter(None, data))
-             data = convertGenelist(data,how=how,known=dbNames)
+             data = convertGenelist(data,how=how,known=dbNames,aliases=dbAliases)
              sampleUp = pd.DataFrame(data, columns = ['Gene'])
              data = contentdown.split('\r\n')
              data = list(filter(None, data))
-             data = convertGenelist(data,how=how,known=dbNames)
+             data = convertGenelist(data,how=how,known=dbNames,aliases=dbAliases)
              sampleDown = pd.DataFrame(data, columns = ['Gene'])
              try:
                  drugNames, cosDist, overlap, indSort, stat1, stat2, stat3, stat4, drugDF, resdfcombup, resdfcombdown = \

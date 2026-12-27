@@ -11,6 +11,12 @@ On a host built with "Fresh server (Ubuntu 24.04)" below, the virtualenv is `~/v
     ~/venv38/bin/python manage.py migrate --database=stats
     sudo systemctl restart gunicorn
 
+**TF name aliases.** A query may give the current symbol of a gene a TF list still holds under an older one
+(THAP12 for PRKRIR). The other names each list's names go by are asked of mygene.info on the first query after
+the list changes and kept beside it in `src/cluereg/data/tfNames.csv.aliases.json` and
+`src/diseaseEnr/TF_names_v_1.01.csv.aliases.json` (git-ignored, rebuilt on demand, 8 to 16 seconds). Delete
+them to have them rebuilt.
+
 **Data update** (`scp` of a new `db.sqlite3`): run the two `migrate` commands above, then restart gunicorn.
 
 **CLUEreg data** are only partly in git. In git: `src/cluereg/data/sparse_cmapreg.npz` and `sparse_cmapregtf.npz`
