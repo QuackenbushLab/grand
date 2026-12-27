@@ -14,6 +14,7 @@ from django.core.mail import BadHeaderError, EmailMessage, send_mail
 from .forms import ContactForm, GeneForm, DiseaseForm, NetForm, BabelForm, TarForm, ClueForm, DocumentForm, CompForm, DiffTarForm
 from . import usage
 from django.conf import settings
+from django.db import transaction
 import csv
 import os
 import random
@@ -1158,6 +1159,7 @@ def disease(request):
                  tfdb      = tfdb.iloc[indSortP]
                  max_display=100
                  newID   = usage.next_result_slot()
+                 rows    = []
                  for i in range(max_display):
                      disease = Disease.objects.get(idd=i+1, nuser=newID)
                      disease.disease  =tfdb.iloc[i,0]
@@ -1167,7 +1169,7 @@ def disease(request):
                      disease.qval     =round(qval[i],5)
                      disease.hpoId    ='https://hpo.jax.org/app/browse/term/' + tfdb.iloc[i,5]
                      disease.query    =randid
-                     disease.save()
+                     rows.append(disease)
                  for i in range(len(qval1)):
                      gwas   = Gwas.objects.get(idd=i+1, nuser=newID)
                      gwas.disease     =tfdb1.iloc[i,0]
@@ -1176,7 +1178,7 @@ def disease(request):
                      gwas.pval        =round(pvalVec1[i],5)
                      gwas.qval        =round(qval1[i],5)
                      gwas.query       =randid
-                     gwas.save()
+                     rows.append(gwas)
                  for i in range(len(qvalTE)):
                      tissueex   = TissueEx.objects.get(idd=i+1, nuser=newID)
                      tissueex.tissue      = tfdbTE['Tissues'].iloc[i].replace('_',' ')
@@ -1191,7 +1193,7 @@ def disease(request):
                      else:
                         tissueex.tissueLink  ='https://grand.networkmedicine.org/tissues/' + tissueex.tissue.replace(' ','_') + '_tissue/'
                      tissueex.query       =randid
-                     tissueex.save()
+                     rows.append(tissueex)
                  for i in range(len(qvalTT)):
                      tissuett   = TissueTar.objects.get(idd=i+1, nuser=newID)
                      tissuett.tissue      = tfdbTT['Tissue'].iloc[i].replace('_',' ')
@@ -1201,13 +1203,17 @@ def disease(request):
                      tissuett.qval        = round(qvalTT[i],5)
                      tissuett.tissueLink  = 'https://grand.networkmedicine.org/tissues/' + tissuett.tissue.replace(' ','_') + '_tissue/'
                      tissuett.query       = randid
-                     tissuett.save()
+                     rows.append(tissuett)
                  accessKey = randid
                  param=Params.objects.get(id=newID)
                  param.genesdownin   =stat1
                  param.genesupin     =stat2
                  param.query         =randid
-                 param.save()
+                 # One transaction for the whole result, instead of one per row.
+                 with transaction.atomic():
+                     for row in rows:
+                         row.save()
+                     param.save()
                  usage.increment(usage.GENE_SETS_ANALYZED)
              except BadHeaderError: #find a better exception
                  return HttpResponse('Invalid header found.')
@@ -1805,6 +1811,7 @@ def analysis(request):
                  newID  = usage.next_result_slot()
                  i=0
                  pvalsUp,pvalsDown=[],[]
+                 rowsUp,rowsDown,rowsCombUp,rowsCombDown=[],[],[],[]
                  for i in range(max_display):
                      drug=DrugResultUp.objects.get(idd=i+1, nuser=newID)
                      # drug combs up
@@ -1815,7 +1822,7 @@ def analysis(request):
                         drugcombup.cosine= round(resdfcombup['cosine'].iloc[i],4)
                         drugcombup.abscosine= np.abs(drugcombup.cosine)
                         drugcombup.query = randid
-                        drugcombup.save()
+                        rowsCombUp.append(drugcombup)
                      currDrugName = drugNames[indSort[i]]
                      drug.orig    = currDrugName
                      drug.drug    = currDrugName[0].upper() + currDrugName[1:]
@@ -1831,8 +1838,7 @@ def analysis(request):
                      drug.inchi_key       =drugDF.iloc[indSort[i],6]
                      drug.canonical_smiles=drugDF.iloc[indSort[i],7]
                      drug.pubchem_cid     =drugDF.iloc[indSort[i],8]
-                     # save 
-                     drug.save()
+                     rowsUp.append(drug)
                      drug=DrugResultDown.objects.get(idd=i+1, nuser=newID)
                      # drug combs down
                      if combin=='on':
@@ -1842,7 +1848,7 @@ def analysis(request):
                         drugcombdown.cosine= round(resdfcombdown['cosine'].iloc[i],4)
                         drugcombdown.abscosine= np.abs(drugcombdown.cosine)
                         drugcombdown.query = randid
-                        drugcombdown.save()
+                        rowsCombDown.append(drugcombdown)
                      currDrugName = drugNames[indSort[-1-i]]
                      drug.orig    = currDrugName
                      drug.drug    = currDrugName[0].upper() + currDrugName[1:]
@@ -1858,19 +1864,14 @@ def analysis(request):
                      drug.inchi_key       =drugDF.iloc[indSort[-1-i],6]
                      drug.canonical_smiles=drugDF.iloc[indSort[-1-i],7]
                      drug.pubchem_cid     =drugDF.iloc[indSort[-1-i],8]
-                     # save 
-                     drug.save()
+                     rowsDown.append(drug)
                      i+=1
                      #payload = {'drug':drugNames.iloc[indSort[-1-i]],'cosine':round(cosDist[indSort[-1-i]],4),'overlap':overlap[indSort[-1-i]]}
                  qvalsUp = statsmodels.stats.multitest.multipletests(pvalsUp, alpha=0.05) 
                  qvalsDown = statsmodels.stats.multitest.multipletests(pvalsDown, alpha=0.05) 
                  for i in range(max_display):
-                     drug=DrugResultUp.objects.get(idd=i+1, nuser=newID)
-                     drug.qval=round(qvalsUp[1][i],4)
-                     drug.save()
-                     drug=DrugResultDown.objects.get(idd=i+1, nuser=newID)
-                     drug.qval=round(qvalsDown[1][i],4)
-                     drug.save()
+                     rowsUp[i].qval  =round(qvalsUp[1][i],4)
+                     rowsDown[i].qval=round(qvalsDown[1][i],4)
                  accessKey = randid
                  param  = Params.objects.get(id=newID)
                  param.genesupin   = stat1
@@ -1879,7 +1880,11 @@ def analysis(request):
                  param.genesdown   = stat4
                  param.query       = randid
                  param.combin     = combin
-                 param.save()
+                 # One transaction for the whole result, instead of one per row.
+                 with transaction.atomic():
+                     for row in rowsUp+rowsDown+rowsCombUp+rowsCombDown:
+                         row.save()
+                     param.save()
                  usage.increment(usage.GENE_SETS_ANALYZED)
              except BadHeaderError: #find a better exception
                  return HttpResponse('Invalid header found.')
