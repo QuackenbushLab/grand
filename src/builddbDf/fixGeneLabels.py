@@ -1,6 +1,6 @@
 """Put the gene names of a network CSV back over the right columns.
 
-Until December 2026, ColontcgaGEOSamples.py and the first two blocks of cancer/convertgbm.m
+Until December 2026, cancer/ColontcgaGEOSamples.py and the first two blocks of cancer/convertgbm.m
 wrote each network with the gene names of the header sorted (np.unique in Python, unique in
 MATLAB), while the values were in the gene order of the expression file. Values, layout and
 regulator names were right, but part of the gene names stood over another gene's column.

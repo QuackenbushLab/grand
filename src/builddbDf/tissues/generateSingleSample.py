@@ -1,3 +1,12 @@
+# GTEx LIONESS networks, one file per sample: tissues/networks/lioness/singleSample/<Tissue>_tissue_sample_<sample>.csv,
+# from the table of each tissue, tissues/networks/lioness/<Tissue>_AllSamples.csv (rows "TF::gene", one column per sample).
+# The files of January 2021 were written with the number reader pandas had before 1.2, which is off by one or two
+# units in the last place for about 3 numbers in 10: pandas 1.2 to 2.x with dd.read_csv(pathToFile,
+# float_precision='legacy') gives them byte for byte. To write new files use pandas 3, or float_precision='round_trip'
+# before it: these write the table's own digits, as regenSingleSamples.py does for chosen samples. The default reader
+# of pandas 1.2 to 2.x is not exact either (see the README).
+# The Pancreas files on the site were not written here but by the last block of convertLionessRdata.r, from
+# another export of the pancreas networks; this script would replace them with the values of Pancreas_AllSamples.csv.
 import boto3
 import pandas as pd
 import dask.dataframe as dd
@@ -52,22 +61,9 @@ tissuesCase=['Adipose_subcutaneous_tissue'
             ,'Intestine_terminal_ileum_tissue'
             ,'Spleen_tissue' ,'Stomach_tissue' ,'Thyroid_tissue'
             ,'Whole_blood_tissue']
-nSamples = [380,234,159,247,140,357,779,254,360,217,173,203,176,330,283,217,267,137,360,469,334,193,124,661,104,118,204,335,444]
 k=0
 for slug3 in tissues:
-    if slug3 in ['Adipose_Subcutaneous_Tissue' ,'Adipose_Visceral_Tissue' ,'Adrenal_Gland_Tissue' ,'Artery_Aorta_Tissue'
-                 ,'Artery_Coronary_Tissue',
-                 'Artery_Tibial_Tissue' ,'Brain_Basal_Ganglia_Tissue' ,'Brain_Cerebellum_Tissue'
-                 ,'Brain_Other_Tissue']:  # Adipose_Subcutaneous_AllSamples.csv
-        pathToFile = slug3[:-7] + '_AllSamples.csv'
-    elif slug3 in ['Breast_Tissue' ,'Colon_Sigmoid_Tissue' ,'Colon_Transverse_Tissue' ,'Esophagus_Mucosa_Tissue'
-                   ,'Esophagus_Muscularis_Tissue' ,'Gastroesophageal_Junction_Tissue',
-                   'Heart_Atrial_Appendage_Tissue' ,'Heart_Left_Ventricle_Tissue' ,'Intestine_Terminal_Ileum_Tissue'
-                   ,'Liver_Tissue' ,'Lung_Tissue' ,'Pancrease_Tissue' ,'Pituitary_Tissue']:
-        pathToFile = slug3[:-7] + '_AllSamples.csv'
-    elif slug3 in ['Skeletal_Muscle_Tissue' ,'Skin_Tissue' ,'Spleen_Tissue' ,'Stomach_Tissue' ,'Thyroid_Tissue'
-                   ,'Tibial_Nerve_Tissue' ,'Whole_Blood_Tissue']:
-        pathToFile = slug3[:-7] + '_AllSamples.csv'
+    pathToFile = slug3[:-7] + '_AllSamples.csv'  # Adipose_Subcutaneous_AllSamples.csv
     generateSample=1
     if generateSample==1:
         os.system('aws s3 cp s3://granddb/tissues/networks/lioness/'+pathToFile+' .')
@@ -77,7 +73,10 @@ for slug3 in tissues:
         genes = pd.read_csv('src/tissue_genes.csv' ,header=None)
         tfs.columns   = ['' ,'']
         genes.columns = ['' ,'']
-        for sampleid in range(1, nSamples[k] + 1):
+        # one file per sample column of the table; its first column holds the "TF::gene" row names.
+        # A list of sample numbers per tissue stood here. It gave 335 for Thyroid, which has 355, so the
+        # files of 20 thyroid samples were not written (they were added with regenSingleSamples.py)
+        for sampleid in range(1, df_train.shape[1]):
             sampleNet  = pd.DataFrame(index=tfs.iloc[1: ,1] ,columns=genes.iloc[: ,1]
                                      ,data=df_train.iloc[: ,sampleid].values.reshape((644 ,30243)))
             fileName   = tissuesCase[k] + '_sample' + '_' + df_train.columns[sampleid] + '.csv'
