@@ -10,9 +10,9 @@
             <h1 class="h3 mb-1">CLUEreg</h1>
             <p class="text-muted mb-0">Find small molecules that reverse or enhance a gene or TF regulatory profile.</p>
           </div>
-          <div class="usage-stat" title="Gene sets submitted to CLUEreg and to the enrichment analysis tool">
+          <div class="usage-stat" title="Gene sets submitted to CLUEreg and to the enrichment analysis, counted together">
             <span class="usage-stat__value">{{ analyses_count|intcomma }}</span>
-            <span class="usage-stat__label">gene sets analyzed so far</span>
+            <span class="usage-stat__label">gene sets analyzed with CLUEreg and the <a href="{% url 'disease' %}">enrichment analysis</a></span>
           </div>
         </div>
         <div class="form-area">

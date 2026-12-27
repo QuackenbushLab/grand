@@ -1,11 +1,21 @@
 {% extends "base.html" %}
-{% load static widget_tweaks %}
+{% load static widget_tweaks humanize %}
 
 {% block title %}Enrichment analysis | GRAND{% endblock %}
 
 {% block content %}
 <div class="container mt-5 mb-5">
-	
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+          <div>
+            <h1 class="h3 mb-1">Enrichment analysis</h1>
+            <p class="text-muted mb-0">Test a TF list against GWAS, phenotype, tissue expression and tissue targeting libraries.</p>
+          </div>
+          <div class="usage-stat" title="Gene sets submitted to CLUEreg and to the enrichment analysis, counted together">
+            <span class="usage-stat__value">{{ analyses_count|intcomma }}</span>
+            <span class="usage-stat__label">gene sets analyzed with <a href="{% url 'analysis' %}">CLUEreg</a> and the enrichment analysis</span>
+          </div>
+        </div>
+
 <div class="row">
         <div class="col-sm-6"> 
         <div class="card h-100">

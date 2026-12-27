@@ -1313,7 +1313,9 @@ def disease(request):
              except BadHeaderError: #find a better exception
                  return HttpResponse('Invalid header found.')
              return redirect('/diseaseresult/'+str(accessKey)+'/gwas/')
-    return render(request, 'disease.html', {'diseaseform':form})
+    # The same counter CLUEreg shows: both tools add to it, so both name both tools.
+    analyses_count = usage.get_count(usage.GENE_SETS_ANALYZED)
+    return render(request, 'disease.html', {'diseaseform':form, 'analyses_count':analyses_count})
 
 def tissue(request):
     tissues = Tissue.objects.all()
