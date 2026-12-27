@@ -69,15 +69,26 @@ def aviator_api(request):
         return HttpResponse(sum(int(e) for e in request.GET["input"]), content_type="text/plain")
     return HttpResponse()
 
-def convertGenelist(geneform,how='sym',mod='notfound'):
+def convertGenelist(geneform,how='sym',mod='notfound',known=None):
+    """The submitted names as the databases spell them, through mygene.info.
+
+    known: the names a database uses.  A name already among them is kept as it is typed, so a
+    database that still has a symbol mygene.info has since renamed (PRKRIR, now THAP12) keeps
+    matching, and a gene mygene.info gives several Ensembl IDs for is given the one that
+    database holds instead of being dropped."""
     #geneform=str.split(geneform,'\r\n')
     # convert to gene symbols
     if len(geneform) == 0:
         return geneform
+    known   = set() if known is None else set(known)
+    alreadyNamed = [g for g in geneform if g in known]
+    toConvert    = [g for g in geneform if g not in known]
+    if not toConvert:
+        return np.array(alreadyNamed)
     if how=='ens':
-        geneSyms = mg.querymany(geneform , scopes=["ensemblgene", "symbol"], fields='ensembl.gene', species='human',as_dataframe=True, returnall=True)
+        geneSyms = mg.querymany(toConvert , scopes=["ensemblgene", "symbol"], fields='ensembl.gene', species='human',as_dataframe=True, returnall=True)
     else:
-        geneSyms = mg.querymany(geneform , scopes=["ensemblgene", "symbol"], fields='symbol', species='human',as_dataframe=True, returnall=True)
+        geneSyms = mg.querymany(toConvert , scopes=["ensemblgene", "symbol"], fields='symbol', species='human',as_dataframe=True, returnall=True)
     #remove nonconverted genes
     geneSyms = geneSyms['out']
     geneSyms = geneSyms[~geneSyms.index.duplicated(keep='first')]
@@ -85,13 +96,21 @@ def convertGenelist(geneform,how='sym',mod='notfound'):
         if 'notfound' in geneSyms.columns:
             geneSyms=geneSyms[geneSyms.notfound != True]
     if geneSyms.empty:
-        geneform = []
+        converted = []
     else:
         if how=='ens':
-            geneform = geneSyms['ensembl.gene'].dropna().values
+            converted = geneSyms['ensembl.gene'].dropna().values if 'ensembl.gene' in geneSyms.columns else np.array([])
+            if 'ensembl' in geneSyms.columns:
+                # A gene with several Ensembl IDs has them listed under 'ensembl' and nothing
+                # under 'ensembl.gene', and was dropped by dropna() above: 857 of CLUEreg's
+                # 12282 genes.  Take the ID the database holds, or the first one.
+                several = geneSyms['ensembl'][geneSyms['ensembl'].map(lambda e: isinstance(e, list))]
+                extra   = [next((d['gene'] for d in e if d.get('gene') in known), e[0].get('gene'))
+                           for e in several if e and isinstance(e[0], dict)]
+                converted = np.append(converted, [g for g in extra if g is not None])
         else:
-            geneform = geneSyms.symbol.values
-    return geneform
+            converted = geneSyms.symbol.values
+    return np.append(np.array(alreadyNamed), converted)
 
 def home(request):
     return render(request, 'home.html')
@@ -1144,7 +1163,7 @@ def disease(request):
              content   = request.POST['content']
              data = content.split('\r\n')
              data = list(filter(None, data))
-             data = convertGenelist(data)
+             data = convertGenelist(data,known=set(pd.read_csv('src/diseaseEnr/TF_names_v_1.01.csv',header=None).iloc[:,0]))
              contentdf = pd.DataFrame(data, columns = ['Gene'])
              try:
                  #u = open('src/diseaseEnr/sampleTFGWAS.csv','w')
@@ -1762,29 +1781,18 @@ def analysis(request):
              brd         = request.POST.get('brd', False)
              combin      = request.POST.get('combin', False)
              max_display = int(request.POST['ngenes'])
-             if tfgene=='Gene targeting':
-                data = contentup.split('\r\n')
-                data = list(filter(None, data))
-                data = convertGenelist(data,how='ens')
-                sampleUp = pd.DataFrame(data, columns = ['Gene'])
-                data = contentdown.split('\r\n')
-                data = list(filter(None, data))
-                data = convertGenelist(data,how='ens')
-                sampleDown = pd.DataFrame(data, columns = ['Gene'])
-             elif tfgene=='TF targeting':
-                data = contentup.split('\r\n')
-                data = list(filter(None, data))
-                data = convertGenelist(data)
-                sampleUp = pd.DataFrame(data, columns = ['Gene'])
-                data = contentdown.split('\r\n')
-                data = list(filter(None, data))
-                data = convertGenelist(data)
-                sampleDown = pd.DataFrame(data, columns = ['Gene'])
+             gene       = 1 if tfgene=='Gene targeting' else 0
+             how        = 'ens' if gene==1 else 'sym'
+             dbNames    = set(drugDatabase(gene)[2].iloc[:,0])
+             data = contentup.split('\r\n')
+             data = list(filter(None, data))
+             data = convertGenelist(data,how=how,known=dbNames)
+             sampleUp = pd.DataFrame(data, columns = ['Gene'])
+             data = contentdown.split('\r\n')
+             data = list(filter(None, data))
+             data = convertGenelist(data,how=how,known=dbNames)
+             sampleDown = pd.DataFrame(data, columns = ['Gene'])
              try:
-                 if tfgene=='Gene targeting':
-                     gene=1
-                 elif tfgene=='TF targeting':
-                     gene=0
                  drugNames, cosDist, overlap, indSort, stat1, stat2, stat3, stat4, drugDF, resdfcombup, resdfcombdown = \
                             enrichCmapReg(gene,sampleUp,sampleDown,brd,max_display,combin)
                  if gene==0:
