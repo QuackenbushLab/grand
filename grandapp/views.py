@@ -2678,6 +2678,8 @@ def _mapObjectkey(slug,modality='network',how='',sex=''):
             a=tissuesample.grdid.split('_')
             a=a[:-1]
             c='_'.join([d.capitalize() for d in a])
+            if c == 'Muscle_Skeletal':   # the expression file is named Skeletal_Muscle.csv
+                c = 'Skeletal_Muscle'
             object_key = 'tissues/expression/' + c + '.csv'
         elif modality=='motif':
             object_key = 'tissues/motif/tissues_motif.txt'
@@ -3000,6 +3002,11 @@ def _mapObjectkey(slug,modality='network',how='',sex=''):
         categorynet='Cell lines'
         backpage='cell/cm'
         object_key = 'cells/networks/CM/' + slug + '.csv'
+    elif (str.split(slug,'_')[1] == 'LCL'):
+        ssagg='Aggregate'
+        categorynet='Cell lines'
+        backpage='cell/lcl'
+        object_key = 'cells/networks/LCL/' + slug + '.csv'
     elif (str.split(slug,'_')[1] == 'K562'):
         ssagg='Aggregate'
         categorynet='Cell lines'

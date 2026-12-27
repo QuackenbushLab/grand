@@ -236,7 +236,7 @@
                   {% for tissue in celllanding %}
                   <tr>
                   <th scope="row">{{ forloop.counter }}</th>   
-                  <td><a href="/networks/aggregate/{{ tissue.awsname }}/" style="text-decoration:none">{{ tissue.tissue }}</a></td>
+                  <td><a href="{% if tissue.cancerref %}{{ tissue.awsname }}{% else %}/networks/aggregate/{{ tissue.awsname }}/{% endif %}" style="text-decoration:none">{{ tissue.tissue }}</a></td>
                   <td>{{ tissue.tool }}</td>
                   <td>{{ tissue.netzoo }} <a href="{{ tissue.netzooLink }}" class="text-decoration-none">{{ tissue.netzooRel }}</a></td>
                       <td><div class="btn-group-sm" role="group" aria-label="Basic example">
