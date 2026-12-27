@@ -1172,7 +1172,7 @@ def disease(request):
                      rows.append(disease)
                  for i in range(len(qval1)):
                      gwas   = Gwas.objects.get(idd=i+1, nuser=newID)
-                     gwas.disease     =tfdb1.iloc[i,0]
+                     gwas.disease     =SHORT_GWAS_NAMES.get(tfdb1.iloc[i,0], tfdb1.iloc[i,0])
                      gwas.count       =tfdb1.iloc[i,3]
                      gwas.intersect   =nCondVec1[i]
                      gwas.pval        =round(pvalVec1[i],5)
@@ -1908,21 +1908,35 @@ def drugresultsimilar(request, id):
     sense='similar'
     return render(request, 'drugresultsimilar.html', {'params':params,'drugup':drugup,'id':id, 'data': data, 'sense':sense, 'drugupcomb':drugupcomb})
 
+# Phenotype names too long for the results table.
+SHORT_GWAS_NAMES = {
+    'Response to anti-retroviral therapy ddI d4T in HIV-1 infection grade 3 peripheral neuropathy':
+        'Response to anti-retroviral therapy',
+    'Primary tooth development time to first tooth eruption':
+        'Primary tooth to first tooth eruption',
+}
+
+def setLogpvals(rows):
+    """Fill in the -log10 p-value the result pages plot, writing only the rows that need it.
+    A p-value that rounded to 0 has no logarithm; cap it, or the page embeds an Infinity that
+    the browser cannot parse as JSON and the plot does not appear."""
+    changed = []
+    for row in rows:
+        logpval = -np.log10(row.pval) if row.pval > 0 else 10
+        if np.isinf(logpval):
+            logpval = 10
+        if row.logpval != logpval:
+            row.logpval = logpval
+            changed.append(row)
+    if changed:
+        with transaction.atomic():
+            for row in changed:
+                row.save()
+
 def diseasegwas(request, id):
     params  = Params.objects.filter(query=id)
-    gwas    = Gwas.objects.filter(disease='Response to anti-retroviral therapy ddI d4T in HIV-1 infection grade 3 peripheral neuropathy')
-    for objectgwas in gwas:
-        objectgwas.disease ='Response to anti-retroviral therapy'
-        objectgwas.save()
-    gwas    = Gwas.objects.filter(disease='Primary tooth development time to first tooth eruption')
-    for objectgwas in gwas:
-        objectgwas.disease ='Primary tooth to first tooth eruption'
-        objectgwas.save()
     gwas    = Gwas.objects.filter(query=id)
-    for objectgwas in gwas:
-        objectgwas.logpval = -np.log10(objectgwas.pval )
-        objectgwas.save()
-    gwas    = Gwas.objects.filter(query=id)
+    setLogpvals(gwas)
     data = serializers.serialize("json", gwas)
     sense='gwas'
     return render(request, 'diseaseresultgwas.html', {'params':params,'gwas':gwas,'id':id, 'data': data, 'sense':sense})
@@ -1931,10 +1945,7 @@ def diseasehpo(request, id):
     params  = Params.objects.filter(query=id)
     disease = Disease.objects.filter(query=id)
     sense='disease'
-    for objectdisease in disease:
-        objectdisease.logpval = -np.log10(objectdisease.pval )
-        objectdisease.save()
-        disease = Disease.objects.filter(query=id)
+    setLogpvals(disease)
     data = serializers.serialize("json", disease)
     return render(request, 'diseaseresulthpo.html', {'params':params,'disease':disease,'id':id, 'data': data, 'sense':sense})
 
@@ -1943,11 +1954,7 @@ def diseasetissueex(request, id):
     tissueex   = TissueEx.objects.filter(query=id)
     sense='tissueex'
     tissueex   = TissueEx.objects.filter(query=id)
-    for objecttissuex in tissueex:
-        objecttissuex.logpval = -np.log10(objecttissuex.pval)
-        if np.isinf(objecttissuex.logpval):
-            objecttissuex.logpval = 10
-        objecttissuex.save()
+    setLogpvals(tissueex)
     data = serializers.serialize("json", tissueex)
     return render(request, 'diseaseresulttissueex.html', {'params':params,'tissueex':tissueex,'id':id, 'data': data, 'sense':sense})
 
@@ -1956,11 +1963,7 @@ def diseasetissuetar(request, id):
     tissuetar  = TissueTar.objects.filter(query=id)
     sense='tissuetar'
     tissuetar  = TissueTar.objects.filter(query=id)
-    for objecttissutar in tissuetar:
-        objecttissutar.logpval = -np.log10(objecttissutar.pval)
-        if np.isinf(objecttissutar.logpval):
-            objecttissutar.logpval = 10
-        objecttissutar.save()
+    setLogpvals(tissuetar)
     data = serializers.serialize("json", tissuetar)
     return render(request, 'diseaseresulttissuetar.html', {'params':params,'tissuetar':tissuetar,'id':id, 'data': data, 'sense':sense})
 
