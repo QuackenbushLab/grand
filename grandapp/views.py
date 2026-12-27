@@ -2029,6 +2029,14 @@ def enrichDisease(tflist):
     #Read all TF names
     alltfs = pd.read_csv('src/diseaseEnr/TF_names_v_1.01.csv', header=None)
 
+    def tfSet(cell):
+        """The TFs a cell of one of the data files lists, as a set."""
+        return {name.strip() for name in str(cell).split(',') if name.strip()}
+
+    queryTfs = set(tflist.iloc[:, 0])
+    # The hypergeometric tests below draw from the 1639 TFs of Lambert et al.
+    nQueryTfs = len(queryTfs.intersection(set(alltfs.iloc[:, 0])))
+
     # 1. GWAS
     #Read TF db
     tfdbgwas = pd.read_csv('src/diseaseEnr/TF-disease-data_Fig4_GWAS.csv')
@@ -2039,12 +2047,12 @@ def enrichDisease(tflist):
     nCondVec= np.zeros(len(tfdbgwas))
     totPop  = 1639 #total number in population according to Lambert et al, Cell, 2018.
     #totCond = np.zeros()#total number with condition in population
-    nSubset = len(tflist)#size of subset
+    nSubset = nQueryTfs#size of subset
     #nCond   = #n condition in subset
     for i in range(len(tfdbgwas)):
         totCond       = tfdbgwas.iloc[i,3]
-        gt            = tfdbgwas.iloc[i, 4].split(',')[:-2]
-        nCond         = len(set(gt).intersection(set(tflist.iloc[:, 0])))
+        gt            = tfSet(tfdbgwas.iloc[i, 4])
+        nCond         = len(gt.intersection(queryTfs))
         nCondVec[i]   = nCond
         pvalVec[i]    = stats.hypergeom.sf(nCond - 1,totPop,totCond,nSubset)
 
@@ -2065,12 +2073,12 @@ def enrichDisease(tflist):
     nCondVec= np.zeros(len(tfdbdisease))
     totPop  = 1639 #total number in population according to Lambert et al, Cell, 2018.
     #totCond = np.zeros()#total number with condition in population
-    nSubset = len(tflist) #size of subset
+    nSubset = nQueryTfs #size of subset
     #nCond   = #n condition in subset
     for i in range(len(tfdbdisease)):
         totCond       = tfdbdisease.iloc[i,3]
-        gt            = tfdbdisease.iloc[i, 4].split(',')[:-2]
-        nCond         = len(set(gt).intersection(set(tflist.iloc[:, 0])))
+        gt            = tfSet(tfdbdisease.iloc[i, 4])
+        nCond         = len(gt.intersection(queryTfs))
         nCondVec[i]   = nCond
         pvalVec[i]    = stats.hypergeom.sf(nCond - 1,totPop,totCond,nSubset)
 
@@ -2084,12 +2092,12 @@ def enrichDisease(tflist):
     pvalVecTE = np.zeros(len(tftissueex))
     nCondVecTE= np.zeros(len(tftissueex))
     totPop  = 1639
-    nSubset = len(tflist) #size of subset
+    nSubset = nQueryTfs #size of subset
     #nCond   = #n condition in subset
     for i in range(len(tftissueex)):
         totCond       = tftissueex['Cond'].iloc[i]
-        gt            = tftissueex['TFs'].iloc[i].split(',')[:-2]
-        nCond         = len(set(gt).intersection(set(tflist.iloc[:, 0])))
+        gt            = tfSet(tftissueex['TFs'].iloc[i])
+        nCond         = len(gt.intersection(queryTfs))
         nCondVecTE[i]   = nCond
         pvalVecTE[i]    = stats.hypergeom.sf(nCond - 1,totPop,totCond,nSubset)
 
@@ -2103,19 +2111,19 @@ def enrichDisease(tflist):
     pvalVecTT = np.zeros(len(tftissuetar))
     nCondVecTT= np.zeros(len(tftissuetar))
     totPop  = 1639
-    nSubset = len(tflist) #size of subset
+    nSubset = nQueryTfs #size of subset
     #nCond   = #n condition in subset
     for i in range(len(tftissuetar)):
         totCond       = tftissuetar['#TFsDifferentiallyTargetingSelectedCategories'].iloc[i]
-        gt            = tftissuetar['DifferentiallyTargetingTFs'].iloc[i].split(',')
-        nCond         = len(set(gt).intersection(set(tflist.iloc[:, 0])))
+        gt            = tfSet(tftissuetar['DifferentiallyTargetingTFs'].iloc[i])
+        nCond         = len(gt.intersection(queryTfs))
         nCondVecTT[i]   = nCond
         pvalVecTT[i]    = stats.hypergeom.sf(nCond - 1,totPop,totCond,nSubset)
 
     qvalTT = multitest.fdrcorrection(pvalVecTT)
     qvalTT = qvalTT[1]
 
-    stat1=len(set(alltfs.iloc[:,0]).intersection(set(tflist.iloc[:,0])))
+    stat1=nQueryTfs
     stat2=len(tflist)
     return qval, pvalVec, tfdbdisease, nCondVec, qval1, pvalVec1, tfdbgwas, nCondVec1, stat1, stat2, qvalTE, pvalVecTE, nCondVecTE, qvalTT, pvalVecTT, nCondVecTT, tftissueex, tftissuetar
 
