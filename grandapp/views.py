@@ -2141,23 +2141,32 @@ def combDf(sparse_matrix_combined,max_display,drugNames,indSort,mode):
     print(resdfcomb)
     return resdfcomb
 
+_drugDatabase = {}
+
+def drugDatabase(gene):
+    """The drug matrix, the names of its rows and the drug list.  They are the same for every
+    query, so read them from disk once per worker.  None of python's sparse libraries allow
+    storing colnames and rownames so they have to be maintained separately.  Callers must not
+    change what this returns: mask or copy it instead."""
+    if gene not in _drugDatabase:
+        print('Reading drug database')
+        if gene==1:
+            sparse_matrix = scipy.sparse.load_npz('src/cluereg/data/sparse_cmapreg.npz')
+            genNames      = pd.read_csv('src/cluereg/data/geneNames.csv',header=None) #'geneNames.csv'
+        elif gene==0:
+            sparse_matrix = scipy.sparse.load_npz('src/cluereg/data/sparse_cmapregtf.npz')
+            genNames      = pd.read_csv('src/cluereg/data/tfNames.csv',header=None) #'geneNames.csv'
+        drugDF = pd.read_csv('src/cluereg/data/drugNamesAug.csv', header=0,index_col=0)
+        # The cosine similarity is computed against the up and down halves added together.
+        half = 12282 if gene==1 else 644
+        _drugDatabase[gene] = (sparse_matrix, sparse_matrix[:half,:] + sparse_matrix[half:,:], genNames, drugDF)
+    return _drugDatabase[gene]
+
 def enrichCmapReg(gene,sampleGenesUp,sampleGenesDown,brd,max_display,combin):
-    print('Reading drug database')
     # init variables
     resdfcombup, resdfcombdown = [],[]
     #db         = pd.read_csv('cmapreg.csv', header=None,dtype=np.float64)
-    if gene==1:
-	    sparse_matrix = scipy.sparse.load_npz('src/cluereg/data/sparse_cmapreg.npz')
-    elif gene==0:
-        sparse_matrix = scipy.sparse.load_npz('src/cluereg/data/sparse_cmapregtf.npz')
-
-	#sparse_matrix = scipy.sparse.load_npz(sys.argv[1]) #('sparse_cmapreg.npz')
-	# None of python's sparse libraries allow storing colnames and rownames so they have to be maintained separetaly
-    if gene==1:
-        genNames  = pd.read_csv('src/cluereg/data/geneNames.csv',header=None) #'geneNames.csv'
-    elif gene==0:
-        genNames    = pd.read_csv('src/cluereg/data/tfNames.csv',header=None) #'geneNames.csv'
-    drugDF = pd.read_csv('src/cluereg/data/drugNamesAug.csv', header=0,index_col=0)
+    sparse_matrix, sparse_matrix_combined, genNames, drugDF = drugDatabase(gene)
     drugNames = drugDF.iloc[:,0]
 
     print(str(len(sampleGenesUp)) + ' Genes are Up')
@@ -2175,10 +2184,6 @@ def enrichCmapReg(gene,sampleGenesUp,sampleGenesDown,brd,max_display,combin):
 
     # Compute cosine similarity
     inputSig = intersectUp-intersectDown
-    if gene==1:
-        sparse_matrix_combined = sparse_matrix[:12282,:] + sparse_matrix[12282:,:]
-    elif gene==0:
-        sparse_matrix_combined = sparse_matrix[:644, :] + sparse_matrix[644:, :]
     cosDist  = cosine_similarity(inputSig.reshape(1,-1), sparse_matrix_combined.transpose())
     cosDist  = cosDist.transpose()
     cosDist  = np.concatenate( cosDist, axis=0 )
@@ -2200,7 +2205,7 @@ def enrichCmapReg(gene,sampleGenesUp,sampleGenesDown,brd,max_display,combin):
     stat4=np.count_nonzero(intersectDown)
     if brd=='on':
         indBrd=[False if d[0:4]=='BRD-' else True for d in drugNames]
-        drugNames= drugNames[indBrd]
+        drugNames= drugNames[indBrd].copy()
         drugNames.index=list(range(0,len(drugNames)))
         cosDist  = cosDist[indBrd]
         overlap  = overlap[indBrd]
