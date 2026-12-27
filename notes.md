@@ -22,8 +22,11 @@ files, `git pull`, rebuild the null tables' line index, restart gunicorn. Replac
 rebuilt database (19,812 compounds); the files in use until then are kept on the server in `~/cluereg_2019/`.
 
 A CLUEreg query needs about a hundred rows of each null table, so it reads them through an index of where each
-line starts, `data/resDf*.csv.lines.npz` (160 KB each, 16 seconds to build). **Whenever a null table is
-replaced, build the index again**, or the query falls back to reading the whole 12 GB:
+line starts, `data/resDf*.csv.lines.npz` (160 KB each, 16 seconds to build). It also needs every compound's
+p-value, for the false discovery rate, and reads those from `data/resDfGene.csv.values.npy` and
+`resDfTF.csv.values.npy`, the same numbers as float64 arrays (1.6 GB each, 4 minutes to build).
+**Whenever a null table is replaced, build the index and the arrays again**, or the query falls back to reading
+the whole 12 GB and to correcting over the compounds it shows:
 
     cd ~/granddb && ~/venv312/bin/python src/cluereg/lib/index_null_tables.py data
 The usage counters ("gene sets analyzed so far", CLUEreg result slots) live in `stats.sqlite3`,

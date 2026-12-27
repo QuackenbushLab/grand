@@ -1875,11 +1875,20 @@ def analysis(request):
                      rowsDown.append(drug)
                      i+=1
                      #payload = {'drug':drugNames.iloc[indSort[-1-i]],'cosine':round(cosDist[indSort[-1-i]],4),'overlap':overlap[indSort[-1-i]]}
-                 qvalsUp = statsmodels.stats.multitest.multipletests(pvalsUp, alpha=0.05) 
-                 qvalsDown = statsmodels.stats.multitest.multipletests(pvalsDown, alpha=0.05) 
-                 for i in range(max_display):
-                     rowsUp[i].qval  =round(qvalsUp[1][i],4)
-                     rowsDown[i].qval=round(qvalsDown[1][i],4)
+                 # False discovery rate over every compound the query searched, not only the ones
+                 # it shows: take each compound's p-value, correct them together, and keep the ones
+                 # the result rows need.  The two directions are separate questions, so each is
+                 # corrected on its own.  Without the p-value array, correct over the rows shown.
+                 roundedCos = np.round(cosDist,4)
+                 for rows, sense, shown, pvalsShown in ((rowsUp, 'similar', indSort[0:max_display], pvalsUp),
+                                                        (rowsDown, 'reverse', indSort[-max_display:][::-1], pvalsDown)):
+                     everyPval = allPvals(name, np.asarray(drugDF.index), roundedCos, sense)
+                     if everyPval is None:
+                         qvals = multitest.fdrcorrection(pvalsShown)[1]
+                     else:
+                         qvals = multitest.fdrcorrection(everyPval)[1][shown]
+                     for i in range(max_display):
+                         rows[i].qval = round(qvals[i],4)
                  accessKey = randid
                  param  = Params.objects.get(id=newID)
                  param.genesupin   = stat1
@@ -2254,6 +2263,48 @@ def nullTableLines(path):
         print('CLUEreg: ' + path + '.lines.npz does not match the table, reading the whole table', file=sys.stderr)
         return None
     return index['offsets']
+
+def searchRows(nulls,rows,target,side):
+    """For each of the given rows of the sorted array nulls, where its own target would go.
+
+    side 'left' gives the first place the row reaches the target, 'right' the first place it passes
+    it, as np.searchsorted does for one row.  Binary-searches every row at once: about fourteen
+    gathers instead of reading the whole 1.6 GB array."""
+    lo = np.zeros(len(rows), dtype=np.int64)
+    hi = np.full(len(rows), nulls.shape[1], dtype=np.int64)
+    while (lo < hi).any():
+        act    = lo < hi
+        mid    = (lo + hi) // 2
+        v      = nulls[rows[act], mid[act]]
+        before = (v < target[act]) if side == 'left' else (v <= target[act])
+        lo[act] = np.where(before, mid[act] + 1, lo[act])
+        hi[act] = np.where(before, hi[act], mid[act])
+    return lo
+
+def allPvals(name,drugRows,cosines,sense):
+    """The p-value of every compound the query searched, for the false discovery rate.
+
+    Each compound's null row holds the scores of 10000 random gene sets against it, sorted, so its
+    p-value is the share of them at or beyond the compound's score: at or above it for the compounds a
+    query resembles, at or below it for the ones it reverses.  drugRows gives each searched compound's
+    row in the table (the unnamed BRD- compounds are left out of the search but not of the table) and
+    cosines its score, rounded as the result rows round it.  Returns None if the array
+    src/cluereg/lib/index_null_tables.py writes is missing or was made from another version of the
+    table, and the caller then corrects over the compounds it shows instead of over all of them."""
+    path = 'data/'+name+'.csv'
+    if nullTableLines(path) is None or not os.path.exists(path + '.values.npy'):
+        return None
+    nulls = np.load(path + '.values.npy', mmap_mode='r')
+    if len(drugRows) != len(cosines) or nulls.shape[0] <= drugRows.max():
+        print('CLUEreg: ' + path + '.values.npy has ' + str(nulls.shape[0]) + ' rows, the query searched '
+              + str(len(cosines)) + ' compounds up to row ' + str(drugRows.max())
+              + '; correcting over the compounds shown', file=sys.stderr)
+        return None
+    ntrials = nulls.shape[1]
+    target  = np.asarray(cosines, dtype=np.float64)
+    if sense == 'similar':
+        return (ntrials - searchRows(nulls, drugRows, target, 'left')) / ntrials
+    return searchRows(nulls, drugRows, target, 'right') / ntrials
 
 def loadPvals(includedIndex,name,how='pval'):
     # One row of null values per drug. includedIndex holds the drugs' row numbers in the
