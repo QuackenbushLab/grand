@@ -18,8 +18,14 @@ On a host built with "Fresh server (Ubuntu 24.04)" below, the virtualenv is `~/v
 (compound list and annotations), the null tables `data/resDfTF.csv`, `resDfGene.csv`, `resDfTFTau.csv`,
 `resDfGeneTau.csv` (12 GB) and the structure images `static/molcluereg/<compound>.svg`. All of them list the
 compounds in the same order, one row or column per compound, so they are replaced together: copy the server-only
-files, `git pull`, restart gunicorn. Replaced on 18 December 2026 by the rebuilt database (19,812 compounds); the
-files in use until then are kept on the server in `~/cluereg_2019/`.
+files, `git pull`, rebuild the null tables' line index, restart gunicorn. Replaced on 18 December 2026 by the
+rebuilt database (19,812 compounds); the files in use until then are kept on the server in `~/cluereg_2019/`.
+
+A CLUEreg query needs about a hundred rows of each null table, so it reads them through an index of where each
+line starts, `data/resDf*.csv.lines.npz` (160 KB each, 16 seconds to build). **Whenever a null table is
+replaced, build the index again**, or the query falls back to reading the whole 12 GB:
+
+    cd ~/granddb && ~/venv312/bin/python src/cluereg/lib/index_null_tables.py data
 The usage counters ("gene sets analyzed so far", CLUEreg result slots) live in `stats.sqlite3`,
 so replacing `db.sqlite3` no longer resets them. Never overwrite `stats.sqlite3`.
 

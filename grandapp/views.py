@@ -2213,24 +2213,46 @@ def enrichCmapReg(gene,sampleGenesUp,sampleGenesDown,brd,max_display,combin):
             resdfcombdown = combDf(sparse_matrix_combined,max_display,drugNames,indSort,mode='down')  
     return drugNames, cosDist, overlap, indSort, stat1, stat2, stat3, stat4, drugDF, resdfcombup, resdfcombdown
 
+def nullTableLines(path):
+    """Where each line of a null table starts, from the index src/cluereg/lib/index_null_tables.py
+    writes next to it; None if there is no index or it was made from another version of the table."""
+    try:
+        index = np.load(path + '.lines.npz')
+    except FileNotFoundError:
+        return None
+    table = os.stat(path)
+    if int(index['size']) != table.st_size or int(index['mtime_ns']) != table.st_mtime_ns:
+        print('CLUEreg: ' + path + '.lines.npz does not match the table, reading the whole table', file=sys.stderr)
+        return None
+    return index['offsets']
+
 def loadPvals(includedIndex,name,how='pval'):
     # One row of null values per drug. includedIndex holds the drugs' row numbers in the
     # file (row 0 being the header), in the order the results table shows them, while
     # read_csv returns the rows it keeps in file order: reorder them to match, or every
     # drug is given another drug's p-values.
-    skiprowVecs   = []
-    # Lines in a null table: the header and one row per drug of the drug list.
-    ndrugs=len(pd.read_csv('src/cluereg/data/drugNamesAug.csv',usecols=[0]))+1
     if how=='pval':
         addStr=''
     elif how=='tau':
         addStr='Tau'
-    for i in range(ndrugs):
-        if i not in includedIndex:
-            skiprowVecs.append(i)
-    a=pd.read_csv('data/'+name+addStr+'.csv',index_col=0,skiprows=skiprowVecs)
+    path      = 'data/'+name+addStr+'.csv'
     drugRows  = [i for i in includedIndex if i != 0]  # 0 is the header, kept by read_csv
     fileOrder = sorted(drugRows)
+    lines     = nullTableLines(path)
+    if lines is not None:
+        # The tables are 1 to 6 GB: read only the header and the drugs' lines, in file order,
+        # and parse them as read_csv parses the file when told to skip all other lines.
+        with open(path, 'rb') as f:
+            text = []
+            for i in [0] + fileOrder:
+                f.seek(lines[i])
+                text.append(f.read(lines[i+1] - lines[i]))
+        a = pd.read_csv(BytesIO(b''.join(text)), index_col=0)
+    else:
+        # Lines in a null table: the header and one row per drug of the drug list.
+        ndrugs = len(pd.read_csv('src/cluereg/data/drugNamesAug.csv',usecols=[0]))+1
+        keep   = set(includedIndex)
+        a = pd.read_csv(path,index_col=0,skiprows=[i for i in range(ndrugs) if i not in keep])
     a         = a.iloc[[fileOrder.index(i) for i in drugRows]]
     return a
 
