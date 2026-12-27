@@ -7,23 +7,55 @@ is loaded from. The site imports nothing from this folder.
 They were written to be run once, by hand, block by block: most have paths of the machine they
 ran on, and several upload as they go. Read a script before running it.
 
+## Can every network be built again?
+
+For each family: where its input is, what turns the input into the served files, and whether that
+was run again and compared with the served files in December 2026. "Identical" means the same
+size and the same S3 ETag (the md5 of the content, or of its parts), or the same bytes after a
+download where the ETag could not be recomputed. The tables of the next section give the detail.
+
+| Networks | Input, and where it is | Tool | Run again and compared |
+|---|---|---|---|
+| GTEx PANDA, 38 tissues | `GTEx_PANDA_tissues.RData`: Zenodo record 838734, same file as `tissues/networks/` of the bucket | R, `tissues/buildTissueDf.r` | all identical |
+| GTEx PUMA, 76 networks | `GTEx_PUMA_tissues.RData`: Zenodo record 1313768 only (not in the bucket) | R, `tissues/buildTissueDf.r` | all identical |
+| GTEx LIONESS, 29 tissue tables | one `<tissue>.RData` per tissue, the full-precision networks of the study of sex differences across tissues; lab storage, not public | R, `tissues/convertLionessRdata.r` | two tissues (297 samples): identical |
+| GTEx LIONESS, 8,279 sample files | the tissue tables | Python, `tissues/generateSingleSample.py` | samples of two tissues identical |
+| the 193 GTEx pancreas sample files | `pancreas.RData` of the 4-decimal export of the 38 tissues; lab storage, archived (Glacier Deep Archive, hours to retrieve) | R, `tissues/convertLionessRdata.r`, last block | not yet: the input has to come out of the archive |
+| GTEx BONOBO, 653 thyroid networks | lab storage, 376 of the 653 archived | Python, `tissues/convertBonoboThyroid.py` | one network identical |
+| Colon cancer, PANDA and LIONESS | the two tables of all samples, in the bucket | Python, `cancer/ColontcgaGEOSamples.py` | aggregates and six samples identical |
+| Glioblastoma LIONESS, 3 data sets | `data/net_{ggn,tcga1,tcga2}.RData` of the bucket | R, `cancer/glioblastoma.r` | 70 of 70, and six samples of the two TCGA sets, identical |
+| Glioblastoma PANDA, 3 networks | motif, PPI and expression of each data set, in the bucket | MATLAB: netZooM 0.1 `panda_run`, then `cancer/convertgbm.m` | not in MATLAB. In Octave the three networks come out the same to 13 decimals |
+| Pancreatic cancer LIONESS, 150 samples | `data/lioness_pdac.RData` of the bucket | R, `cancer/pancreas_cancer.r` | 151 of 151 identical |
+| Breast cancer BONOBO miRNA | lab storage | Python, `cancer/bonobo/` | identical |
+| OTTER: breast, cervix, liver | motif, PPI and expression of each tissue, in the bucket | MATLAB: netZooM 0.5.2 `otter` (the site says 0.5.1); the networks served were computed by the authors of OTTER and labelled by `cancer/otter/` | not in MATLAB. In Octave: liver and breast come out the same to rounding; cervix does not (half of its values within 0.05 %, the rows of some TFs many times smaller) |
+| TCGA 2024, ten sets, and their ten aggregates | built with [tcga-data-nf](https://github.com/QuackenbushLab/tcga-data-nf) | not here | no |
+| `cancer/aggnets/`, 27 aggregate networks of 2021 | not recorded | not here | no |
+| CCLE, 1,376 cell lines | expression, motif and PPI, in the bucket (`cells/expression/CCLE_expression_withinSample.csv`, `cells/motif/regMatCont2ProcessedEdges.csv`, `optPANDA/ppi/ppi_complete.txt`) | MATLAB: netZooM `panda_run`, `lioness_run`; the calls are in `cells/scripts/reproduceccleNetwork.m` of the bucket | no |
+| EGRET: LCL, iPSC, cardiomyocytes | genotypes, eQTL, motif, PPI and expression, in the bucket | not here (netZooR EGRET, by the authors of the method) | no |
+| DRAGON miRNA of CCLE | `cells/expression/` | Python, `cells/generatemirnadragon.py`; does not run as it is | no |
+| Small molecules: 173,013 samples | GEO GSE92742 and GSE70138, Level 4; two sample tables of 2020, not public | Python, `drugs/lincs/` (one step on a GPU) | every step but the GPU one: the expression table, the writer of the two targeting tables and the numbers of the site's tables identical (`infl` could not be checked) |
+| CLUEreg, 19,812 compounds | GEO GSE92742, Level 3; priors, two of them not public | Python, `drugs/lincs/` (one step on a GPU) | every step but the GPU one: the six files of the database and the four null tables identical |
+
+MATLAB was not available in December 2026. Where the tool is MATLAB, the numerical functions of
+netZooM (PANDA of release 0.1; `otter` of releases 0.5.1 and 0.5.2) were run in GNU Octave on the
+published inputs, to see whether the served network is what those functions give. That is a
+diagnostic, not a regeneration: a file to be served is written with the tool of its publication.
+
 ## Which script writes which files
 
 `Checked` says what was run in December 2026: the script as it is here, on the input named, with
-the upload replaced by a comparison with the published object. "Identical" means the same size
-and the same S3 ETag (the md5 of the content, or of its 8 MiB parts), or the same bytes after a
-download where the ETag could not be recomputed.
+the upload replaced by a comparison with the published object.
 
 ### tissues/ (GTEx)
 
 | Files in `s3://granddb/` | Script | Input | Checked |
 |---|---|---|---|
-| `tissues/networks/<Tissue>.csv`, 38 PANDA networks; `tissues/expression/<Tissue>.csv` | `buildTissueDf.r`, first part | `tissues/networks/GTEx_PANDA_tissues.RData` | 38 of 38 networks and 38 of 38 expression files identical |
-| `tissues/networks/puma/`, 76 PUMA networks; `tissues/expression/puma/` | `buildTissueDf.r`, PUMA part | `GTEx_PUMA_tissues.RData`, not in the bucket | not run: no input |
-| `tissues/networks/lioness/<Tissue>_AllSamples.csv`, 29 tables | `convertLionessRdata.r`, first block | one `<tissue>.RData` per tissue, not in the bucket | not run: no input |
+| `tissues/networks/<Tissue>.csv`, 38 PANDA networks; `tissues/expression/<Tissue>.csv` | `buildTissueDf.r`, first part | `tissues/networks/GTEx_PANDA_tissues.RData` (Zenodo 838734) | 38 of 38 networks and 38 of 38 expression files identical |
+| `tissues/networks/puma/`, 76 PUMA networks; `tissues/expression/puma/`, 38 files; `tissues/motif/tissue_MiRanda_prior.txt`, `tissue_TargetScan_prior.txt` | `buildTissueDf.r`, PUMA part | `GTEx_PUMA_tissues.RData` (Zenodo 1313768; 10,183,081,531 bytes, md5 `30d57c46d247afee102dc2cb2d6a7b01`) | 76 of 76 networks, 38 of 38 expression files and both priors identical |
+| `tissues/networks/lioness/<Tissue>_AllSamples.csv`, 29 tables | `convertLionessRdata.r`, first block | one `<tissue>.RData` per tissue (a table `net` of 19,476,492 edges by samples, full precision); lab storage, not public | Small intestine, terminal ileum (104 samples, 37.5 GB) and pancreas (193 samples, 69.0 GB): identical. The other 27 were not run |
 | `tissues/networks/lioness/Artery_Aorta_AllSamples.csv` | `rebuildAortaTable.py`, checked by `validateAortaTable.py` | the 247 aorta sample files | the table was lost and was put together again from its sample files in 2026. Three samples: `generateSingleSample.py` gives the sample files back byte for byte (see "Number format" below) |
 | `tissues/networks/lioness/singleSample/`, 8,279 sample networks | `generateSingleSample.py`; `regenSingleSamples.py` writes chosen samples only | the table of the tissue | Thyroid, six samples: see "Number format" below |
-| the 193 `Pancreas_tissue_sample_*` files of that folder | `convertLionessRdata.r`, last block | `pancreas.RData`, not in the bucket | not run: no input. `generateSingleSample.py` would write them from `Pancreas_AllSamples.csv`, another export, whose values differ |
+| the 193 `Pancreas_tissue_sample_*` files of that folder | `convertLionessRdata.r`, last block | `pancreas.RData` of the 4-decimal export of the 38 tissues; lab storage, in Glacier Deep Archive | not run yet: the input has to come out of the archive. `generateSingleSample.py` would write them from `Pancreas_AllSamples.csv`, another export, whose values differ |
 | `tissues/networks/panda_bonobo/`, 653 thyroid networks | `convertBonoboThyroid.py` | `s3://jqlabusers/esaha/LIGER/BONOBO_2023/networks/BonoboPanda_GTEx_thyroid/single_panda/` (376 of the 653 are in deep archive) | one network: identical |
 
 `buildTissueDf.r` (rest), `augmentgtexdf.py` and `addcleangtexname.py` build the tissue and sample
@@ -36,42 +68,95 @@ tables of the site.
 | `colon_cancer/networks/panda/Colon_cancer_{TCGA,GEO}.csv`; `colon_cancer/networks/lioness/Colon_cancer_sample_*.csv`, 445 and 1,193 | `ColontcgaGEOSamples.py` | `Colon_cancer_{TCGA,GEO}_AllSamples.txt`, tab separated; the bucket has them comma separated, `colon_cancer/networks/lioness/Colon_cancer_{TCGA,GEO}_AllSamples.csv` | both aggregates and three samples of each data set, from the columns of the published tables: identical, with the number reader of the time (see below) |
 | `glioblastoma_cancer/networks/lioness/GSM*.csv`, 70, and `Gbm_cancer_GGN_AllSamples.txt` | `glioblastoma.r`, `dataset='v'` | `data/net_ggn.RData`; `sampleorder_fullnamesv.txt`, the column names of its table | 70 of 70 samples and the table identical |
 | `glioblastoma_cancer/networks/lioness/TCGA-*.csv`, 522 and 431, and `Gbm_cancer_TCGA{1,2}_AllSamples.txt` | `glioblastoma.r`, `dataset='d1'`, `'d2'` | `data/net_tcga1.RData`, `data/net_tcga2.RData`; `sampleorder_fullnamesd1.txt`, `sampleorder_fullnamesd2.txt` | three samples of each, from the columns of the published table: identical. The two lists of names were lost; they are rebuilt here from the published files, each of which matches exactly one column of the two tables |
-| `glioblastoma_cancer/networks/panda/`, expression | `convertgbm.m` | `motif.txt`, `expression.txt` of each data set | not run (MATLAB) |
+| `glioblastoma_cancer/networks/panda/gbm_cancer_{TCGA1,TCGA2,ggn}.csv`; the three expression files | `convertgbm.m` labels `AgNet`, the network netZooM 0.1 `panda_run` computes from `glioblastoma_cancer/cancer_glioblastoma_{d1,d2,v}_{motif,ppi,expression}.txt` | those nine files | not run (MATLAB); `AgNet` is stored nowhere. In GNU Octave, the PANDA functions of netZooM 0.1 on those files (`alpha` 0.1; TFs in sorted order, genes in the order of the expression file) give the three published networks: rows and columns in the same order, largest difference 1.1e-13 over the 6,955,650 (TCGA1, TCGA2) and 6,785,350 (GGN) edges |
 | `pancreas_cancer/networks/lioness/`, 150 samples and `Pancreas_cancer_AllSamples.txt` | `pancreas_cancer.r` | `data/lioness_pdac.RData`; `static/data/pancreas_tcga.csv` of the site | 151 of 151 identical |
 | `breast_cancer/bonobo/networks/`, miRNA networks | `bonobo/convert_bonobo.py`; `bonobo/rebuildBonoboMirna.py` for single samples | source matrices in `s3://jqlabusers/` | `rebuildBonoboMirna.py test` gives the published files byte for byte |
-| OTTER networks of breast, cervix and liver cancer | `otter/createOTTERnetworks.m`, `otter/annotateOTTERnetworks.m`, `otter/annotateLiverNetwork.r` | files of the OTTER publication | not run (MATLAB) |
-| `<cancer>/lioness_tcga_<code>/`, the ten TCGA sets of 2024 | none here: built with [tcga-data-nf](https://github.com/QuackenbushLab/tcga-data-nf); `tcgadatanf/cleanfilenames.py` renamed the files and built the sample tables | | |
-| `aggnets/`, aggregate TCGA and GTEx networks | none here | | |
+| `{breast,cervix,liver}_cancer/cancer_<tissue>_otter_{network,motif,ppi}.csv`, `cancer_<tissue>_expression_tcga.csv` | the networks were computed by the authors of OTTER. `otter/annotateOTTERnetworks.m` (the breast network; motif, PPI and expression of the three) and `otter/annotateLiverNetwork.r` (the liver and cervix networks) put the names on their files, in January 2021. `otter/createOTTERnetworks.m` did the same for the files of June 2020, which those replaced: no file served now comes from it | the authors' files of the tumour samples (`otter<tissue>Tumor.csv`, `motif_prior_matrix_<tissue>Tumor_otter.txt`, `PPI_matrix_<tissue>Tumor_otter.txt`, `tcga_<tissue>Tumor_TPM_withHeader_otter.txt`, the two lists of names), in no bucket. The supplementary data of the publication (`s3://netzoo/supData/otter/`, public) are another version: for liver 27,081 genes and 424 samples, against 27,386 and 374 here, with the same PPI | not run (MATLAB; no input). In GNU Octave, `otter` of netZooM 0.5.2 with its default parameters, on the published motif (transposed to TFs by genes), the published PPI and `corrcoef` of the published expression, gives the served networks of liver and breast: the same 982 TFs without any edge, and every other value within 1e-6 of the served one (17,937,830 and 20,373,775 values; largest absolute difference 9e-18 and 8e-17). For cervix it gives the same 982 empty rows and, for half of the other values, the served value within 0.05 %, but not the rows of the TFs that have no target in the prior and get their edges through the PPI (BBX, SOX30, ATOH8, TCFL5, CIC, NAIF1 and others): the served weights of those six are 14 to 62 times larger. Single precision gives the same. `otter` of release 0.5.1, which the site names, gives another network (tried on liver) |
+| `<cancer>/lioness_tcga_<code>/`, the ten TCGA sets of 2024, and `aggnets/networks/panda_tcga_<code>.csv` | none here: built with [tcga-data-nf](https://github.com/QuackenbushLab/tcga-data-nf); `tcgadatanf/cleanfilenames.py` renamed the files and built the sample tables | | |
+| `aggnets/networks/panda_<CODE>.csv`, 27 aggregate TCGA networks of 2021, and `aggnets/expression/` | none here | not recorded | |
 
 `buildcancerpage.py`, `addPhenoVar.r`, `goenrichment.py` and `otter/otteracc.py` build tables of the
 cancer pages (samples, clinical variables, enrichment, benchmark accuracy).
 
 ### cells/
 
-There is no converter here for the network files (`cells/networks/ccle/`, 1,376 cell lines;
-`LCL/`, `iPSC/`, `CM/`, 119 EGRET networks and one PANDA network each; `mirna/`). The scripts
-build what the cell line pages show: `processCellinfo.py` and `processEgretInfo.py` the cell line tables, `buildDiffReg.py`
-and `buildDiffRegEgret.py` the differential targeting plots, `buildegret_gtex.py` the EGRET sample
-table, `generatemirnadragon.py` the DRAGON miRNA network.
+No script here writes the network files:
+
+| Files in `s3://granddb/cells/networks/` | How they were made | Input |
+|---|---|---|
+| `ccle/ACH-*.csv`, 1,376 cell lines | netZooM `panda_run` and `lioness_run` in MATLAB, with the settings of `cells/scripts/reproduceccleNetwork.m` in the bucket; the step that named the files by cell line is not recorded | `cells/expression/CCLE_expression_withinSample.csv`, `cells/motif/regMatCont2ProcessedEdges.csv`, `optPANDA/ppi/ppi_complete.txt` |
+| `LCL/`, `iPSC/`, `CM/`: 119 EGRET networks and one PANDA network each | netZooR EGRET, by the authors of the method | `cells/genotype/`, `cells/eqtl/`, `cells/qbic/`, `cells/motif/EGRET_motif_prior.txt`, `cells/ppi/EGRET_ppi.txt`, `cells/expression/` |
+| `mirna/dragon_mirna_CCLE.csv` | `generatemirnadragon.py` (uses functions of another repository) | `cells/expression/merged_gene_mirna.csv` |
+
+The scripts build what the cell line pages show: `processCellinfo.py` and `processEgretInfo.py` the
+cell line tables, `buildDiffReg.py` and `buildDiffRegEgret.py` the differential targeting plots,
+`buildegret_gtex.py` the EGRET sample table.
 
 ### drugs/
 
-| Files in `s3://granddb/drugs/` | Script | Input | Checked |
-|---|---|---|---|
-| `drugNetwork/PANDA/TFsig/TFtargeting_<sample>.csv`, `genesig/Genetargeting_<sample>.csv`, 173,013 each | `generateSingleSig.py` | `drugNetwork/PANDA/Drugs_TF_Targeting_AllSamples.csv`, `Drugs_Gene_Targeting_AllSamples.csv` | all 173,013 TF files identical; gene files: 44 of 44 samples identical |
-| the two targeting tables and `drugExpression/` | none here | | |
+`lincs/` holds the code that computed the drug files now served, cut down to the steps that write
+files; "drugs/lincs/" below lists them in the order they run.
 
-`buildDrugDf.py`, `generateDrugStructure.py` and `generateDrugStructureCluereg.py` build the drug
-tables and structure pictures of the site.
+| Files | Script | Input | Checked |
+|---|---|---|---|
+| `s3://granddb/drugs/drugExpression/Drugs_Gene_Expression_AllSamples.csv`, 173,013 signatures | `lincs/level5.py`; joined by `lincs/build_lioness.py`; written by `lincs/finish_lioness.py csv` | Level 4 matrices of GEO GSE92742 and GSE70138; the two sample tables `*_inst_info*_DRH_aug.txt` | identical (25.7 GB): the 173,013 signatures value for value |
+| `s3://granddb/drugs/drugNetwork/PANDA/Drugs_TF_Targeting_AllSamples.csv`, `Drugs_Gene_Targeting_AllSamples.csv` | `lincs/prep2020.py`, `lincs/build_lioness.py` (GPU), `lincs/finish_lioness.py assemble`, `csv` | the signatures; `optPANDA/motifs/Hugo_motifCellLine.txt`, `drugs/drugs_ppi.txt` of the bucket | the GPU step was not run again. `finish_lioness.py csv`, on the arrays read back from the two published tables, gives them byte for byte (1.3 and 24.6 GB) |
+| `drugNetwork/PANDA/TFsig/TFtargeting_<sample>.csv`, `genesig/Genetargeting_<sample>.csv`, 173,013 each | `generateSingleSig.py` | the two targeting tables | all 173,013 TF files identical; gene files: 44 of 44 samples identical |
+| per-sample and per-drug numbers of the site's drug tables (`grandapp/migrations/data/0265_*.csv.gz`) | `lincs/finish_lioness.py tables` | the targeting arrays and the signatures; the site's two drug tables | from the published targeting tables and the signatures: `cleannames`, `difftar`, `difftargenes`, `diffexp` and `diffexpgenes` identical for the 173,013 samples, the per-drug file byte for byte. `infl` not checked: the distance to the aggregate network it is ranked from is stored nowhere |
+| CLUEreg's database, `src/cluereg/data/`: `sparse_cmapreg.npz`, `sparse_cmapregtf.npz`, `drugNames.csv`, `drugNamesAug.csv`, `geneNames.csv`, `tfNames.csv` | `lincs/stage1_prepare.py`, `lincs/build_cluereg.py` (GPU), `lincs/finish_cluereg.py` | Level 3 matrix, `inst_info` and `pert_info` of GEO GSE92742; `tissues/motif/tissues_motif.txt` of the bucket; `ppi2015_freeze.txt`; `geneIDS_Ensembl_bioDBnet.txt` | the GPU step was not run again. `stage1_prepare.py` gives the 19,812 compounds of the build, in its order, each with the same profiles; `finish_cluereg.py`, on the scores the build kept, gives the six files byte for byte |
+| CLUEreg's null tables, `data/resDf{TF,Gene}{,Tau}.csv` on the server | `lincs/nulls.py`; `src/cluereg/lib/index_null_tables.py` indexes them | the database; `hgnc_complete_set.txt` | the four tables identical (SHA-256 of the files) |
+| `static/molcluereg/`, structure pictures | `generateDrugStructureCluereg.py` | `drugNamesAug.csv` | not run |
+
+`buildDrugDf.py` and `generateDrugStructure.py` build the drug tables and the structure pictures
+of the drug pages. The sample names of the site (`cleannames`) are `drug_` followed by the
+signature id with `-`, `.` and `:` replaced by `_`.
 
 ### Top level
 
 - `fixNetworkLayout.py`, `fixGeneLabels.py`: the repairs of December 2026, each described at its
   top. The scripts above have the same corrections, and the checks above were made against the
   repaired files.
-- `createReproScript.m` writes the "reproduce this network" scripts of `<class>/scripts/`.
+- `createReproScript.m` writes the "reproduce this network" scripts of `<class>/scripts/` from the site's tables and
+  `reproduceGrandNetwork.m`, the body of every such script.
 - `cleanGO.py`, `convertTissueExp.py`: the gene set tables of the enrichment tools and the tissue
   expression and targeting tables.
+
+## drugs/lincs/
+
+The drug files were first computed in MATLAB (2019 and 2020). These scripts follow that code step
+by step: `panda2019.py` is a line-by-line port of the PANDA functions it used, `panda_fast.py`
+the same computation with its passes fused for a GPU, `lioness2020.py` the per-sample run. Paths
+are those of the machine they ran on: inputs in `/data/geo`, `/data/in`, `/data/in2020`,
+intermediate files in `/data/work`, results in `/data/out`.
+
+CLUEreg's compound database (GEO GSE92742, Level 3):
+
+| Step | Reads | Writes |
+|---|---|---|
+| `stage1_prepare.py` | `geneIDS_Ensembl_bioDBnet.txt` (Entrez to Ensembl, 12,328 genes); `tissues_motif.txt`; `ppi2015_freeze.txt`; `GSE92742_Broad_LINCS_inst_info.txt` | 12,282 genes, 644 TFs, the two normalised priors, 19,812 compounds and the profiles of each |
+| `build_cluereg.py --out /data/out/cluereg` (GPU; `--shard k --nshards n` to split) | `GSE92742_Broad_LINCS_Level3_INF_mlr12k_n1319138x12328.gctx` | per compound: PANDA on its own profiles, then the sum of each TF's and each gene's edges |
+| `finish_cluereg.py <dir>` | the scores; `GSE92742_Broad_LINCS_pert_info.txt` | the six files of `src/cluereg/data/`, and the scores before the z-score |
+| `nulls.py <dir> hgnc_complete_set.txt` | the six files | the four null tables (10,000 random queries with a fixed seed; each compound against all compounds) |
+
+The 173,013 drug samples (GEO GSE92742 and GSE70138, Level 4):
+
+| Step | Reads | Writes |
+|---|---|---|
+| `level5.py GSE92742`, `level5.py GSE70138` | the Level 4 matrix; `<inst_info>_DRH_aug.txt`, the profiles kept for the compounds of the Drug Repurposing Hub and the signature each belongs to | one signature per treatment: its replicates combined by a weighted Stouffer score |
+| `prep2020.py` | `Hugo_motifCellLine.txt`, `drugs_ppi.txt`, `GSE92742_Broad_LINCS_gene_info.txt` | priors for 652 TFs and 12,328 genes |
+| `build_lioness.py` (GPU; `--shard k --nshards n`) | the signatures and the priors | per sample: TF targeting, gene targeting, distance to the aggregate network |
+| `finish_lioness.py assemble`, `tables`, `csv` | the parts; for `tables`, the site's two drug tables exported as CSV | the arrays; the numbers of the site's tables; the three tables of all samples |
+| `../generateSingleSig.py` | the two targeting tables | the per-sample files |
+
+Inputs that are not public: the two `_DRH_aug.txt` tables (written in 2020 by the MATLAB code,
+from GEO's `sig_info` and `inst_info` and the lists of the Drug Repurposing Hub),
+`geneIDS_Ensembl_bioDBnet.txt` and `ppi2015_freeze.txt`. The lab has them.
+
+The two GPU steps use CuPy (`numpy==2.4.6`, `cupy-cuda12x==14.3.0`); the others run on any machine
+with numpy, pandas, scipy and h5py. `level5.py` converts the ranks of the replicates to double
+precision itself: SciPy 1.18 ranks single-precision input in single precision, which changes the
+last digits of 44 % of the signature values; with double-precision ranks the published table
+comes out byte for byte (tried with two sets of BLAS kernels).
 
 ## Number format of the Python writers
 
@@ -97,16 +182,19 @@ columns back as text, so what they write depends on how pandas reads a number:
 
 To write new files, use pandas 3, or `float_precision='round_trip'` before it.
 
-`drugs/generateSingleSig.py` writes with the format of its tables (`%.9g`), so its files do not
-depend on the version of pandas.
+`drugs/generateSingleSig.py` and `drugs/lincs/finish_lioness.py` write with a fixed format
+(`%.9g`), so their files do not depend on the version of pandas.
 
 ## Scripts that do not run as they are
 
-- `drugs/buildDiffDrugreg.py`: `exprs.tranpose()` and an undefined `zexp`.
-- `drugs/buildNtfgene.m`: reads `drugs/drugNetworks/`, which is no longer in the bucket.
 - `drugs/buildDrugDf.py`: builds links the site no longer has.
 - `cells/processCellinfo.py`, `cells/generatemirnadragon.py`: use functions of another repository.
 - `cancer/glioblastoma.r`: its last block needs `clin`, a clinical table that is in none of its
   inputs; it is skipped when `clin` is not there.
+- `cancer/otter/`: the three scripts read files under `~/Downloads/` that are in no bucket.
+- The "reproduce this network" scripts of the three OTTER networks (`cancer/scripts/reproducecancer{5,6,7}Network.m`
+  in the bucket, written from `reproduceGrandNetwork.m`): they pass the motif as it is in the file, genes by TFs,
+  where `otter` takes TFs by genes; they check out netZooM 0.5.1, whose `otter` does not give the served networks
+  (that of 0.5.2 does); and the cervix script compares with the liver network.
 - `tissues/buildTissueDf.r`, `cancer/buildcancerpage.py`, `cancer/addPhenoVar.r` and others have
   absolute paths under `/Users/mab8354/granddb/` or `~/Downloads/`.
