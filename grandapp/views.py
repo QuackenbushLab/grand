@@ -1920,7 +1920,6 @@ def analysis(request):
                      pvalsUp.append(drug.pval)
                      drug.tval    = round(np.sum( tvalDfUp.iloc[i,:] >= drug.cosine )/tvalDfUp.shape[1],4)
                      drug.overlap = overlap[indSort[i]]
-                     drug.druglink= 'https://grand.networkmedicine.org/drugs/' + drug.drug + '-drug/'
                      drug.query   = randid
                      drug.altid           =drugDF.iloc[indSort[i],1]
                      drug.inchi_key_prefix=drugDF.iloc[indSort[i],5]
@@ -1946,7 +1945,6 @@ def analysis(request):
                      drug.tval    = round(np.sum( tvalDfDown.iloc[i,:] <= drug.cosine )/tvalDfDown.shape[1],4)
                      pvalsDown.append(drug.pval)
                      drug.overlap = overlap[indSort[-1-i]]
-                     drug.druglink= 'https://grand.networkmedicine.org/drugs/' + drug.drug + '-drug/'
                      drug.query   = randid
                      drug.altid           =drugDF.iloc[indSort[-1-i],1]
                      drug.inchi_key_prefix=drugDF.iloc[indSort[-1-i],5]
