@@ -5,7 +5,8 @@ df=read.csv('/Users/mab8354/granddb/static/data/pancreas_tcga.csv')
 colnames(lioness_pdac)[3:length(colnames(lioness_pdac))] = df['gdc_cases.samples.portions.analytes.aliquots.submitter_id'][2:dim(df['gdc_cases.samples.portions.analytes.aliquots.submitter_id'])[1],1]
 write.csv(lioness_pdac,'Pancreas_cancer_AllSamples.txt')
 
-nTissues=dim(df)[1]
+nTissues=dim(lioness_pdac)[2] # the last sample column. dim(df)[1], the rows of the sample table, is one less,
+                               # so the file of the last sample was not written
 offset=2
 k=1
 nTFs=length(unique(lioness_pdac[,1]))

@@ -230,7 +230,7 @@ if(generateNetworks){
 
 # Save miRanda regulation prior
 d = netM[,c('miRNA','Gene','Prior')]
-write.table(d,paste0("tissue_miRanda_prior.txt"),sep = "\t",row.names=FALSE,col.names=FALSE)
+write.table(d,paste0("tissue_MiRanda_prior.txt"),sep = "\t",row.names=FALSE,col.names=FALSE)
 
 # Save TargetScan regulation prior
 d = netT[,c('miRNA','Gene','Prior')]

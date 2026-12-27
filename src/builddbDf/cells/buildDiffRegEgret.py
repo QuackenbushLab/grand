@@ -33,9 +33,7 @@ tftaripsc.columns = samplesnet['Sample.name']
 for name in samplesnet['Sample.name']:
     print(name)
     object_key = 'cells/networks/iPSC/EGRET_iPSC_'+name+'.csv'
-    client = boto3.client('s3',
-             aws_access_key_id="",# this is an old key
-             aws_secret_access_key="")
+    client = boto3.client('s3')  # the credentials come from the AWS configuration of the machine
     bucket_name = 'granddb'
     csv_obj = client.get_object(Bucket=bucket_name, Key=object_key)
     body = csv_obj['Body']
@@ -67,9 +65,7 @@ tftarcm.columns = samplesnet['Sample.name']
 for name in samplesnet['Sample.name']:
     print(name)
     object_key = 'cells/networks/CM/EGRET_CM_'+name+'.csv'
-    client = boto3.client('s3',
-             aws_access_key_id="AKIATSKOPZNVUURWA424",
-             aws_secret_access_key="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")
+    client = boto3.client('s3')  # the credentials come from the AWS configuration of the machine
     bucket_name = 'granddb'
     csv_obj = client.get_object(Bucket=bucket_name, Key=object_key)
     body = csv_obj['Body']
@@ -86,9 +82,7 @@ genetarcm.index = df.columns
 
 # 3. Expression
 def diffExp(object_key):
-    client = boto3.client('s3',
-                          aws_access_key_id="AKIATSKOPZNVUURWA424",
-                          aws_secret_access_key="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")
+    client = boto3.client('s3')  # the credentials come from the AWS configuration of the machine
     bucket_name = 'granddb'
     csv_obj = client.get_object(Bucket=bucket_name, Key=object_key)
     body    = csv_obj['Body']
@@ -107,9 +101,9 @@ def diffExp(object_key):
     return bardata, bardatagenes, exprs
 
 object_key = 'cells/expression/banovich_iPSC_expression.csv'
-[bardata, bardatagenes]=diffExp(object_key)
+[bardata, bardatagenes, exprs]=diffExp(object_key)
 object_key = 'cells/expression/banovich_iPSC-CM_expression.csv'
-[bardatacm, bardatagenescm]=diffExp(object_key)
+[bardatacm, bardatagenescm, exprscm]=diffExp(object_key)
 
 # plug back in data
 
