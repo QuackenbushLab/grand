@@ -31,9 +31,11 @@ def names(values):
 
 
 def write(path, table, **notes):
-    """Write `table` (a DataFrame of numbers) to `path`; `notes` are short texts kept with it."""
+    """Write `table` (a DataFrame of numbers) to `path`; `notes` are short texts kept with it.  A
+    table of single-precision numbers stays one; any other is kept in double precision."""
+    single = len(table.columns) > 0 and all(str(kind) == 'float32' for kind in table.dtypes)
     store(path,
-          values=table.to_numpy(dtype='float64'),
+          values=table.to_numpy(dtype='float32' if single else 'float64'),
           rows=names(table.index),
           columns=names(table.columns),
           rowname=np.array('' if table.index.name is None else str(table.index.name)),

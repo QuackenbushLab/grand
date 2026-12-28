@@ -17,6 +17,20 @@ the list changes and kept beside it in `src/cluereg/data/tfNames.csv.aliases.jso
 `src/diseaseEnr/TF_names_v_1.01.csv.aliases.json` (git-ignored, rebuilt on demand, 8 to 16 seconds). Delete
 them to have them rebuilt.
 
+**Copies kept on the server.** The pages that draw a network keep in `cache/` (git-ignored) what they would
+otherwise fetch on every request: a copy of each network they have drawn (`cache/networks/`, at most
+`GRAND_NETWORK_CACHE_GB` = 25 GB, the copies used longest ago make room), the edges each motif supports, the mean
+expression of the expression tables, and the gene symbols mygene.info gave (`cache/gene_symbols.npz`, each name
+asked again after 30 days). All of it is made again on demand, and a file replaced in the bucket is noticed and
+read again, so the folder can be deleted at any time. To fill it ahead of the visitors, after a release or on a
+new server:
+
+    cd ~/granddb && ~/venv312/bin/python manage.py copy_networks
+
+This copies the 64 networks of "Network comparison" and asks for the symbols of their genes: about 10 GB and
+10 minutes the first time, a check of each file afterwards. Networks visitors upload are kept in `media/` for
+`GRAND_UPLOAD_DAYS` = 30 days (`grandapp/uploads.py`).
+
 **Data update** (`scp` of a new `db.sqlite3`): run the two `migrate` commands above, then restart gunicorn.
 
 **CLUEreg data** are only partly in git. In git: `src/cluereg/data/sparse_cmapreg.npz` and `sparse_cmapregtf.npz`

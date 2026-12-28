@@ -12,13 +12,15 @@ from .models import Gobpbygene, Gwascata, Gwascatabygene, Pandaac, Dragonac, Tis
 from .models import Enrichtfs, Enrichgenes, Otterac, Egret, Tissuesampleegret, Tissuesamplethy
 from django.core.mail import BadHeaderError, EmailMessage, send_mail
 from .forms import ContactForm, GeneForm, DiseaseForm, NetForm, BabelForm, TarForm, ClueForm, DocumentForm, CompForm, DiffTarForm
-from . import netcache, uploads, usage
+from . import genenames, netcache, uploads, usage
 from django.conf import settings
 from django.db import transaction
 import csv
+import hashlib
 import json
 import os
 import random
+import tempfile
 import time
 from django.core import serializers
 
@@ -65,7 +67,8 @@ def _add_edge_labels(nodes, edges):
     edges['targetlabel'] = pd.Series([[labels[i]] for i in edges['to']], index=edges.index, dtype=object)
 
 # ---------------------------------------------------------------------------------------------
-# What "Upload your network" and "Network comparison" share
+# What the pages that draw a network share: the networks of the database, "Upload your network"
+# and "Network comparison"
 # ---------------------------------------------------------------------------------------------
 COMPARISON_MOTIF = 'tissues/motif/tissues_motif.txt'   # the motif "Network comparison" marks edges with
 MOST_EDGES  = 150   # where the "Number of edges" slider ends
@@ -94,10 +97,16 @@ def _count(posted, most, usual=100):
     except (TypeError, ValueError):
         return usual
 
-def _placeholderNetwork():
+def _mirna(slug):
+    """Whether the regulators of the network a page is about are miRNAs, going by the page's id."""
+    parts = slug.split('_')
+    return parts[-1] == 'PUMA' or slug == 'mirnadragon' or (len(parts) > 2 and parts[2] == 'bonobo')
+
+def _placeholderNetwork(mirna=False):
     """The two-node drawing a page shows before a network is asked for (nodes and edges as JSON)."""
-    nodes = pd.DataFrame({'label': ['TF', 'Gene'], 'id': [0, 1], 'group': ['tf', 'exp']})
-    edges = pd.DataFrame({'value': [0.5], 'sourcelabel': ['TF'], 'targetlabel': ['gene'], 'from': [0], 'to': [1],
+    regulator, group = ('miRNA', 'mir') if mirna else ('TF', 'tf')
+    nodes = pd.DataFrame({'label': [regulator, 'Gene'], 'id': [0, 1], 'group': [group, 'exp']})
+    edges = pd.DataFrame({'value': [0.5], 'sourcelabel': [regulator], 'targetlabel': ['gene'], 'from': [0], 'to': [1],
                           'arrows': ['to'], 'dispval': [1]})
     return nodes.to_json(orient='records'), edges.to_json(orient='records')
 
@@ -158,16 +167,18 @@ def _hoverTitles(labels, regulators):
 
 def _drawing(df, nedges, topbottom, absval, brd, dt, sizes=None, motif=None, regulators='tf'):
     """Nodes and edges as vis-network draws them, for the edges of a network picked by the options
-    of the "Network" tab.  sizes: the targeting scores of all regulators and of all genes, when the
-    nodes are sized by them (dt 'dtt').  motif: the edges a motif supports (source, target, value),
-    to mark them.  (None, None) when the selection leaves no edge."""
+    of the "Network" tab.  sizes: what the nodes are sized by, when they are: the targeting scores
+    of all regulators and of all genes (dt 'dtt'), or the mean expression of each gene and that of
+    all genes together (dt 'dee').  motif: the edges a motif supports (a netcache.Support), to mark
+    them.  (None, None) when the selection leaves no edge."""
     edges = _extremeEdges(df, nedges, topbottom, absval)
     if edges.empty:
         return None, None
     if motif is not None:
-        edges = pd.merge(edges, motif, how='left', on=['source', 'target'])
-        edges.columns = ['source', 'target', 'value', 'dashes']
-        edges['dashes'] = edges['dashes'].fillna(0)
+        # The motif is looked up for the edges drawn, not for every edge of the network.  vis-network
+        # draws a dashed line for every value of `dashes` but false itself: an edge without support
+        # gets false, not 0, which drew all the edges of a comparison dashed.
+        edges['dashes'] = pd.Series(motif.values(edges['source'], edges['target']), index=edges.index).astype(object).fillna(False)
     if absval == 'on':
         edges['sigval'] = edges['value']
         edges['value']  = np.abs(edges['value'])
@@ -177,6 +188,13 @@ def _drawing(df, nedges, topbottom, absval, brd, dt, sizes=None, motif=None, reg
     nodes['id'] = list(range(0, len(b1) + len(b2)))
     nodes.columns = ['label', 'id']
     nodes['group'] = [regulators] * len(b1) + ['exp'] * len(b2)
+    if dt == 'dee':
+        expression, everywhere = sizes
+        nodes['value'] = everywhere         # for the nodes the expression table does not name
+        known1 = np.intersect1d(b1, expression.index)
+        known2 = np.intersect1d(b2, expression.index)
+        named  = np.isin(nodes['label'], np.concatenate((known1, known2)))
+        nodes.loc[named, 'value'] = np.concatenate((expression[known1], expression[known2]))
     if dt == 'dtt':
         tftar, genetar = sizes
         tff = (tftar[b1] - np.min(tftar[b1])) / (np.max(tftar[b1]) - np.min(tftar[b1]))
@@ -206,13 +224,31 @@ def _drawing(df, nedges, topbottom, absval, brd, dt, sizes=None, motif=None, reg
     del edges['target']
     # convert genes
     if nodes['label'].iloc[-1][0:4] == 'ENSG':
-        convertedgenes = convertGenelist(nodes['label'], how='sym', mod='found')
-        indnan = np.argwhere(pd.isnull(convertedgenes)).ravel()
-        convertedgenes[indnan] = nodes['label'].iloc[indnan]
-        nodes['label'] = convertedgenes
+        nodes['label'] = geneSymbols(nodes['label'])
     nodes['title'] = _hoverTitles(list(nodes['label']), len(b1))
     _add_edge_labels(nodes, edges)
     return nodes, edges
+
+def _askSymbols(names):
+    """What mygene.info gives as the symbol of each name, an Ensembl id or a symbol itself: None
+    where it has none, and the first one where it has several."""
+    found = mg.querymany(names, scopes=["ensemblgene", "symbol"], fields='symbol', species='human', as_dataframe=True, returnall=True)['out']
+    found = found[~found.index.duplicated(keep='first')]
+    symbols = found['symbol'].to_dict() if 'symbol' in found.columns else {}
+    return [symbols[name] if isinstance(symbols.get(name), str) else None for name in names]
+
+def geneSymbols(labels):
+    """The names of the nodes of a drawing, or of the genes of a list of scores, with the symbol of
+    each one mygene.info has a symbol for.  The server keeps the answers (genenames.py), and asks
+    mygene.info only for the names it has none for yet.  While mygene.info cannot be reached, a
+    name without an answer on the server stays as the network spells it."""
+    labels = [str(label) for label in labels]
+    try:
+        symbols = genenames.symbols(labels, _askSymbols)
+    except Exception as problem:                 # a drawing must not fail because mygene.info is down
+        print('GRAND: could not ask mygene.info for gene symbols: ' + str(problem)[:300], file=sys.stderr)
+        symbols = genenames.kept(labels)
+    return [symbol or label for label, symbol in zip(labels, symbols)]
 
 def _sendto(tftarscore, genetarscore):
     """The names the "TFs" and "CLUEreg" buttons of a targeting page hand to the enrichment analysis
@@ -245,6 +281,26 @@ def _ownnetPage(slug, **shown):
     page.update(shown)
     return page
 
+def _networkPage(slug, where, **shown):
+    """What networksagg.html needs, as on a page where nothing has been asked for yet; `where` is
+    what mapObjectkey says of the network and `shown` is what a request worked out."""
+    object_key, ssagg, categorynet, regnetdisp, backpage, attr1, attr2, attr3, attr4, attr11, attr12, attr13, attr14, mid, fid = where
+    nodes, edges = _placeholderNetwork(mirna=_mirna(slug))
+    tftarscore, genetarscore = _placeholderScores()
+    page = {'netform': NetForm({'dt':'no','topbottom':'Largest','nedges':100,'tfgenesel':'nosel'}),
+            'tarform': TarForm({'topbottomtar':'Largest','nedgestar':100,'topbottomtartf':'Largest','nedgestartf':100,'tfgeneseltar':'nosel'}),
+            'clueform': ClueForm({'tfgeneselclue':'by gene'}),
+            'nodes': nodes, 'edges': edges, 'tftarscore': tftarscore, 'genetarscore': genetarscore,
+            'slug': slug, 'activetab': '', 'tfgeneseltar': 'nosel',
+            'found': '', 'ngenesfound': 0, 'ngwas': 0, 'problem': '', 'sendto': {},
+            'ssagg': ssagg, 'categorynet': categorynet, 'regnetdisp': regnetdisp, 'backpage': backpage,
+            'attr1': attr1, 'attr2': attr2, 'attr3': attr3, 'attr4': attr4,
+            'attr11': attr11, 'attr12': attr12, 'attr13': attr13, 'attr14': attr14}
+    page.update(shown)
+    if motifKey(slug, where) is None:       # nothing to mark prior edges with
+        page['netform'].fields['edgetargeting'].widget.attrs['disabled'] = 'disabled'
+    return page
+
 def _netcompPage(slug, **shown):
     """What netcomp.html needs, as on a page where nothing has been asked for yet; `shown` is what a
     request worked out."""
@@ -265,9 +321,9 @@ def comparedNetwork(name, cancerFirst=False):
     first, the way each list of the form is ordered."""
     keys = ['tissues/networks/' + name + '.csv', 'cancer/aggnets/networks/panda_' + name + '.csv']
     try:
-        return fetchNetwork(keys[cancerFirst])
+        return fetchNetwork(keys[cancerFirst], keep=True)
     except Exception:
-        return fetchNetwork(keys[not cancerFirst])
+        return fetchNetwork(keys[not cancerFirst], keep=True)
 
 def _comparedNetworks(first, second):
     """The second aggregate network minus the first, on the genes both have."""
@@ -277,17 +333,50 @@ def _comparedNetworks(first, second):
     return df2[intergenes] - df1[intergenes]
 
 def motifEdges(object_key):
-    """The edges a motif file gives a value above zero (source, target, value).  The server keeps
-    them, as it keeps the aggregate networks (netcache.py), and asks the bucket each time whether
-    its file is still the one they were read from."""
+    """The edges a motif file gives a value above zero, as a netcache.Support, which says for the
+    edges of a drawing which ones the motif supports.  The server keeps them, as it keeps the
+    networks (netcache.py), and asks the bucket each time whether its file is still the one they
+    were read from."""
     client  = boto3.client('s3')
     version = netcache.version(client.head_object(Bucket='granddb', Key=object_key))
-    motif   = netcache.readEdges(object_key, version)
+    motif   = netcache.readSupport(object_key, version)
     if motif is None:
-        motif = fetchNetwork(object_key, how='motif')
-        motif = motif[motif['value'] > 0]
-        netcache.writeEdges(object_key, version, motif)
+        edges = fetchNetwork(object_key, how='motif')
+        motif = netcache.Support.of(edges[edges['value'] > 0])
+        netcache.writeSupport(object_key, version, motif)
     return motif
+
+NO_MOTIF = 'No motif is on record for this network, so no edge is marked as a prior edge.'
+
+def motifKey(slug, where):
+    """The motif file of a network page; None for a network without a motif on record, which
+    mapObjectkey shows by answering with the network's own file."""
+    key = mapObjectkey(slug, modality='motif', sex=where[6])[0]
+    return None if key == where[0] else key
+
+def pageExpression(slug):
+    """What the nodes of a network page are sized by under "expression": the mean expression of
+    each gene in the table mapObjectkey names for the page, and the mean of the whole table.  For
+    the networks made for one sex, the samples of that sex."""
+    where   = mapObjectkey(slug, modality='expression')
+    samples = where[13] if where[6] == 'MALE' else where[14] if where[6] == 'FEMALE' else []
+    return expressionMeans(where[0], samples)
+
+def expressionMeans(object_key, samples=()):
+    """The mean of each row of an expression table of the bucket and the mean of all its values,
+    over the columns numbered in `samples` when some are.  The server keeps both once worked out,
+    as it keeps the networks (netcache.py): reading a table of 30,000 genes by hundreds of samples
+    for two hundred numbers took most of the time of such a drawing."""
+    client  = boto3.client('s3')
+    version = netcache.version(client.head_object(Bucket='granddb', Key=object_key))
+    part    = 'all' if len(samples) == 0 else hashlib.sha1(np.asarray(samples, dtype='int64').tobytes()).hexdigest()[:12]
+    means   = netcache.readMeans(object_key, part, version)
+    if means is None:
+        table = fetchNetwork(object_key, sexind=samples)
+        rows  = table.mean(axis=1)
+        means = pd.Series(rows.to_numpy(dtype='float64'), index=pd.Index([str(name) for name in rows.index])), float(table.values.mean())
+        netcache.writeMeans(object_key, part, version, *means)
+    return means
 
 # For monitoring in Aviator
 def aviator_api(request):
@@ -445,186 +534,48 @@ def gwascatalog(request):
     return render(request, 'gwas.html')
 
 def networksagg(request,slug):
-    d = {'TF': ['TF'], 'tar': [1]}
-    tftarscore = pd.DataFrame(data=d)
-    d = {'index': ['Gene'], 'tar': [1]}
-    genetarscore = pd.DataFrame(data=d)
-    genetarscore = genetarscore.to_json(orient='records')
-    tftarscore   = tftarscore.to_json(orient='records')
-    if len(slug.split('_')) > 2:
-        slugsplit = slug.split('_')[2] 
+    where = mapObjectkey(slug)
+    if request.method != 'POST':
+        return render(request, 'networksagg.html', _networkPage(slug, where))
+    form = NetForm(request.POST, auto_id=True)
+    page = {'netform': form}
+    if not _usable(form):
+        page['problem'] = _formProblem(form)
     else:
-        slugsplit = ''
-    if request.method == 'GET':
-        # network form
-        form = NetForm({'dt':'no','topbottom':'Largest','nedges':100,'tfgenesel':'nosel'})
-        if (slug.split('_')[-1] == 'PUMA') | (slug == 'mirnadragon') | (slugsplit == 'bonobo') :
-            nodes = pd.DataFrame(data=['miRNA','Gene'])
-        else:
-            nodes = pd.DataFrame(data=['TF','Gene'])
-        nodes['id']   = [0,1]
-        nodes.columns = ['label','id']
-        edges= pd.DataFrame(data=[0.5])
-        edges.columns= ['value']
-        if (slug.split('_')[-1] == 'PUMA') | (slug == 'mirnadragon') | (slugsplit == 'bonobo'):
-            nodes['group']= ['mir','exp'] 
-            edges['sourcelabel']='miRNA'
-            edges['targetlabel']='gene'
-        else:
-            nodes['group']= ['tf','exp'] 
-            edges['sourcelabel']='TF'
-            edges['targetlabel']='gene'
-        edges['from']= 0
-        edges['to']  = 1
-        edges['arrows']='to'
-        edges['dispval'] =1
-        nodes=nodes.to_json(orient='records')
-        edges=edges.to_json(orient='records')
-        object_key,ssagg,categorynet,regnetdisp,backpage,attr1,attr2,attr3,attr4,attr11,attr12,attr13,attr14,mid,fid=mapObjectkey(slug)
-        # Targeting form 
-        formtar  = TarForm({'topbottomtar':'Largest','nedgestar':100,'topbottomtartf':'Largest','nedgestartf':100,'tfgeneseltar':'nosel'})
-        clueform = ClueForm({'tfgeneselclue':'by gene'})
-        dataset,tfgenesel,found, ngwas, ngenesfound='','nosel','',0,0
-    else:
-        form = NetForm(request.POST, auto_id=True)
-        # define form tar
-        formtar  = TarForm({'topbottomtar':'Largest','nedgestar':100,'topbottomtartf':'Largest','nedgestartf':100,'tfgeneseltar':'nosel'})
-        clueform = ClueForm({'tfgeneselclue':'by gene'})
-        if form.is_valid():
-            nedges     = int(request.POST['nedges'])
-            topbottom  = request.POST['topbottom']
-            dt         = request.POST.get('dt', False)
-            brd        = request.POST.get('brd', False)
-            absval     = request.POST.get('absval', False)
-            tfgenesel  = request.POST.get('tfgenesel', False)
-            geneform   = request.POST.get('geneform', False)
-            tfform     = request.POST.get('tfform', False)
-            goform     = request.POST.get('goform', False)
-            gwasform   = request.POST.get('gwasform', False)
-            edgetargeting = request.POST.get('edgetargeting', False)
-            if (slug[0:3]=='ACH') | (slug=='mirnadragon') | (slugsplit=='bonobo'):
-                form.fields['edgetargeting'].widget.attrs['disabled']    = 'disabled'
-            print('The number of edges is',nedges)
-            object_key,ssagg,categorynet,regnetdisp,backpage,attr1,attr2,attr3,attr4,attr11,attr12,attr13,attr14,mid,fid=mapObjectkey(slug)
-            print(object_key)
-            print(dt)
-            df=fetchNetwork(object_key)
-            if dt=='dtt':
-                tftar  = df.sum(axis=1) 
-                genetar= df.sum(axis=0)
-            if dt=='dee':
-                object_key,ew1,ew2,ew3,ew4,attr1,attr2,attr3,attr4,attr11,attr12,attr13,attr14,mid,fid=mapObjectkey(slug,modality='expression')
-                print(attr2)
-                print(object_key)
-                if attr2=='MALE':
-                    deDf=fetchNetwork(object_key,sexind=mid)
-                elif attr2=='FEMALE':
-                    deDf=fetchNetwork(object_key,sexind=fid)
-                else:
-                    deDf=fetchNetwork(object_key)
-                deDfmean = deDf.values.mean()
-                deDf = deDf.mean(axis=1)
-            df.index.name='TF'
-            df,found,ngwas,ngenesfound=selectgenes(df,tfgenesel,geneform,tfform,goform,gwasform)
-            df=df.stack().dropna().reset_index().rename(columns={'TF':'source','level_1':'target', 0:'value'})
-            if edgetargeting == 'on':
-                object_key,ew1,ew2,ew3,ew4,attr1,attr2,attr3,attr4,attr11,attr12,attr13,attr14,mid,fid=mapObjectkey(slug,modality='motif',sex=attr2)
-                motif=fetchNetwork(object_key,how='motif')
-                motif=motif[motif['value'] >0]
-                df = pd.merge(df, motif, how ='left', on =['source', 'target'])
-                df.columns=['source','target','value','dashes']
-                df['dashes'] = df['dashes'].astype(object).fillna(False)
-            if absval == 'on':
-                df['sigval']=df['value']
-                df['value'] =np.abs(df['value'])
-            df=df.sort_values(by=['value'])
-            if topbottom=='Smallest':
-                df=df.iloc[0:nedges,]
-            elif topbottom=='Largest':
-                df=df.iloc[max(len(df)-nedges,0):len(df),]   # all of them when there are fewer than asked for
-            b1, c1 = np.unique(df.source, return_inverse=True)    
-            b2, c2 = np.unique(df.target, return_inverse=True)  
-            nodes = pd.DataFrame(data=np.concatenate((b1,b2)))
-            nodes['id']=list(range(0,len(b1)+len(b2)))
-            nodes.columns  = ['label','id']
-            # miRNA networks
-            if (slug.split('_')[-1] == 'PUMA') | (slug == 'mirnadragon') | (slugsplit == 'bonobo'):
-                nodes['group'] = ['mir']*len(b1) + ['exp']*len(b2)
+        nedges     = _count(request.POST.get('nedges'), MOST_EDGES)
+        topbottom  = request.POST['topbottom']
+        dt         = request.POST.get('dt', False)
+        brd        = request.POST.get('brd', False)
+        absval     = request.POST.get('absval', False)
+        tfgenesel  = request.POST.get('tfgenesel', False)
+        geneform   = request.POST.get('geneform', False)
+        tfform     = request.POST.get('tfform', False)
+        goform     = request.POST.get('goform', False)
+        gwasform   = request.POST.get('gwasform', False)
+        edgetargeting = request.POST.get('edgetargeting', False)
+        df = fetchNetwork(where[0], keep=True)
+        sizes = None
+        if dt=='dtt':
+            sizes = (df.sum(axis=1), df.sum(axis=0))
+        elif dt=='dee':
+            sizes = pageExpression(slug)
+        df,found,ngwas,ngenesfound=selectgenes(df,tfgenesel,geneform,tfform,goform,gwasform)
+        motif = None
+        if edgetargeting == 'on':
+            motif_key = motifKey(slug, where)
+            if motif_key is None:
+                page['problem'] = NO_MOTIF
             else:
-                nodes['group'] = ['tf']*len(b1) + ['exp']*len(b2)
-            if dt=='dee':
-                nodes['value'] = deDfmean
-                bb1  = np.intersect1d(b1,deDf.index)
-                bb2  = np.intersect1d(b2,deDf.index)
-                indInter = np.isin(nodes['label'], np.concatenate((bb1,bb2)))
-                nodes.loc[indInter, 'value'] = np.concatenate((deDf[bb1],deDf[bb2]))
-                bb1,bb2,deDf=[],[],[]
-            if dt=='dtt':
-                tff=(tftar[b1] - np.min(tftar[b1]))/(np.max(tftar[b1]) - np.min(tftar[b1]))
-                gff=(genetar[b2] - np.min(genetar[b2]))/(np.max(genetar[b2]) - np.min(genetar[b2]))
-                nodes['value'] = np.concatenate(( tff*100 ,gff*100 ))
-            edges          = df
-            edges['from']  = c1
-            edges['to']    = np.max(c1)+1+c2
-            edges['color'] = 'green'
-            if absval == 'on':
-                edges.loc[(df.sigval < 0).to_numpy(), 'color'] = 'red'
-                edges['dispval'] = edges['sigval']
-            elif absval == False:
-                edges.loc[(df.value < 0).to_numpy(), 'color'] = 'red'
-                edges['dispval'] = edges['value']
-            if brd==False:
-                edges['dispval'] = 1
-                edges['title']=1
-                del edges['value']
-            elif brd=='on': # brd is weighted edges
-                edges.value   = np.abs(edges.value)
-                edges['title']=edges['dispval']
-            if dt=='bc':
-                # scale nodes by centrality
-                nodes = buildNxGraph(nodes,edges,brd)
-            # continue upping the df
-            edges['arrows']= 'to'
-            del edges['source'] 
-            del edges['target']
-            df=''
-            # convert genes
-            if nodes['label'].iloc[-1][0:4] == 'ENSG':    
-                convertedgenes=convertGenelist(nodes['label'],how='sym',mod='found')
-                indnan=np.argwhere(pd.isnull(convertedgenes)).ravel()
-                convertedgenes[indnan] = nodes['label'].iloc[indnan]
-                nodes['label'] = convertedgenes
-            # build hover content
-            titlearray = nodes['label'].values.copy() 
-            for i in range(len(titlearray)):
-                origtitle=titlearray[i]
-                if i < len(b1):
-                    titlearray[i] = 'Regulator name: ' + titlearray[i] 
-                else:
-                    titlearray[i] = 'Gene name: ' + titlearray[i]
-                try:
-                    gobpbygene     = Gobpbygene.objects.get(gene=origtitle)
-                    if i < len(b1):
-                        titlearray[i] += '\nGO terms:' + gobpbygene.termlist
-                    else:
-                        titlearray[i] += '\nGO terms:' + gobpbygene.termlist
-                except:
-                    print('gene not found')
-                try:
-                    gwascatabygene     = Gwascatabygene.objects.get(gene=origtitle)
-                    if i < len(b1):
-                        titlearray[i] += '\nGWAS traits:' + gwascatabygene.termlist
-                    else:
-                        titlearray[i] += '\nGWAS traits:' + gwascatabygene.termlist
-                except:
-                    print('gene not found')
-            nodes['title'] = titlearray
-            _add_edge_labels(nodes, edges)
-            nodes=nodes.to_json(orient='records')
-            edges=edges.to_json(orient='records')
-            form.save()
-    outputDict = {'netform':form, 'nodes':nodes, 'edges':edges, 'tarform':formtar, 'clueform':clueform, 'slug':slug, 'tfgeneseltar':tfgenesel, 'found':found, 'ngenesfound':ngenesfound, 'ngwas':ngwas, 'ssagg':ssagg, 'categorynet':categorynet,'regnetdisp':regnetdisp, 'backpage':backpage, 'genetarscore':genetarscore, 'tftarscore':tftarscore, 'attr1':attr1, 'attr2':attr2, 'attr3':attr3, 'attr4':attr4, 'attr11':attr11, 'attr12':attr12, 'attr13':attr13, 'attr14':attr14}
-    return render(request, 'networksagg.html', outputDict)
+                motif = motifEdges(motif_key)
+        nodes, edges = _drawing(df, nedges, topbottom, absval, brd, dt, sizes=sizes, motif=motif,
+                                regulators='mir' if _mirna(slug) else 'tf')
+        if nodes is None:
+            page['problem'] = NO_EDGES
+        else:
+            page.update(nodes=nodes.to_json(orient='records'), edges=edges.to_json(orient='records'))
+        page.update(tfgeneseltar=tfgenesel, found=found, ngenesfound=ngenesfound, ngwas=ngwas)
+        form.save()
+    return render(request, 'networksagg.html', _networkPage(slug, where, **page))
 
 def netcomp(request,slug):
     if request.method != 'POST':
@@ -823,71 +774,36 @@ def drugtarg(request,slug):
 def taragg(request,slug):
     if request.method != 'POST':  # results of the Targeting form; send a refresh/bookmark back to the form
         return redirect('/networks/aggregate/%s/' % slug)
-    activetab='tar'
-    sendto = {}
-    nodes = pd.DataFrame(data=['TF','Gene'])
-    nodes['id']   = [0,1]
-    nodes.columns = ['label','id']
-    edges = pd.DataFrame(data=[0.5])
-    edges.columns= ['value']
-    nodes['group']= ['tf','exp'] 
-    edges['sourcelabel']='TF'
-    edges['targetlabel']='gene'
-    edges['from']= 0
-    edges['to']  = 1
-    edges['arrows']='to'
-    edges['dispval'] =1
-    nodes=nodes.to_json(orient='records')
-    edges=edges.to_json(orient='records')
-    if request.method == 'GET':
-        form = TarForm({'topbottomtar':'Largest','nedgestar':100,'topbottomtartf':'Largest','nedgestartf':100})
-        netform = NetForm({'dt':'no','topbottom':'Largest','nedges':100,'tfgenesel':'nosel'})
-        clueform = ClueForm({'tfgeneselclue':'by gene'})
-        tfgeneseltar,found, ngwas='nosel','',0
-        d = {'TF': ['TF'], 'tar': [1]}
-        tftarscore = pd.DataFrame(data=d)
-        d = {'index': ['Gene'], 'tar': [1]}
-        genetarscore = pd.DataFrame(data=d)
-        tftarscore=tftarscore.to_json(orient='records')
-        genetarscore=genetarscore.to_json(orient='records')
+    where = mapObjectkey(slug)
+    form = TarForm(request.POST, auto_id=True)
+    page = {'tarform': form, 'activetab': 'tar'}
+    if not form.is_valid():
+        page['problem'] = _formProblem(form)
     else:
-        form = TarForm(request.POST, auto_id=True)
-        netform = NetForm({'dt':'no','topbottom':'Largest','nedges':100,'tfgenesel':'nosel'})
-        clueform = ClueForm({'tfgeneselclue':'by gene'})
-        tfgeneseltar  = request.POST.get('tfgeneseltar', False)
-        geneformtar   = request.POST.get('geneformtar', False)
-        goformtar     = request.POST.get('goformtar', False)
-        gwasformtar   = request.POST.get('gwasformtar', False)
-        if form.is_valid():
-            absvaltar      = request.POST.get('absvaltar', False)
-            absvaltartf    = request.POST.get('absvaltartf', False)
-            topbottomtar   = request.POST['topbottomtar']
-            topbottomtartf = request.POST['topbottomtartf']
-            nedgestar      = int(request.POST['nedgestar'])
-            nedgestartf    = int(request.POST['nedgestartf'])
-            # fetch network
-            object_key,ssagg,categorynet,regnetdisp,backpage,attr1,attr2,attr3,attr4,attr11,attr12,attr13,attr14,_,_=mapObjectkey(slug)
-            df=fetchNetwork(object_key)
-            genetarscore, found, ngwas, ngenesfound = computetargeting(df,absvaltar,topbottomtar,nedgestar,'gene',tfgeneseltar,geneformtar,goformtar,gwasformtar)
-            tftarscore, foundslug, ngwasslug, negensfoundslug    = computetargeting(df,absvaltartf,topbottomtartf,nedgestartf,'tf',tfgeneseltar,geneformtar,goformtar,gwasformtar)
-            _set_first_column_name(tftarscore, 'TF')
-            _set_first_column_name(genetarscore, 'index')
-            # what the enrichment and CLUEreg buttons send
-            sendto = _sendto(tftarscore, genetarscore)
-            # convert genes
-            if genetarscore['index'].iloc[0][0:4] == 'ENSG':    
-                convertedgenes=convertGenelist(genetarscore['index'],how='sym',mod='found')
-                indnan=np.argwhere(pd.isnull(convertedgenes)).ravel()
-                convertedgenes[indnan] = genetarscore['index'].iloc[indnan]
-                genetarscore['index'] = convertedgenes
-            # trasnform df to json
-            tftarscore=tftarscore.to_json(orient='records')
-            genetarscore=genetarscore.to_json(orient='records')
-        else:
-            print('invalid form!')
-    outputDict = {'nodes':nodes,'edges':edges,'tarform':form,'activetab':activetab, 'netform':netform, 'tftarscore':tftarscore, 'genetarscore':genetarscore, 'clueform':clueform, 'slug':slug, 'tfgeneseltar':tfgeneseltar, 'found':found, 'ngenesfound':ngenesfound, 'ngwas':ngwas, 'ssagg':ssagg, 'categorynet':categorynet,'regnetdisp':regnetdisp, 'backpage':backpage,'attr1':attr1,'attr2':attr2,'attr3':attr3,'attr4':attr4,'attr11':attr11,'attr12':attr12,'attr13':attr13,'attr14':attr14, 'sendto':sendto}
-    page='networksagg.html'
-    return render(request, page, outputDict)
+        tfgeneseltar   = request.POST.get('tfgeneseltar', False)
+        geneformtar    = request.POST.get('geneformtar', False)
+        goformtar      = request.POST.get('goformtar', False)
+        gwasformtar    = request.POST.get('gwasformtar', False)
+        absvaltar      = request.POST.get('absvaltar', False)
+        absvaltartf    = request.POST.get('absvaltartf', False)
+        topbottomtar   = request.POST['topbottomtar']
+        topbottomtartf = request.POST['topbottomtartf']
+        nedgestar      = _count(request.POST.get('nedgestar'), MOST_SCORES)
+        nedgestartf    = _count(request.POST.get('nedgestartf'), MOST_SCORES)
+        # fetch network
+        df = fetchNetwork(where[0], keep=True)
+        genetarscore, found, ngwas, ngenesfound = computetargeting(df,absvaltar,topbottomtar,nedgestar,'gene',tfgeneseltar,geneformtar,goformtar,gwasformtar)
+        tftarscore, foundslug, ngwasslug, negensfoundslug    = computetargeting(df,absvaltartf,topbottomtartf,nedgestartf,'tf',tfgeneseltar,geneformtar,goformtar,gwasformtar)
+        _set_first_column_name(tftarscore, 'TF')
+        _set_first_column_name(genetarscore, 'index')
+        # what the enrichment and CLUEreg buttons send
+        page['sendto'] = _sendto(tftarscore, genetarscore)
+        # convert genes
+        if len(genetarscore) and genetarscore['index'].iloc[0][0:4] == 'ENSG':
+            genetarscore['index'] = geneSymbols(genetarscore['index'])
+        page.update(tftarscore=tftarscore.to_json(orient='records'), genetarscore=genetarscore.to_json(orient='records'),
+                    tfgeneseltar=tfgeneseltar, found=found, ngenesfound=ngenesfound, ngwas=ngwas)
+    return render(request, 'networksagg.html', _networkPage(slug, where, **page))
 
 def difftaragg(request,slug):
     if request.method != 'POST':
@@ -919,10 +835,7 @@ def difftaragg(request,slug):
         page['sendto'] = _sendto(tftarscore, genetarscore)
         # convert genes
         if len(genetarscore) and genetarscore['index'].iloc[0][0:4] == 'ENSG':
-            convertedgenes=convertGenelist(genetarscore['index'],how='sym',mod='found')
-            indnan=np.argwhere(pd.isnull(convertedgenes)).ravel()
-            convertedgenes[indnan] = genetarscore['index'].iloc[indnan]
-            genetarscore['index'] = convertedgenes
+            genetarscore['index'] = geneSymbols(genetarscore['index'])
         page.update(tftarscore=tftarscore.to_json(orient='records'), genetarscore=genetarscore.to_json(orient='records'),
                     tfgeneseltar=tfgeneseltar, found=found, ngenesfound=ngenesfound, ngwas=ngwas)
     return render(request, 'netcomp.html', _netcompPage(slug, **page))
@@ -2336,13 +2249,14 @@ def selectgenes(df,tfgenesel,geneform,tfform,goform,gwasform):
             print('no intersection')
     return df, found, ngwas, ngenesfound
 
-def fetchNetwork(object_key,how='net',sexind=[]):
-    pathsys = '/home/ubuntu/' #'/Users/mab8354/Downloads/' 
+def fetchNetwork(object_key,how='net',sexind=[],keep=False):
+    """A file of the bucket as a table: a network or an expression table (how 'net'), the edges of
+    a motif (how 'motif') or targeting scores (how 'sig').  keep: the file is a network that pages
+    draw, and the server keeps a copy of it once read (netcache.py); the bucket is asked each time
+    whether its file is still the one the copy was made from."""
     client = boto3.client('s3')
     bucket_name = 'granddb'
-    # The aggregate networks are kept on the server once read (netcache.py); the bucket is asked
-    # each time whether its file is still the one the copy was made from.
-    kept = how=='net' and len(sexind) == 0 and netcache.keeps(object_key)
+    kept = keep and how=='net' and len(sexind) == 0 and netcache.on()
     if kept:
         df = netcache.read(object_key, netcache.version(client.head_object(Bucket=bucket_name, Key=object_key)))
         if df is not None:
@@ -2350,28 +2264,40 @@ def fetchNetwork(object_key,how='net',sexind=[]):
     csv_obj = client.get_object(Bucket=bucket_name, Key=object_key)
     body = csv_obj['Body']
     if object_key[-3:]=='.h5':
-        client.download_file(bucket_name, object_key, pathsys+object_key.split('/')[-1]) 
+        # pandas reads this format from a file: the bytes go to one of this request's own, so that
+        # two requests for the same network do not share it.
+        handle, path = tempfile.mkstemp(suffix='.h5')
+        try:
+            with os.fdopen(handle, 'wb') as out:
+                for chunk in body.iter_chunks(2**20):
+                    out.write(chunk)
+            df = pd.read_hdf(path)
+        finally:
+            os.remove(path)
     else:
         # The file's bytes go to the parser as they are: a decoded copy of a 350 MB network, and the
         # text buffer made from it, took six times the room.
         csv_bytes = body.read()
     if how=='net':
-        if (object_key in ['cancer/colon_cancer/cancer_colon_expression_tcga.txt','cancer/colon_cancer/cancer_colon_expression_geo.txt','cancer/pancreas_cancer/pdac_expression_sd_log_04.txt']) | (str.split(object_key,'_')[0] == 'cancer/aggnets/expression/expression') | (str.split(object_key,'_')[0] == 'cancer/aggnets/expression/recount3'):
+        if object_key[-3:]=='.h5':
+            pass
+        elif (object_key in ['cancer/colon_cancer/cancer_colon_expression_tcga.txt','cancer/colon_cancer/cancer_colon_expression_geo.txt','cancer/pancreas_cancer/pdac_expression_sd_log_04.txt']) | (str.split(object_key,'_')[0] == 'cancer/aggnets/expression/expression') | (str.split(object_key,'_')[0] == 'cancer/aggnets/expression/recount3'):
             df = pd.read_csv(BytesIO(csv_bytes),index_col=0,sep='\t')  
-        elif object_key[-3:]=='.h5':
-            df = pd.read_hdf(pathsys+object_key.split('/')[-1])
-            os.system('rm '+pathsys+object_key.split('/')[-1])
         else:
             df = pd.read_csv(BytesIO(csv_bytes),index_col=0,sep=',')
             if len(sexind) != 0:
                 df=df.iloc[:,sexind]
     elif how=='motif':
-        if (str.split(object_key,'_')[-2] == 'otter') | (str.split(object_key,'/')[-1][0:3]=='GSM'):
+        if str.split(object_key,'_')[-2] == 'otter':
+            # The motif of an OTTER network is a table with the genes in the rows and the
+            # regulators in the columns: an edge goes from the column to the row.
             df = pd.read_csv(BytesIO(csv_bytes), sep=',',index_col=0)
-            df=df.stack().dropna().reset_index().rename(columns={'TF':'source','level_1':'target', 0:'value'})
+            df = df.stack().dropna().reset_index()
+            df.columns = ['target','source','value']
+            df = df[['source','target','value']]
         else:
             df = pd.read_csv(BytesIO(csv_bytes), sep='\t', header=None)
-        df.columns=['source','target','value']
+            df.columns=['source','target','value']
     elif how=='sig':
         df = pd.read_csv(BytesIO(csv_bytes),index_col=1,sep=',')
     if kept:
@@ -2607,22 +2533,22 @@ def _mapObjectkey(slug,modality='network',how='',sex=''):
             elif slug=='GBM_3':
                 object_key = 'cancer/glioblastoma_cancer/cancer_glioblastoma_v_expression.txt'
         backpage   = 'cancers/GBM_cancer'
-    elif slug[:6] in ['COAD_1','COAD_2']: # colon cancer
+    elif slug in ['COAD_1','COAD_2']: # colon cancer, the two aggregate networks
         ssagg='Aggregate'
         categorynet='Cancer'
-        if slug[:6]=='COAD_1':
+        if slug=='COAD_1':
             object_key = 'cancer/colon_cancer/networks/panda/Colon_cancer_TCGA.csv'
             if modality == 'motif':
                 object_key='cancer/colon_cancer/cancer_colon_motif.txt'
             elif modality == 'expression':
                 object_key='cancer/colon_cancer/cancer_colon_expression_tcga.txt'
-        elif slug[:6]=='COAD_2':
+        elif slug=='COAD_2':
             object_key = 'cancer/colon_cancer/networks/panda/Colon_cancer_GEO.csv'
             if modality == 'motif':
                 object_key='cancer/colon_cancer/cancer_colon_motif_geo.txt'
             elif modality == 'expression':
                 object_key='cancer/colon_cancer/cancer_colon_expression_geo.txt'
-        backpage   = 'cancers/GBM_cancer'
+        backpage   = 'cancers/COAD_cancer'
     elif slug in ["ACC","BLCA","CHOL","DLBC","ESCA","HNSC","KICH","KIRC","KIRP","LAML","LGG","LUAD","LUSC","MESO","PAAD","PCPG","READ","SARC","SKCM","STAD","THCA","THYM","UVM"]:
         ssagg='Aggregate'
         categorynet='Cancer'
@@ -2698,8 +2624,15 @@ def _mapObjectkey(slug,modality='network',how='',sex=''):
         cancername = str.split(slug,'_')[0]
         tcganame   = '-'.join(str.split(slug,'_')[2:])
         if cancername=='COAD':
-            if str.split(slug,'_')[1] == '1':
+            if str.split(slug,'_')[1] in ['1','2']:
+                # The samples of the two data sets of the colon cancer study: COAD_1_TCGA-... and
+                # COAD_2_GSM...  Each has its own network; the motif and the expression table are
+                # those of its data set.
                 object_key = 'cancer/colon_cancer/networks/lioness/Colon_cancer_sample_' + tcganame + '.csv'
+                if modality == 'motif':
+                    object_key = 'cancer/colon_cancer/cancer_colon_motif.txt' if str.split(slug,'_')[1] == '1' else 'cancer/colon_cancer/cancer_colon_motif_geo.txt'
+                elif modality == 'expression':
+                    object_key = 'cancer/colon_cancer/cancer_colon_expression_tcga.txt' if str.split(slug,'_')[1] == '1' else 'cancer/colon_cancer/cancer_colon_expression_geo.txt'
                 if (str.split(slug,'_')[2][0:3] == 'GSM'):
                     pancreassample   = Geosample.objects.get(sample=tcganame)
                     attr4  = pancreassample.tumor_location
@@ -2725,6 +2658,13 @@ def _mapObjectkey(slug,modality='network',how='',sex=''):
             attr13 = 'Donor gender'
         elif cancername=='GBM':
             object_key = 'cancer/glioblastoma_cancer/networks/lioness/' + tcganame + '.csv'
+            # The motif and the expression table of a sample are those of its data set: GBM_1_...
+            # and GBM_2_... are the two discovery sets, GBM_3_... the validation set.
+            gbmset = {'1': 'd1', '2': 'd2', '3': 'v'}.get(str.split(slug,'_')[1])
+            if gbmset and modality == 'motif':
+                object_key = 'cancer/glioblastoma_cancer/cancer_glioblastoma_' + gbmset + '_motif.txt'
+            elif gbmset and modality == 'expression':
+                object_key = 'cancer/glioblastoma_cancer/cancer_glioblastoma_' + gbmset + '_expression.txt'
             if (str.split(slug,'_')[2][0:3] == 'GSM'):
                 pancreassample   = Ggnsample.objects.get(sample=tcganame)
                 attr1  = pancreassample.sample

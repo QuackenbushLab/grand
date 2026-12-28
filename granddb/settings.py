@@ -184,11 +184,18 @@ GRAND_ANALYSIS_API_RATE = '30/min'
 GRAND_UPLOAD_DAYS = 30
 GRAND_UPLOAD_MAX_GB = 20
 
-# Copies of the bucket's aggregate networks kept on the server (grandapp/netcache.py): where, and
-# how much room they may take.  The 64 networks of "Network comparison" take about 10 GB.  None
-# switches the copies off.
+# Copies of the bucket's networks kept on the server once a page has drawn them
+# (grandapp/netcache.py): where, and how much room they may take; the copies used longest ago make
+# room for new ones.  The 64 networks of "Network comparison" take about 10 GB.  None switches the
+# copies off.
 GRAND_NETWORK_CACHE = os.path.join(BASE_DIR, 'cache', 'networks')
 GRAND_NETWORK_CACHE_GB = 25
+
+# The gene symbols mygene.info gave for the genes of the drawings (grandapp/genenames.py): the file
+# they are kept in, and for how many days an answer stands before its name is asked again.  None
+# switches the file off, and every drawing asks mygene.info.
+GRAND_GENE_NAMES = os.path.join(BASE_DIR, 'cache', 'gene_symbols.npz')
+GRAND_GENE_NAMES_DAYS = 30
 
 # drf-yasg: schema renderers use format names without a leading dot (the site only uses
 # /swagger/ and /redoc/, which are unaffected).

@@ -1,8 +1,9 @@
 """Tests that need neither the databases nor the data files.
 
 The analysis endpoints of the API: how a request is read, and what a request that cannot be answered
-gets back.  "Upload your network" and "Network comparison": what is made of an uploaded file, how a
-network is kept on disk, which edges are drawn and what the "send to" buttons carry.
+gets back.  The pages that draw a network (the network pages of the database, "Upload your network"
+and "Network comparison"): what is made of an uploaded file, how a network is kept on disk, which
+edges are drawn, how they are drawn and what the "send to" buttons carry.
 
     python manage.py test grandapp
 """
@@ -11,13 +12,14 @@ import json
 import os
 import tempfile
 import time
+from unittest import mock
 
 import numpy as np
 import pandas as pd
 from django.core.cache import cache
 from django.test import RequestFactory, SimpleTestCase
 
-from . import api_views, netcache, tables, uploads, views
+from . import api_views, genenames, netcache, tables, uploads, views
 
 
 class RequestParsing(SimpleTestCase):
@@ -162,6 +164,12 @@ class StoredTables(SimpleTestCase):
             self.assertIsNone(tables.note(path + '.missing', 'version'))
             self.assertEqual(os.listdir(os.path.dirname(path)), ['table.npz'])      # no unfinished file left
 
+    def test_single_precision_stays_single(self):
+        table = pd.DataFrame(np.array([[0.1, -2.0], [3e-5, 7.25]], dtype='float32'), index=['A', 'B'], columns=['G1', 'G2'])
+        with tempfile.TemporaryDirectory() as folder:
+            tables.write(os.path.join(folder, 'table.npz'), table)
+            pd.testing.assert_frame_equal(tables.read(os.path.join(folder, 'table.npz')), table, check_exact=True)
+
     def test_the_name_of_the_first_column_is_kept(self):
         read = pd.read_csv(io.StringIO('TF,G1\nA,1.5\n'), index_col=0, sep=',')
         with tempfile.TemporaryDirectory() as folder:
@@ -172,15 +180,33 @@ class StoredTables(SimpleTestCase):
 class NetworkCopies(SimpleTestCase):
     table = pd.DataFrame([[0.5, -1.0], [2.0, 0.25]], index=['A', 'B'], columns=['G1', 'G2'])
 
-    def test_which_networks_are_kept(self):
+    def test_the_copies_can_be_switched_off(self):
+        edges = pd.DataFrame({'source': ['A'], 'target': ['G1'], 'value': [1.0]})
         with self.settings(GRAND_NETWORK_CACHE='/somewhere'):
-            for key in ('tissues/networks/Liver.csv', 'cancer/aggnets/networks/panda_ACC.csv'):
-                self.assertTrue(netcache.keeps(key))
-            for key in ('tissues/networks/lioness/GTEX-1.csv', 'tissues/expression/Liver.csv', 'tissues/networks/Liver.h5',
-                        'cells/networks/ccle/ACH-000001.csv', 'x/tissues/networks/Liver.csv'):
-                self.assertFalse(netcache.keeps(key))
+            self.assertTrue(netcache.on())
         with self.settings(GRAND_NETWORK_CACHE=None):
-            self.assertFalse(netcache.keeps('tissues/networks/Liver.csv'))
+            self.assertFalse(netcache.on())
+            netcache.write('tissues/networks/Liver.csv', 'first', self.table)             # nothing is written anywhere
+            netcache.writeSupport('tissues/motif/motif.txt', 'first', netcache.Support.of(edges))
+            netcache.writeMeans('tissues/expression/Liver.csv', 'all', 'first', self.table.mean(axis=1), 0.4375)
+            self.assertIsNone(netcache.read('tissues/networks/Liver.csv', 'first'))
+            self.assertIsNone(netcache.readSupport('tissues/motif/motif.txt', 'first'))
+            self.assertIsNone(netcache.readMeans('tissues/expression/Liver.csv', 'all', 'first'))
+
+    def test_only_a_table_a_copy_gives_back_unchanged_is_kept(self):
+        with tempfile.TemporaryDirectory() as folder, self.settings(GRAND_NETWORK_CACHE=folder, GRAND_NETWORK_CACHE_GB=25):
+            numbered = self.table.copy()
+            numbered.columns = [1, 2]                                     # a copy would name them '1' and '2'
+            titled = self.table.copy()
+            titled.columns.name = 'gene'
+            mixed = self.table.astype({self.table.columns[0]: 'float32'})  # a copy would make it all double precision
+            for name, table in (('mixed', mixed), ('text', self.table.astype(object)), ('numbered', numbered), ('titled', titled)):
+                netcache.write('cells/networks/%s.csv' % name, 'first', table)
+                self.assertIsNone(netcache.read('cells/networks/%s.csv' % name, 'first'))
+            self.assertEqual(os.listdir(folder), [])
+            single = self.table.astype('float32')                         # the TCGA sample networks
+            netcache.write('cancer/lioness-sample.h5', 'first', single)
+            pd.testing.assert_frame_equal(netcache.read('cancer/lioness-sample.h5', 'first'), single, check_exact=True)
 
     def test_a_copy_serves_only_the_file_it_was_made_from(self):
         with tempfile.TemporaryDirectory() as folder, self.settings(GRAND_NETWORK_CACHE=folder, GRAND_NETWORK_CACHE_GB=25):
@@ -195,12 +221,41 @@ class NetworkCopies(SimpleTestCase):
             netcache.write('tissues/networks/Lung.csv', 'first', self.table.astype(object))     # not all numbers
             self.assertIsNone(netcache.read('tissues/networks/Lung.csv', 'first'))
 
-    def test_edges(self):
-        edges = pd.DataFrame({'source': ['A', 'B'], 'target': ['G1', 'G2'], 'value': [1.0, 0.5]})
+    def test_the_edges_a_motif_supports(self):
+        edges = pd.DataFrame({'source': ['B', 'A', 'B', 'A'], 'target': ['G2', 'G1', 'G1', 'G1'], 'value': [0.5, 1.0, 2.0, 9.0]})
+        support = netcache.Support.of(edges)
+        self.assertEqual(len(support), 3)                                    # A-G1 is named twice: the first value counts
+        asked = (['A', 'B', 'B', 'A', 'C', 'B'], ['G1', 'G1', 'G2', 'G2', 'G1', 'G7'])
+        expected = [1.0, 2.0, 0.5, np.nan, np.nan, np.nan]
+        np.testing.assert_array_equal(support.values(*asked), expected)
+        self.assertEqual(len(netcache.Support.of(edges.iloc[:0]).values(['A'], ['G1'])), 1)      # a motif without edges
         with tempfile.TemporaryDirectory() as folder, self.settings(GRAND_NETWORK_CACHE=folder, GRAND_NETWORK_CACHE_GB=25):
-            netcache.writeEdges('tissues/motif/motif.txt', 'first', edges)
-            pd.testing.assert_frame_equal(netcache.readEdges('tissues/motif/motif.txt', 'first'), edges, check_exact=True)
-            self.assertIsNone(netcache.readEdges('tissues/motif/motif.txt', 'second'))
+            netcache.writeSupport('tissues/motif/motif.txt', 'first', support)
+            np.testing.assert_array_equal(netcache.readSupport('tissues/motif/motif.txt', 'first').values(*asked), expected)
+            self.assertIsNone(netcache.readSupport('tissues/motif/motif.txt', 'second'))
+            self.assertIsNone(netcache.read('tissues/motif/motif.txt', 'first'))
+
+    def test_a_large_motif_answers_as_a_join_of_tables_does(self):
+        random = np.random.default_rng(3)
+        edges = pd.DataFrame({'source': ['T%d' % i for i in random.integers(0, 40, 3000)], 'target': ['G%d' % i for i in random.integers(0, 500, 3000)],
+                              'value': random.random(3000)}).drop_duplicates(['source', 'target'])
+        asked = pd.DataFrame({'source': ['T%d' % i for i in random.integers(0, 45, 400)], 'target': ['G%d' % i for i in random.integers(0, 520, 400)]})
+        joined = pd.merge(asked, edges, how='left', on=['source', 'target'])['value'].to_numpy()
+        np.testing.assert_array_equal(netcache.Support.of(edges).values(asked['source'], asked['target']), joined)
+
+    def test_means(self):
+        rows = pd.Series([1.5, np.nan, -2.0], index=['G1', 'G2', 'G3'])
+        with tempfile.TemporaryDirectory() as folder, self.settings(GRAND_NETWORK_CACHE=folder, GRAND_NETWORK_CACHE_GB=25):
+            key = 'tissues/expression/Liver.csv'
+            netcache.writeMeans(key, 'all', 'first', rows, 0.1 + 0.2)
+            found, overall = netcache.readMeans(key, 'all', 'first')
+            pd.testing.assert_series_equal(found, rows, check_exact=True)
+            self.assertEqual(overall, 0.1 + 0.2)                             # to the last digit
+            self.assertIsNone(netcache.readMeans(key, 'all', 'second'))      # the bucket's file was replaced
+            self.assertIsNone(netcache.readMeans(key, 'some samples', 'first'))
+            self.assertIsNone(netcache.read(key, 'first'))                   # the means are not the table
+            netcache.writeMeans(key, 'some samples', 'first', rows, float('nan'))
+            self.assertTrue(np.isnan(netcache.readMeans(key, 'some samples', 'first')[1]))
 
     def test_the_copies_used_longest_ago_make_room(self):
         with tempfile.TemporaryDirectory() as folder, self.settings(GRAND_NETWORK_CACHE=folder, GRAND_NETWORK_CACHE_GB=25):
@@ -218,6 +273,85 @@ class NetworkCopies(SimpleTestCase):
                 os.utime(os.path.join(folder, name), (time.time() - age, time.time() - age))
             netcache.write('tissues/networks/Liver.csv', 'first', self.table)
             self.assertEqual(sorted(os.listdir(folder)), ['new.part', 'tissues__networks__Liver.csv.npz'])
+
+
+class GeneNames(SimpleTestCase):
+    """The symbols mygene.info gives, kept on the server."""
+
+    def setUp(self):
+        self.asked = []
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.file = os.path.join(self.folder.name, 'cache', 'gene_symbols.npz')
+
+    def ask(self, names):
+        self.asked.append(list(names))
+        return [{'ENSG01': 'ABC1', 'ENSG02': 'DEF2', 'TF1': 'TF1'}.get(name) for name in names]
+
+    def test_a_name_is_asked_once(self):
+        with self.settings(GRAND_GENE_NAMES=self.file, GRAND_GENE_NAMES_DAYS=30):
+            self.assertEqual(genenames.symbols(['TF1', 'ENSG01', 'ENSG09'], self.ask), ['TF1', 'ABC1', None])
+            self.assertEqual(genenames.symbols(['ENSG09', 'ENSG02', 'ENSG01', 'ENSG02'], self.ask), [None, 'DEF2', 'ABC1', 'DEF2'])
+            self.assertEqual(self.asked, [['TF1', 'ENSG01', 'ENSG09'], ['ENSG02']])     # that a name has no symbol is kept too
+            self.assertEqual(genenames.count(), 4)
+            self.assertEqual(genenames.symbols([], self.ask), [])
+            genenames._kept.update(path=None, seen=None, answers={})                  # another process, or after a restart
+            self.assertEqual(genenames.symbols(['ENSG01', 'ENSG09', 'TF1'], self.ask), ['ABC1', None, 'TF1'])
+            self.assertEqual(len(self.asked), 2)
+            self.assertEqual(os.listdir(os.path.dirname(self.file)), ['gene_symbols.npz'])
+
+    def test_an_old_answer_is_asked_again(self):
+        with self.settings(GRAND_GENE_NAMES=self.file, GRAND_GENE_NAMES_DAYS=30):
+            with mock.patch.object(genenames.time, 'time', return_value=1000.0):
+                genenames.symbols(['ENSG01', 'ENSG02'], self.ask)
+            with mock.patch.object(genenames.time, 'time', return_value=1000.0 + 29 * 86400):
+                genenames.symbols(['ENSG01'], self.ask)
+                self.assertEqual(len(self.asked), 1)
+            with mock.patch.object(genenames.time, 'time', return_value=1000.0 + 31 * 86400):
+                self.assertEqual(genenames.symbols(['ENSG01'], self.ask), ['ABC1'])
+                self.assertEqual(self.asked[1:], [['ENSG01']])
+
+    def test_without_mygene_the_answers_kept_serve(self):
+        def down(names):
+            raise OSError('mygene.info cannot be reached')
+        with self.settings(GRAND_GENE_NAMES=self.file, GRAND_GENE_NAMES_DAYS=30):
+            with mock.patch.object(genenames.time, 'time', return_value=1000.0):
+                genenames.symbols(['ENSG01', 'ENSG09'], self.ask)
+            with mock.patch.object(genenames.time, 'time', return_value=1000.0 + 31 * 86400):
+                self.assertEqual(genenames.symbols(['ENSG01', 'ENSG09'], down), ['ABC1', None])    # old answers
+                with self.assertRaises(OSError):
+                    genenames.symbols(['ENSG01', 'ENSG02'], down)                                  # no answer for ENSG02
+
+    def test_the_file_can_be_switched_off(self):
+        with self.settings(GRAND_GENE_NAMES=None, GRAND_GENE_NAMES_DAYS=30):
+            self.assertEqual(genenames.symbols(['ENSG01'], self.ask), ['ABC1'])
+            self.assertEqual(genenames.symbols(['ENSG01'], self.ask), ['ABC1'])
+            self.assertEqual(len(self.asked), 2)
+            self.assertEqual(genenames.count(), 0)
+
+    def test_the_labels_of_a_drawing(self):
+        answer = pd.DataFrame({'symbol': ['TF1', 'ABC1', 'ABC1-alt', np.nan], 'notfound': [np.nan, np.nan, np.nan, True]},
+                              index=pd.Index(['TF1', 'ENSG01', 'ENSG01', 'ENSG09'], name='query'))
+        with self.settings(GRAND_GENE_NAMES=self.file, GRAND_GENE_NAMES_DAYS=30), \
+                mock.patch.object(views.mg, 'querymany', return_value={'out': answer}) as querymany:
+            self.assertEqual(views.geneSymbols(pd.Series(['TF1', 'ENSG01', 'ENSG09'])), ['TF1', 'ABC1', 'ENSG09'])
+            self.assertEqual(views.geneSymbols(['ENSG09', 'ENSG01']), ['ENSG09', 'ABC1'])
+            self.assertEqual(querymany.call_count, 1)
+        nothing = pd.DataFrame({'notfound': [True]}, index=pd.Index(['ENSG77'], name='query'))
+        with self.settings(GRAND_GENE_NAMES=None), mock.patch.object(views.mg, 'querymany', return_value={'out': nothing}):
+            self.assertEqual(views.geneSymbols(['ENSG77']), ['ENSG77'])      # mygene.info knows none of the names
+
+    def test_a_drawing_is_labelled_while_mygene_cannot_be_reached(self):
+        answer = pd.DataFrame({'symbol': ['ABC1']}, index=pd.Index(['ENSG01'], name='query'))
+        with self.settings(GRAND_GENE_NAMES=self.file, GRAND_GENE_NAMES_DAYS=30):
+            with mock.patch.object(views.mg, 'querymany', return_value={'out': answer}):
+                self.assertEqual(views.geneSymbols(['ENSG01']), ['ABC1'])
+            with mock.patch.object(views.mg, 'querymany', side_effect=OSError('no route')), mock.patch('sys.stderr'):
+                # the name the server has an answer for keeps its symbol, the other its own spelling
+                self.assertEqual(views.geneSymbols(['TF1', 'ENSG01', 'ENSG02']), ['TF1', 'ABC1', 'ENSG02'])
+            self.assertEqual(genenames.count(), 1)                           # nothing is kept of a failure
+        with self.settings(GRAND_GENE_NAMES=None), mock.patch.object(views.mg, 'querymany', side_effect=OSError('no route')), mock.patch('sys.stderr'):
+            self.assertEqual(views.geneSymbols(['ENSG01']), ['ENSG01'])
 
 
 class EdgeSelection(SimpleTestCase):
@@ -265,6 +399,144 @@ class EdgeSelection(SimpleTestCase):
         self.assertEqual(views._count('-5', views.MOST_EDGES), 1)
         self.assertEqual(views._count(None, views.MOST_EDGES), 100)
         self.assertEqual(views._count('many', views.MOST_SCORES), 100)
+
+
+class Drawings(SimpleTestCase):
+    """What vis-network is handed.  The three largest edges of the table, smallest first:
+    B-G1 (2), A-G1 (3), B-G2 (4)."""
+    table = pd.DataFrame([[3.0, -1.0, 0.5], [2.0, 4.0, -5.0]], index=['A', 'B'], columns=['G1', 'G2', 'G3'])
+
+    def drawing(self, table=None, nedges=3, topbottom='Largest', absval=False, brd=False, dt='no', **more):
+        with mock.patch.object(views, '_hoverTitles', lambda labels, regulators: ['%d %s' % (regulators, label) for label in labels]):
+            return views._drawing(self.table if table is None else table, nedges, topbottom, absval, brd, dt, **more)
+
+    def test_nodes_and_edges(self):
+        nodes, edges = self.drawing()
+        self.assertEqual(nodes.to_dict('list'), {'label': ['A', 'B', 'G1', 'G2'], 'id': [0, 1, 2, 3], 'group': ['tf', 'tf', 'exp', 'exp'],
+                                                 'title': ['2 A', '2 B', '2 G1', '2 G2']})
+        self.assertEqual(list(zip(edges['from'], edges['to'])), [(1, 2), (0, 2), (1, 3)])
+        self.assertEqual(edges[['color', 'dispval', 'title', 'arrows']].drop_duplicates().to_dict('records'),
+                         [{'color': 'green', 'dispval': 1, 'title': 1, 'arrows': 'to'}])
+        self.assertEqual((list(edges['sourcelabel']), list(edges['targetlabel'])), ([['B'], ['A'], ['B']], [['G1'], ['G1'], ['G2']]))
+        self.assertNotIn('value', edges)
+
+    def test_weights_signs_and_absolute_values(self):
+        nodes, edges = self.drawing(absval='on', brd='on')                   # by absolute value: A-G1 (3), B-G2 (4), B-G3 (-5)
+        self.assertEqual(list(edges['value']), [3.0, 4.0, 5.0])
+        self.assertEqual(list(edges['dispval']), [3.0, 4.0, -5.0])
+        self.assertEqual(list(edges['color']), ['green', 'green', 'red'])
+        nodes, edges = self.drawing(topbottom='Smallest', brd='on')          # B-G3 (-5), A-G2 (-1), A-G3 (0.5)
+        self.assertEqual(list(edges['title']), [-5.0, -1.0, 0.5])
+        self.assertEqual(list(edges['color']), ['red', 'red', 'green'])
+
+    def test_fewer_edges_than_asked_for(self):
+        nodes, edges = self.drawing(nedges=100)
+        self.assertEqual(len(edges), 6)
+        self.assertEqual(self.drawing(table=self.table * np.nan), (None, None))
+
+    def test_mirna_regulators(self):
+        nodes, edges = self.drawing(regulators='mir')
+        self.assertEqual(list(nodes['group']), ['mir', 'mir', 'exp', 'exp'])
+        self.assertTrue(views._mirna('Liver_TargetScan_PUMA') and views._mirna('mirnadragon') and views._mirna('BRCA_mirna_bonobo_GSM496794'))
+        self.assertFalse(views._mirna('Liver') or views._mirna('ACH_000001') or views._mirna('THY_PANDA_BONOBO_GTEX_111CU_0226_SM_5GZXC'))
+        nodes, edges = views._placeholderNetwork(mirna=True)
+        self.assertEqual(json.loads(nodes)[0], {'label': 'miRNA', 'id': 0, 'group': 'mir'})
+        self.assertEqual(json.loads(views._placeholderNetwork()[0])[0], {'label': 'TF', 'id': 0, 'group': 'tf'})
+
+    def test_edges_a_motif_supports_are_marked(self):
+        motif = pd.DataFrame({'source': ['A', 'B', 'B'], 'target': ['G1', 'G3', 'G9'], 'value': [1.0, 1.0, 1.0]})
+        nodes, edges = self.drawing(motif=netcache.Support.of(motif))
+        self.assertEqual(len(edges), 3)                                      # marking adds no edge
+        # vis-network draws a solid line only for false itself: 0 would be dashed like 1
+        self.assertEqual([edge['dashes'] for edge in json.loads(edges.to_json(orient='records'))], [False, 1.0, False])
+        self.assertIn('"dashes":false', edges.to_json(orient='records'))
+        whole = pd.DataFrame({'source': ['A', 'B', 'B'], 'target': ['G1', 'G1', 'G2'], 'value': [1, 1, 1]})
+        nodes, edges = self.drawing(motif=netcache.Support.of(whole))                             # every edge marked, by a motif of whole numbers
+        self.assertEqual(edges.to_json(orient='records').count('"dashes":1.0'), 3)
+
+    def test_nodes_sized_by_targeting(self):
+        nodes, edges = self.drawing(dt='dtt', sizes=(self.table.sum(axis=1), self.table.sum(axis=0)))
+        self.assertEqual(list(nodes['value']), [100.0, 0.0, 100.0, 0.0])     # A 2.5, B 1; G1 5, G2 3
+
+    def test_nodes_sized_by_expression(self):
+        expression = pd.Series([10.0, 20.0, 30.0], index=['G1', 'B', 'G7'])
+        nodes, edges = self.drawing(dt='dee', sizes=(expression, 7.0))
+        self.assertEqual(list(nodes['value']), [7.0, 20.0, 10.0, 7.0])       # A and G2 are not in the expression table
+
+
+class NetworkPages(SimpleTestCase):
+    """Which files of the bucket a network page draws from."""
+
+    def sample(self, **more):
+        fields = dict(age_at_initial_pathologic_diagnosis='61', race='-', gender='FEMALE', tumor_location='cecum',
+                      anatomic_neoplasm_subdivision='Cecum')
+        fields.update(more)
+        return mock.Mock(**fields)
+
+    def test_an_aggregate_network_and_its_motif(self):
+        where = views.mapObjectkey('ACC')
+        self.assertEqual(where[:3], ('cancer/aggnets/networks/panda_ACC.csv', 'Aggregate', 'Cancer'))
+        self.assertEqual(views.motifKey('ACC', where), 'tissues/motif/tissues_motif.txt')
+        self.assertEqual(views.motifKey('BRCA', views.mapObjectkey('BRCA')), 'cancer/breast_cancer/cancer_breast_otter_motif.csv')
+
+    def test_a_network_without_a_motif_offers_no_prior_edges(self):
+        where = views.mapObjectkey('mirnadragon')
+        self.assertIsNone(views.motifKey('mirnadragon', where))
+        page = views._networkPage('mirnadragon', where)
+        self.assertEqual(page['netform'].fields['edgetargeting'].widget.attrs.get('disabled'), 'disabled')
+        self.assertIn('"label":"miRNA"', page['nodes'])
+        page = views._networkPage('ACC', views.mapObjectkey('ACC'))
+        self.assertNotIn('disabled', page['netform'].fields['edgetargeting'].widget.attrs)
+        self.assertIn('"label":"TF"', page['nodes'])
+
+    def test_the_two_colon_networks_and_their_samples(self):
+        self.assertEqual(views.mapObjectkey('COAD_1')[:2], ('cancer/colon_cancer/networks/panda/Colon_cancer_TCGA.csv', 'Aggregate'))
+        self.assertEqual(views.mapObjectkey('COAD_2')[:2], ('cancer/colon_cancer/networks/panda/Colon_cancer_GEO.csv', 'Aggregate'))
+        self.assertEqual(views.mapObjectkey('COAD_2')[4], 'cancers/COAD_cancer')
+        with mock.patch.object(views.Geosample.objects, 'get', return_value=self.sample()) as get:
+            where = views.mapObjectkey('COAD_2_GSM358341')
+            get.assert_called_with(sample='GSM358341')
+            self.assertEqual(where[:2], ('cancer/colon_cancer/networks/lioness/Colon_cancer_sample_GSM358341.csv', 'Single sample'))
+            self.assertEqual(where[4], 'cancers/COAD_cancer')
+            self.assertEqual(views.motifKey('COAD_2_GSM358341', where), 'cancer/colon_cancer/cancer_colon_motif_geo.txt')
+            self.assertEqual(views.mapObjectkey('COAD_2_GSM358341', modality='expression')[0], 'cancer/colon_cancer/cancer_colon_expression_geo.txt')
+        with mock.patch.object(views.Tcgasample.objects, 'get', return_value=self.sample()) as get:
+            slug = 'COAD_1_TCGA_3L_AA1B_01A_11R_A37K_07'
+            where = views.mapObjectkey(slug)
+            get.assert_called_with(sample='TCGA-3L-AA1B-01A-11R-A37K-07')
+            self.assertEqual(where[:2], ('cancer/colon_cancer/networks/lioness/Colon_cancer_sample_TCGA-3L-AA1B-01A-11R-A37K-07.csv', 'Single sample'))
+            self.assertEqual(views.motifKey(slug, where), 'cancer/colon_cancer/cancer_colon_motif.txt')
+            self.assertEqual(views.mapObjectkey(slug, modality='expression')[0], 'cancer/colon_cancer/cancer_colon_expression_tcga.txt')
+
+    def test_a_glioblastoma_sample_has_the_motif_and_expression_of_its_data_set(self):
+        with mock.patch.object(views.Ggnsample.objects, 'get', return_value=mock.Mock(sample='GSM1299517', survival='1')):
+            slug = 'GBM_3_GSM1299517'
+            where = views.mapObjectkey(slug)
+            self.assertEqual(where[:2], ('cancer/glioblastoma_cancer/networks/lioness/GSM1299517.csv', 'Single sample'))
+            self.assertEqual(views.motifKey(slug, where), 'cancer/glioblastoma_cancer/cancer_glioblastoma_v_motif.txt')
+            self.assertEqual(views.mapObjectkey(slug, modality='expression')[0], 'cancer/glioblastoma_cancer/cancer_glioblastoma_v_expression.txt')
+        with mock.patch.object(views.Ggbmd1sample.objects, 'get', return_value=mock.Mock()):
+            slug = 'GBM_2_TCGA_02_0001_01C_01R_0177_01'
+            where = views.mapObjectkey(slug)
+            self.assertEqual(where[0], 'cancer/glioblastoma_cancer/networks/lioness/TCGA-02-0001-01C-01R-0177-01.csv')
+            self.assertEqual(views.motifKey(slug, where), 'cancer/glioblastoma_cancer/cancer_glioblastoma_d2_motif.txt')
+            self.assertEqual(views.mapObjectkey('GBM_1' + slug[5:], modality='expression')[0], 'cancer/glioblastoma_cancer/cancer_glioblastoma_d1_expression.txt')
+
+    def test_the_motif_of_an_otter_network_has_its_regulators_in_the_columns(self):
+        bucket = mock.Mock()
+        bucket.get_object.return_value = {'Body': io.BytesIO(b'Row,TF1,TF2\nG1,1,0\nG2,0,1\nG3,1,1\n')}
+        with mock.patch.object(views.boto3, 'client', return_value=bucket):
+            edges = views.fetchNetwork('cancer/breast_cancer/cancer_breast_otter_motif.csv', how='motif')
+        self.assertEqual(list(edges.columns), ['source', 'target', 'value'])
+        support = netcache.Support.of(edges[edges['value'] > 0])
+        np.testing.assert_array_equal(support.values(['TF1', 'TF2', 'TF1', 'TF2', 'G1'], ['G1', 'G1', 'G3', 'G2', 'TF1']), [1, np.nan, 1, 1, np.nan])
+
+    def test_a_motif_as_a_list_of_edges(self):
+        bucket = mock.Mock()
+        bucket.get_object.return_value = {'Body': io.BytesIO(b'TF1\tG1\t1\nTF1\tG2\t0\nTF2\tG2\t1\n')}
+        with mock.patch.object(views.boto3, 'client', return_value=bucket):
+            edges = views.fetchNetwork('tissues/motif/tissues_motif.txt', how='motif')
+        self.assertEqual(edges.to_dict('list'), {'source': ['TF1', 'TF1', 'TF2'], 'target': ['G1', 'G2', 'G2'], 'value': [1, 0, 1]})
 
 
 class NamedSelection(SimpleTestCase):
