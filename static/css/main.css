@@ -40,6 +40,38 @@ div.hidden {
   height: 840px;
 }
 
+/* Network drawings: the colour and shape of each type of node and edge, above the
+   configuration panel (networkOptions.js), in the look of the panel's own controls. */
+.grand-network-types input[type="color"],
+.grand-network-types select {
+  float: left;
+  height: 21px;
+  margin: 2px 8px 0 0;
+  font-size: 12px;
+}
+.grand-network-types input[type="color"] {
+  width: 32px;
+  padding: 0;
+  border: 1px solid #444444;
+  border-radius: 2px;
+  background: none;
+  cursor: pointer;
+}
+.grand-network-types input[type="color"]::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.grand-network-types input[type="color"]::-webkit-color-swatch {
+  border: none;
+}
+.grand-network-types input[type="color"]::-moz-color-swatch {
+  border: none;
+}
+/* The panel's "generate options" button is only there to end the panel (networkOptions.js). */
+#config .vis-config-button,
+#config .vis-config-option-container {
+  display: none;
+}
+
 .fa-plus-circle {
     color:green;
  }
