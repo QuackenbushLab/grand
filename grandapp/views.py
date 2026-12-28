@@ -2038,8 +2038,9 @@ def erroremail(request):
 ENRICHMENT_TFS = 'src/diseaseEnr/TF_names_v_1.01.csv'
 
 def enrichmentTfNames():
-    """The human TFs the enrichment tests draw from (Lambert et al., Cell, 2018)."""
-    return set(pd.read_csv(ENRICHMENT_TFS, header=None).iloc[:, 0])
+    """The human TFs the enrichment tests draw from (Lambert et al., Cell, 2018).  One name in the
+    file, PHF19, is followed by a blank, which kept a query from ever matching it."""
+    return set(pd.read_csv(ENRICHMENT_TFS, header=None).iloc[:, 0].str.strip())
 
 def enrichDisease(tflist):
     #Read query
