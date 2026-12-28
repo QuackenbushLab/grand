@@ -483,12 +483,14 @@ Please click on the submit button after selecting the parameters to retrieve the
                       Info
                     </button>
                     <a class="btn btn-outline-primary disabled" role="button">Enrich</a>
-                    <a id="btnenrich" class="btn btn-outline-primary" href="{% url 'disease' %}" role="button">TFs</a>
+                    <button type="submit" form="sendtfs" id="btnenrich" class="btn btn-outline-primary">TFs</button>
                   </div>
+                  {% include 'partials/sendto_enrichment.html' %}
                   <br><br>
                   <small>2. Drug repurposing</small>
                   <form action="{% url 'cluesubmit' 'redirect' %}" role="form" method="post">
                     {% csrf_token %}
+                    {% include 'partials/sendto_cluereg.html' %}
                     {{ clueform.tfgeneselclue.0 }}<small id="step12" >
                      By gene</small>
                     {{ clueform.tfgeneselclue.1 }}<small id="step13" >

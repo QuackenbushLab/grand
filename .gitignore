@@ -16,3 +16,5 @@ melanoma/
 db_scratch.sqlite3
 stats_scratch.sqlite3
 *.aliases.json
+/media
+/cache

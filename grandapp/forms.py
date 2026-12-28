@@ -54,8 +54,7 @@ class NetForm(forms.ModelForm):
     geneform = forms.CharField(
         required=False,
         widget=forms.Textarea(attrs={'rows':3, 'cols':7}),
-        label="gene",
-        max_length=1000
+        label="gene"
     )
     tfform = forms.CharField(
         required=False,
