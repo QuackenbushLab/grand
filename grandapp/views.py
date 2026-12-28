@@ -1237,72 +1237,58 @@ def disease(request):
              content   = request.POST['content']
              data = content.split('\r\n')
              data = list(filter(None, data))
-             tfFile  = 'src/diseaseEnr/TF_names_v_1.01.csv'
-             tfNames = set(pd.read_csv(tfFile,header=None).iloc[:,0])
-             data = convertGenelist(data,known=tfNames,aliases=databaseAliases(tfFile, tfNames))
+             tfNames = enrichmentTfNames()
+             data = convertGenelist(data,known=tfNames,aliases=databaseAliases(ENRICHMENT_TFS, tfNames))
              contentdf = pd.DataFrame(data, columns = ['Gene'])
              try:
-                 #u = open('src/diseaseEnr/sampleTFGWAS.csv','w')
-                 #u.write(content)
-                 #u.close()
-                 qval, pvalVec, tfdb, nCondVec, qval1, pvalVec1, tfdb1, nCondVec1,stat1,stat2,qvalTE,pvalVecTE,nCondVecTE,qvalTT,pvalVecTT,nCondVecTT,tfdbTE,tfdbTT=enrichDisease(contentdf)
-                 randid    = random.randint(1,1000000)
-                 indSortP  = np.argsort(pvalVec)
-                 pvalVec   = pvalVec[indSortP]
-                 qval      = qval[indSortP]
-                 nCondVec  = nCondVec[indSortP]
-                 tfdb      = tfdb.iloc[indSortP]
+                 result  = tfEnrichmentResults(contentdf)
+                 randid  = random.randint(1,1000000)
                  max_display=100
                  newID   = usage.next_result_slot()
                  rows    = []
-                 for i in range(max_display):
+                 for i, found in enumerate(result['phenotypes'][:max_display]):
                      disease = Disease.objects.get(idd=i+1, nuser=newID)
-                     disease.disease  =tfdb.iloc[i,0]
-                     disease.count    =tfdb.iloc[i,3]
-                     disease.intersect=nCondVec[i]
-                     disease.pval     =round(pvalVec[i],5)
-                     disease.qval     =round(qval[i],5)
-                     disease.hpoId    ='https://hpo.jax.org/app/browse/term/' + tfdb.iloc[i,5]
+                     disease.disease  =found['disease']
+                     disease.count    =found['count']
+                     disease.intersect=found['intersect']
+                     disease.pval     =round(found['pval'],5)
+                     disease.qval     =round(found['qval'],5)
+                     disease.hpoId    ='https://hpo.jax.org/app/browse/term/' + found['hpoId']
                      disease.query    =randid
                      rows.append(disease)
-                 for i in range(len(qval1)):
+                 for i, found in enumerate(result['gwas']):
                      gwas   = Gwas.objects.get(idd=i+1, nuser=newID)
-                     gwas.disease     =SHORT_GWAS_NAMES.get(tfdb1.iloc[i,0], tfdb1.iloc[i,0])
-                     gwas.count       =tfdb1.iloc[i,3]
-                     gwas.intersect   =nCondVec1[i]
-                     gwas.pval        =round(pvalVec1[i],5)
-                     gwas.qval        =round(qval1[i],5)
+                     gwas.disease     =SHORT_GWAS_NAMES.get(found['disease'], found['disease'])
+                     gwas.count       =found['count']
+                     gwas.intersect   =found['intersect']
+                     gwas.pval        =round(found['pval'],5)
+                     gwas.qval        =round(found['qval'],5)
                      gwas.query       =randid
                      rows.append(gwas)
-                 for i in range(len(qvalTE)):
+                 for i, found in enumerate(result['tissue_expression']):
                      tissueex   = TissueEx.objects.get(idd=i+1, nuser=newID)
-                     tissueex.tissue      = tfdbTE['Tissues'].iloc[i].replace('_',' ')
-                     tissueex.count       = tfdbTE['Cond'].iloc[i]
-                     tissueex.intersect   = nCondVecTE[i]
-                     tissueex.pval        = round(pvalVecTE[i],5)
-                     tissueex.qval        = round(qvalTE[i],5)
-                     if (tissueex.tissue == 'Lymphoblastoid_cell_line'):
-                        tissueex.tissueLink  = 'https://grand.networkmedicine.org/cell/lcl/'
-                     elif tissueex.tissue == 'Fibroblast_cell_line':
-                        tissueex.tissueLink  = 'https://grand.networkmedicine.org/cell/fibroblast_gtex/'
-                     else:
-                        tissueex.tissueLink  ='https://grand.networkmedicine.org/tissues/' + tissueex.tissue.replace(' ','_') + '_tissue/'
+                     tissueex.tissue      = found['tissue']
+                     tissueex.count       = found['count']
+                     tissueex.intersect   = found['intersect']
+                     tissueex.pval        = round(found['pval'],5)
+                     tissueex.qval        = round(found['qval'],5)
+                     tissueex.tissueLink  = found['tissueLink']
                      tissueex.query       =randid
                      rows.append(tissueex)
-                 for i in range(len(qvalTT)):
+                 for i, found in enumerate(result['tissue_targeting']):
                      tissuett   = TissueTar.objects.get(idd=i+1, nuser=newID)
-                     tissuett.tissue      = tfdbTT['Tissue'].iloc[i].replace('_',' ')
-                     tissuett.count       = tfdbTT['#TFsDifferentiallyTargetingSelectedCategories'].iloc[i]
-                     tissuett.intersect   = nCondVecTT[i]
-                     tissuett.pval        = round(pvalVecTT[i],5)
-                     tissuett.qval        = round(qvalTT[i],5)
-                     tissuett.tissueLink  = 'https://grand.networkmedicine.org/tissues/' + tissuett.tissue.replace(' ','_') + '_tissue/'
+                     tissuett.tissue      = found['tissue']
+                     tissuett.count       = found['count']
+                     tissuett.intersect   = found['intersect']
+                     tissuett.pval        = round(found['pval'],5)
+                     tissuett.qval        = round(found['qval'],5)
+                     tissuett.tissueLink  = found['tissueLink']
                      tissuett.query       = randid
                      rows.append(tissuett)
                  accessKey = randid
                  param=Params.objects.get(id=newID)
-                 param.genesdownin   =stat1
-                 param.genesupin     =stat2
+                 param.genesdownin   =result['recognized']
+                 param.genesupin     =result['submitted']
                  param.query         =randid
                  # One transaction for the whole result, instead of one per row.
                  with transaction.atomic():
@@ -1874,106 +1860,34 @@ def analysis(request):
              data = convertGenelist(data,how=how,known=dbNames,aliases=dbAliases)
              sampleDown = pd.DataFrame(data, columns = ['Gene'])
              try:
-                 drugNames, cosDist, overlap, indSort, stat1, stat2, stat3, stat4, drugDF, resdfcombup, resdfcombdown = \
-                            enrichCmapReg(gene,sampleUp,sampleDown,brd,max_display,combin)
-                 if gene==0:
-                     name='resDfTF'
-                 elif gene==1:
-                     name='resDfGene'
-                 # Null distributions of the drugs each table lists, in the order it lists
-                 # them: the Up table below shows indSort[i] and the Down table indSort[-1-i],
-                 # so the rows of the Down table run backwards through the end of indSort.
-                 # drugDF still holds each drug's place in the drug list after the BRD-
-                 # compounds have been dropped (brd='on'), so go through it, not indSort,
-                 # which counts the drugs that are left. Row 0 of the file is the header.
-                 drugRow    = np.asarray(drugDF.index)+1
-                 upRows     = np.append(drugRow[indSort[0:max_display]],0)
-                 downRows   = np.append(drugRow[indSort[-max_display:][::-1]],0)
-                 # load pvals
-                 pvalDfUp   = loadPvals(upRows,name)
-                 pvalDfDown = loadPvals(downRows,name)
-                 # load tvals
-                 tvalDfUp   = loadPvals(upRows,name,how='tau')
-                 tvalDfDown = loadPvals(downRows,name,how='tau')
-                 #max_display=100
-                 randid      =random.randint(1,1000000)
-                 newID  = usage.next_result_slot()
-                 i=0
-                 pvalsUp,pvalsDown=[],[]
+                 result  = clueregResults(gene,sampleUp,sampleDown,brd,max_display,combin)
+                 randid  = random.randint(1,1000000)
+                 newID   = usage.next_result_slot()
                  rowsUp,rowsDown,rowsCombUp,rowsCombDown=[],[],[],[]
                  for i in range(max_display):
-                     drug=DrugResultUp.objects.get(idd=i+1, nuser=newID)
-                     # drug combs up
+                     for model, found, rows in ((DrugResultUp, result['similar'][i], rowsUp),
+                                                (DrugResultDown, result['reverse'][i], rowsDown)):
+                         drug = model.objects.get(idd=i+1, nuser=newID)
+                         for field, value in found.items():
+                             setattr(drug, field, value)
+                         drug.query = randid
+                         rows.append(drug)
                      if combin=='on':
-                        drugcombup=Drugcombsup.objects.get(idd=i+1, nuser=newID)
-                        drugcombup.drug1 = resdfcombup['drug1'].iloc[i]
-                        drugcombup.drug2 = resdfcombup['drug2'].iloc[i]
-                        drugcombup.cosine= round(resdfcombup['cosine'].iloc[i],4)
-                        drugcombup.abscosine= np.abs(drugcombup.cosine)
-                        drugcombup.query = randid
-                        rowsCombUp.append(drugcombup)
-                     currDrugName = drugNames[indSort[i]]
-                     drug.orig    = currDrugName
-                     drug.drug    = currDrugName[0].upper() + currDrugName[1:]
-                     drug.cosine  = round(cosDist[indSort[i]],4)
-                     drug.pval    = np.sum( pvalDfUp.iloc[i,:] >= drug.cosine )/pvalDfUp.shape[1]
-                     pvalsUp.append(drug.pval)
-                     drug.tval    = round(np.sum( tvalDfUp.iloc[i,:] >= drug.cosine )/tvalDfUp.shape[1],4)
-                     drug.overlap = overlap[indSort[i]]
-                     drug.query   = randid
-                     drug.altid           =drugDF.iloc[indSort[i],1]
-                     drug.inchi_key_prefix=drugDF.iloc[indSort[i],5]
-                     drug.inchi_key       =drugDF.iloc[indSort[i],6]
-                     drug.canonical_smiles=drugDF.iloc[indSort[i],7]
-                     drug.pubchem_cid     =drugDF.iloc[indSort[i],8]
-                     rowsUp.append(drug)
-                     drug=DrugResultDown.objects.get(idd=i+1, nuser=newID)
-                     # drug combs down
-                     if combin=='on':
-                        drugcombdown=Drugcombsdown.objects.get(idd=i+1, nuser=newID)
-                        drugcombdown.drug1 = resdfcombdown['drug1'].iloc[i]
-                        drugcombdown.drug2 = resdfcombdown['drug2'].iloc[i]
-                        drugcombdown.cosine= round(resdfcombdown['cosine'].iloc[i],4)
-                        drugcombdown.abscosine= np.abs(drugcombdown.cosine)
-                        drugcombdown.query = randid
-                        rowsCombDown.append(drugcombdown)
-                     currDrugName = drugNames[indSort[-1-i]]
-                     drug.orig    = currDrugName
-                     drug.drug    = currDrugName[0].upper() + currDrugName[1:]
-                     drug.cosine  = round(cosDist[indSort[-1-i]],4)
-                     drug.pval    = np.sum( pvalDfDown.iloc[i,:] <= drug.cosine )/pvalDfDown.shape[1]
-                     drug.tval    = round(np.sum( tvalDfDown.iloc[i,:] <= drug.cosine )/tvalDfDown.shape[1],4)
-                     pvalsDown.append(drug.pval)
-                     drug.overlap = overlap[indSort[-1-i]]
-                     drug.query   = randid
-                     drug.altid           =drugDF.iloc[indSort[-1-i],1]
-                     drug.inchi_key_prefix=drugDF.iloc[indSort[-1-i],5]
-                     drug.inchi_key       =drugDF.iloc[indSort[-1-i],6]
-                     drug.canonical_smiles=drugDF.iloc[indSort[-1-i],7]
-                     drug.pubchem_cid     =drugDF.iloc[indSort[-1-i],8]
-                     rowsDown.append(drug)
-                     i+=1
-                     #payload = {'drug':drugNames.iloc[indSort[-1-i]],'cosine':round(cosDist[indSort[-1-i]],4),'overlap':overlap[indSort[-1-i]]}
-                 # False discovery rate over every compound the query searched, not only the ones
-                 # it shows: take each compound's p-value, correct them together, and keep the ones
-                 # the result rows need.  The two directions are separate questions, so each is
-                 # corrected on its own.  Without the p-value array, correct over the rows shown.
-                 roundedCos = np.round(cosDist,4)
-                 for rows, sense, shown, pvalsShown in ((rowsUp, 'similar', indSort[0:max_display], pvalsUp),
-                                                        (rowsDown, 'reverse', indSort[-max_display:][::-1], pvalsDown)):
-                     everyPval = allPvals(name, np.asarray(drugDF.index), roundedCos, sense)
-                     if everyPval is None:
-                         qvals = multitest.fdrcorrection(pvalsShown)[1]
-                     else:
-                         qvals = multitest.fdrcorrection(everyPval)[1][shown]
-                     for i in range(max_display):
-                         rows[i].qval = round(qvals[i],4)
+                         for model, combs, rows in ((Drugcombsup, result['combup'], rowsCombUp),
+                                                    (Drugcombsdown, result['combdown'], rowsCombDown)):
+                             drugcomb = model.objects.get(idd=i+1, nuser=newID)
+                             drugcomb.drug1 = combs['drug1'].iloc[i]
+                             drugcomb.drug2 = combs['drug2'].iloc[i]
+                             drugcomb.cosine= round(combs['cosine'].iloc[i],4)
+                             drugcomb.abscosine= np.abs(drugcomb.cosine)
+                             drugcomb.query = randid
+                             rows.append(drugcomb)
                  accessKey = randid
                  param  = Params.objects.get(id=newID)
-                 param.genesupin   = stat1
-                 param.genesdownin = stat2
-                 param.genesup     = stat3
-                 param.genesdown   = stat4
+                 param.genesupin   = result['stats'][0]
+                 param.genesdownin = result['stats'][1]
+                 param.genesup     = result['stats'][2]
+                 param.genesdown   = result['stats'][3]
                  param.query       = randid
                  param.combin     = combin
                  # One transaction for the whole result, instead of one per row.
@@ -2121,12 +2035,16 @@ def erroremail(request):
             return redirect('erroremail')
     return render(request, "erroremail.html", {'contactform': form})
 
+ENRICHMENT_TFS = 'src/diseaseEnr/TF_names_v_1.01.csv'
+
+def enrichmentTfNames():
+    """The human TFs the enrichment tests draw from (Lambert et al., Cell, 2018).  One name in the
+    file, PHF19, is followed by a blank, which kept a query from ever matching it."""
+    return set(pd.read_csv(ENRICHMENT_TFS, header=None).iloc[:, 0].str.strip())
+
 def enrichDisease(tflist):
     #Read query
     #tflist = pd.read_csv('src/diseaseEnr/sampleTFGWAS.csv',header=None)
-
-    #Read all TF names
-    alltfs = pd.read_csv('src/diseaseEnr/TF_names_v_1.01.csv', header=None)
 
     def tfSet(cell):
         """The TFs a cell of one of the data files lists, as a set."""
@@ -2134,7 +2052,7 @@ def enrichDisease(tflist):
 
     queryTfs = set(tflist.iloc[:, 0])
     # The hypergeometric tests below draw from the 1639 TFs of Lambert et al.
-    nQueryTfs = len(queryTfs.intersection(set(alltfs.iloc[:, 0])))
+    nQueryTfs = len(queryTfs.intersection(enrichmentTfNames()))
 
     # 1. GWAS
     #Read TF db
@@ -2225,6 +2143,44 @@ def enrichDisease(tflist):
     stat1=nQueryTfs
     stat2=len(tflist)
     return qval, pvalVec, tfdbdisease, nCondVec, qval1, pvalVec1, tfdbgwas, nCondVec1, stat1, stat2, qvalTE, pvalVecTE, nCondVecTE, qvalTT, pvalVecTT, nCondVecTT, tftissueex, tftissuetar
+
+def tfEnrichmentResults(tflist):
+    """The answer of the TF enrichment tool as plain values, for its result pages and for the API.
+
+    tflist: a table whose first column holds the query's TFs, named as TF_names_v_1.01.csv names them.
+    Returns the four tables the tool tests the query against, each a list of rows with the numbers
+    unrounded: 'phenotypes' (HPO terms, smallest p-value first), 'gwas', 'tissue_expression' and
+    'tissue_targeting' (in the order of their files); 'tfs' is the cell that lists a row's TFs.
+    'recognized' is the number of query TFs among the 1639 the tests draw from, 'submitted' the
+    number of rows of tflist."""
+    qval, pvalVec, tfdb, nCondVec, qval1, pvalVec1, tfdb1, nCondVec1, stat1, stat2, qvalTE, pvalVecTE, nCondVecTE, \
+        qvalTT, pvalVecTT, nCondVecTT, tfdbTE, tfdbTT = enrichDisease(tflist)
+    indSortP  = np.argsort(pvalVec)
+    pvalVec   = pvalVec[indSortP]
+    qval      = qval[indSortP]
+    nCondVec  = nCondVec[indSortP]
+    tfdb      = tfdb.iloc[indSortP]
+    name, count, tfs, hpoId = (tfdb.iloc[:,column].values for column in (0, 3, 4, 5))
+    phenotypes = [{'disease': name[i], 'count': count[i], 'intersect': nCondVec[i], 'pval': pvalVec[i],
+                   'qval': qval[i], 'hpoId': hpoId[i], 'tfs': tfs[i]} for i in range(len(qval))]
+    name, count, tfs = (tfdb1.iloc[:,column].values for column in (0, 3, 4))
+    gwas       = [{'disease': name[i], 'count': count[i], 'intersect': nCondVec1[i], 'pval': pvalVec1[i],
+                   'qval': qval1[i], 'tfs': tfs[i]} for i in range(len(qval1))]
+    tissueex   = []
+    for i in range(len(qvalTE)):
+        tissue = tfdbTE['Tissues'].iloc[i].replace('_',' ')
+        tissueLink = 'https://grand.networkmedicine.org/tissues/' + tissue.replace(' ','_') + '_tissue/'
+        tissueex.append({'tissue': tissue, 'count': tfdbTE['Cond'].iloc[i], 'intersect': nCondVecTE[i], 'pval': pvalVecTE[i],
+                         'qval': qvalTE[i], 'tissueLink': tissueLink, 'tfs': tfdbTE['TFs'].iloc[i]})
+    tissuetar  = []
+    for i in range(len(qvalTT)):
+        tissue = tfdbTT['Tissue'].iloc[i].replace('_',' ')
+        tissuetar.append({'tissue': tissue, 'count': tfdbTT['#TFsDifferentiallyTargetingSelectedCategories'].iloc[i],
+                          'intersect': nCondVecTT[i], 'pval': pvalVecTT[i], 'qval': qvalTT[i],
+                          'tissueLink': 'https://grand.networkmedicine.org/tissues/' + tissue.replace(' ','_') + '_tissue/',
+                          'tfs': tfdbTT['DifferentiallyTargetingTFs'].iloc[i]})
+    return {'phenotypes': phenotypes, 'gwas': gwas, 'tissue_expression': tissueex, 'tissue_targeting': tissuetar,
+            'recognized': stat1, 'submitted': stat2}
 
 def combDf(sparse_matrix_combined,max_display,drugNames,indSort,mode):
     if mode == 'up':
@@ -2329,6 +2285,90 @@ def enrichCmapReg(gene,sampleGenesUp,sampleGenesDown,brd,max_display,combin):
             resdfcombup   = combDf(sparse_matrix_combined,max_display,drugNames,indSort,mode='up')
             resdfcombdown = combDf(sparse_matrix_combined,max_display,drugNames,indSort,mode='down')  
     return drugNames, cosDist, overlap, indSort, stat1, stat2, stat3, stat4, drugDF, resdfcombup, resdfcombdown
+
+def clueregResults(gene,sampleUp,sampleDown,brd,max_display,combin):
+    """The answer of a CLUEreg query as plain values, for its result pages and for the API.
+
+    Returns 'similar', the compounds whose signature the query resembles, and 'reverse', the ones
+    that reverse it: max_display of each, best first, each a dict of the fields of a result row
+    (orig, drug, cosine, pval, tval, overlap, the identifiers of the compound, and qval).  Also
+    'combup' and 'combdown', the tables of combinations ([] unless asked for), 'stats', the four
+    counts enrichCmapReg gives for the query, and 'searched', the number of compounds it was
+    compared with."""
+    drugNames, cosDist, overlap, indSort, stat1, stat2, stat3, stat4, drugDF, resdfcombup, resdfcombdown = \
+               enrichCmapReg(gene,sampleUp,sampleDown,brd,max_display,combin)
+    if gene==0:
+        name='resDfTF'
+    elif gene==1:
+        name='resDfGene'
+    # Null distributions of the drugs each table lists, in the order it lists
+    # them: the Up table below shows indSort[i] and the Down table indSort[-1-i],
+    # so the rows of the Down table run backwards through the end of indSort.
+    # drugDF still holds each drug's place in the drug list after the BRD-
+    # compounds have been dropped (brd='on'), so go through it, not indSort,
+    # which counts the drugs that are left. Row 0 of the file is the header.
+    drugRow    = np.asarray(drugDF.index)+1
+    upRows     = np.append(drugRow[indSort[0:max_display]],0)
+    downRows   = np.append(drugRow[indSort[-max_display:][::-1]],0)
+    # load pvals
+    pvalDfUp   = loadPvals(upRows,name)
+    pvalDfDown = loadPvals(downRows,name)
+    # load tvals
+    tvalDfUp   = loadPvals(upRows,name,how='tau')
+    tvalDfDown = loadPvals(downRows,name,how='tau')
+    # As arrays: a row of a table this wide, taken as a pandas Series for every result row,
+    # cost more time than the rest of the query.
+    pvalUp, pvalDown = pvalDfUp.to_numpy(), pvalDfDown.to_numpy()
+    tvalUp, tvalDown = tvalDfUp.to_numpy(), tvalDfDown.to_numpy()
+    pvalsUp,pvalsDown=[],[]
+    rowsUp,rowsDown=[],[]
+    for i in range(max_display):
+        drug = {}
+        currDrugName = drugNames[indSort[i]]
+        drug['orig']    = currDrugName
+        drug['drug']    = currDrugName[0].upper() + currDrugName[1:]
+        drug['cosine']  = round(cosDist[indSort[i]],4)
+        drug['pval']    = np.sum( pvalUp[i,:] >= drug['cosine'] )/pvalUp.shape[1]
+        pvalsUp.append(drug['pval'])
+        drug['tval']    = round(np.sum( tvalUp[i,:] >= drug['cosine'] )/tvalUp.shape[1],4)
+        drug['overlap'] = overlap[indSort[i]]
+        drug['altid']           =drugDF.iloc[indSort[i],1]
+        drug['inchi_key_prefix']=drugDF.iloc[indSort[i],5]
+        drug['inchi_key']       =drugDF.iloc[indSort[i],6]
+        drug['canonical_smiles']=drugDF.iloc[indSort[i],7]
+        drug['pubchem_cid']     =drugDF.iloc[indSort[i],8]
+        rowsUp.append(drug)
+        drug = {}
+        currDrugName = drugNames[indSort[-1-i]]
+        drug['orig']    = currDrugName
+        drug['drug']    = currDrugName[0].upper() + currDrugName[1:]
+        drug['cosine']  = round(cosDist[indSort[-1-i]],4)
+        drug['pval']    = np.sum( pvalDown[i,:] <= drug['cosine'] )/pvalDown.shape[1]
+        drug['tval']    = round(np.sum( tvalDown[i,:] <= drug['cosine'] )/tvalDown.shape[1],4)
+        pvalsDown.append(drug['pval'])
+        drug['overlap'] = overlap[indSort[-1-i]]
+        drug['altid']           =drugDF.iloc[indSort[-1-i],1]
+        drug['inchi_key_prefix']=drugDF.iloc[indSort[-1-i],5]
+        drug['inchi_key']       =drugDF.iloc[indSort[-1-i],6]
+        drug['canonical_smiles']=drugDF.iloc[indSort[-1-i],7]
+        drug['pubchem_cid']     =drugDF.iloc[indSort[-1-i],8]
+        rowsDown.append(drug)
+    # False discovery rate over every compound the query searched, not only the ones
+    # it shows: take each compound's p-value, correct them together, and keep the ones
+    # the result rows need.  The two directions are separate questions, so each is
+    # corrected on its own.  Without the p-value array, correct over the rows shown.
+    roundedCos = np.round(cosDist,4)
+    for rows, sense, shown, pvalsShown in ((rowsUp, 'similar', indSort[0:max_display], pvalsUp),
+                                           (rowsDown, 'reverse', indSort[-max_display:][::-1], pvalsDown)):
+        everyPval = allPvals(name, np.asarray(drugDF.index), roundedCos, sense)
+        if everyPval is None:
+            qvals = multitest.fdrcorrection(pvalsShown)[1]
+        else:
+            qvals = multitest.fdrcorrection(everyPval)[1][shown]
+        for i in range(max_display):
+            rows[i]['qval'] = round(qvals[i],4)
+    return {'similar': rowsUp, 'reverse': rowsDown, 'combup': resdfcombup, 'combdown': resdfcombdown,
+            'stats': (stat1, stat2, stat3, stat4), 'searched': len(cosDist)}
 
 def nullTableLines(path):
     """Where each line of a null table starts, from the index src/cluereg/lib/index_null_tables.py

@@ -212,6 +212,7 @@
     <h4>A. Documentation</h4>
     <div class="ml-3">GRAND has an API that allows accessing and filtering the data programmatically to perform large-scale downloads. The full API documentation is available at <a class="text-decoration-none" target="_blank" href="https://grand.networkmedicine.org/redoc/">https://grand.networkmedicine.org/redoc/</a>.
     A web view of the API is also available for <a class="text-decoration-none" target="_blank" href="https://grand.networkmedicine.org/api/v1/cancerapi/">cancer type</a>, <a class="text-decoration-none" target="_blank" href="https://grand.networkmedicine.org/api/v1/geneapi/">genes</a>, <a class="text-decoration-none" target="_blank" href="https://grand.networkmedicine.org/api/v1/tissueapi/">tissues</a>, and <a class="text-decoration-none" target="_blank" href="https://grand.networkmedicine.org/api/v1/drugapi/">drug networks</a>.
+    The two analysis tools can be run through the API as well: <a class="text-decoration-none" href="/analysis/">CLUEreg</a> at <code>/api/v1/cluereg/</code> and the <a class="text-decoration-none" href="/disease/">enrichment analysis</a> at <code>/api/v1/tfenrichment/</code> (see Tutorial 3 below).
     </div><br>
     <h4>B. Tutorial 1</h4>
     <div class="ml-3">You can access the database programmatically through the API, here we provide an example using the <a target="_blank" style="text-decoration:none" href="https://requests.kennethreitz.org/en/master/">requests</a> library of Python3. Additionally, you need to install the library <a target="_blank" style="text-decoration:none" href="https://docs.aws.amazon.com/cli/latest/userguide/cli-chap-install.html">awscli</a> to download networks through the command line.
@@ -264,6 +265,42 @@
     gene expression data, and TF DNA binding motif data. These priors are provided along with the network. Since the network has been reconstructed in MATLAB, the following MATLAB tutorial goes through all the steps of downloading
     the priors through programmatic access and the reconstruction of the network: <a target="_blank" style="text-decoration:none"  href='https://github.com/netZoo/netZooM/tree/devel/tutorials/grand_db'>Using GRAND database's API for reproducible network reconstruction</a>.</div>
     The code is provided using <button type="button" class="btn btn-outline-danger">Code</button> button. For networks generated using MATLAB, the .m script can be downloaded, however, for open-source languages (R and Python), the code is provided as Jupyter notebooks hosted on a cloud server called <a target="_blank" style="text-decoration:none" href="http://netbooks.networkmedicine.org">netbooks</a>.
+    <br><br>
+    <h4>D. Tutorial 3</h4>
+    <div class="ml-3">The two analysis tools of GRAND, <a class="text-decoration-none" href="/analysis/">CLUEreg</a> and the <a class="text-decoration-none" href="/disease/">enrichment analysis</a>, can be run through the API, for example to analyze many lists in a row. The answer is returned as JSON and holds the tables of the result pages. All the parameters and the fields of the answer are described in the <a target="_blank" style="text-decoration:none" href='https://grand.networkmedicine.org/redoc/'>documentation page</a>.
+    <br><br>
+    To find the compounds that reverse a regulatory profile with CLUEreg, we send the high-targeted TFs in <code>up</code> and the low-targeted TFs in <code>down</code>. For lists of genes, we set <code>targeting</code> to <code>'gene'</code>.
+    <pre><code>
+    import requests
+    query = {'targeting': 'tf',
+             'up':   ['AHR', 'AIRE', 'ALX1', 'ALX4', 'AR', 'ARID2', 'ARID3A', 'ARID5B'],
+             'down': ['MEIS2', 'MEOX1', 'MESP1', 'MGA', 'MITF', 'MIXL1', 'MLX', 'MLXIPL'],
+             'n': 20}
+    response = requests.post('https://grand.networkmedicine.org/api/v1/cluereg/', json=query)
+    result   = response.json()
+    </code></pre>
+    The compounds whose profile is the opposite of the query are in <code>result['reverse']</code> and the compounds whose profile resembles it are in <code>result['similar']</code>, each with its overlap, cosine similarity, p-value, q-value and tau, as on the result pages.
+    <pre><code>
+    for compound in result['reverse']:
+    	print(compound['compound'], compound['overlap'], compound['cosine'], compound['p_value'])
+    </code></pre>
+    <code>result['query']</code> tells how many of the names that were sent are in the database. The enrichment analysis takes a list of TFs.
+    <pre><code>
+    query    = {'tfs': ['MAX', 'MYC', 'MYOD1', 'CLOCK', 'NEUROD1', 'TCF3', 'IRF4', 'IRF8']}
+    response = requests.post('https://grand.networkmedicine.org/api/v1/tfenrichment/', json=query)
+    result   = response.json()
+    </code></pre>
+    The answer has four tables, <code>gwas</code>, <code>phenotypes</code>, <code>tissue_expression</code> and <code>tissue_targeting</code>, each with the smallest p-value first.
+    <pre><code>
+    for row in result['gwas'][:10]:
+    	print(row['trait'], row['intersect'], row['tfs'], row['p_value'], row['q_value'])
+    </code></pre>
+    A short query can also be sent from the command line.
+    <pre><code>
+    curl "https://grand.networkmedicine.org/api/v1/tfenrichment/?tfs=MAX,MYC,MYOD1"
+    </code></pre>
+    If a request cannot be answered, the status code is 400 and <code>response.json()['detail']</code> says why. These two tools accept 30 requests a minute from one address; beyond that, the status code is 429.
+    </div>
 
     <br><br>
 

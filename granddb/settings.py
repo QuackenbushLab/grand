@@ -170,7 +170,14 @@ REST_FRAMEWORK = {
     ),
     'DEFAULT_PAGINATION_CLASS': 'rest_framework_datatables.pagination.DatatablesPageNumberPagination',
     'PAGE_SIZE': 50,
+    # nginx is the one proxy in front of the site: a client's address is the last one in
+    # X-Forwarded-For, which nginx appends.  Used to count requests per address (below).
+    'NUM_PROXIES': 1,
 }
+
+# Requests one address may send to the analysis endpoints of the API (/api/v1/cluereg/ and
+# /api/v1/tfenrichment/), which compute an answer for each request.
+GRAND_ANALYSIS_API_RATE = '30/min'
 
 # drf-yasg: schema renderers use format names without a leading dot (the site only uses
 # /swagger/ and /redoc/, which are unaffected).
