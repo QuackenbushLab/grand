@@ -179,6 +179,17 @@ REST_FRAMEWORK = {
 # /api/v1/tfenrichment/), which compute an answer for each request.
 GRAND_ANALYSIS_API_RATE = '30/min'
 
+# Networks visitors upload ("Upload your network", grandapp/uploads.py): how many days one is kept
+# and how much room the uploads may take together.  0 switches a limit off.
+GRAND_UPLOAD_DAYS = 30
+GRAND_UPLOAD_MAX_GB = 20
+
+# Copies of the bucket's aggregate networks kept on the server (grandapp/netcache.py): where, and
+# how much room they may take.  The 64 networks of "Network comparison" take about 10 GB.  None
+# switches the copies off.
+GRAND_NETWORK_CACHE = os.path.join(BASE_DIR, 'cache', 'networks')
+GRAND_NETWORK_CACHE_GB = 25
+
 # drf-yasg: schema renderers use format names without a leading dot (the site only uses
 # /swagger/ and /redoc/, which are unaffected).
 SWAGGER_USE_COMPAT_RENDERERS = False

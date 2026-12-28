@@ -8,11 +8,11 @@ from .models import Druglanding, DrugResultUp, DrugResultDown, Params, Tcgasampl
 from .models import Tissue, Gwas, TissueEx, TissueTar, Tissuelanding, Tissuesample, Cancerlanding, Drugsample
 from .models import Drugdesc, Breastsample, Cervixsample, Liversample, Ggbmd1sample, Ggbmd2sample, Ggnsample
 from .models import Pancreassample, Drugcombsup, Drugcombsdown, Gobp, Cellpage, Celllanding, Cellsample, Gse197sample
-from .models import Gobpbygene, Gwascata, Gwascatabygene, Pandaac, Dragonac, Sendto, Document, Tissueac, Cancerpheno
+from .models import Gobpbygene, Gwascata, Gwascatabygene, Pandaac, Dragonac, Tissueac, Cancerpheno
 from .models import Enrichtfs, Enrichgenes, Otterac, Egret, Tissuesampleegret, Tissuesamplethy
 from django.core.mail import BadHeaderError, EmailMessage, send_mail
 from .forms import ContactForm, GeneForm, DiseaseForm, NetForm, BabelForm, TarForm, ClueForm, DocumentForm, CompForm, DiffTarForm
-from . import usage
+from . import netcache, uploads, usage
 from django.conf import settings
 from django.db import transaction
 import csv
@@ -63,6 +63,231 @@ def _add_edge_labels(nodes, edges):
     labels = dict(zip(nodes['id'], nodes['label']))
     edges['sourcelabel'] = pd.Series([[labels[i]] for i in edges['from']], index=edges.index, dtype=object)
     edges['targetlabel'] = pd.Series([[labels[i]] for i in edges['to']], index=edges.index, dtype=object)
+
+# ---------------------------------------------------------------------------------------------
+# What "Upload your network" and "Network comparison" share
+# ---------------------------------------------------------------------------------------------
+COMPARISON_MOTIF = 'tissues/motif/tissues_motif.txt'   # the motif "Network comparison" marks edges with
+MOST_EDGES  = 150   # where the "Number of edges" slider ends
+MOST_SCORES = 250   # where the sliders of the targeting tab end
+NO_UPLOAD   = 'There is no network to work on yet: please upload one in the first tab.'
+NO_EDGES    = 'No edge is left to draw with this selection.'
+
+def _gone():
+    kept = ' (uploads are kept for %d days)' % settings.GRAND_UPLOAD_DAYS if settings.GRAND_UPLOAD_DAYS else ''
+    return 'This uploaded network is not on the server any more%s. Please upload it again.' % kept
+
+def _formProblem(form):
+    """What a form that cannot be used got wrong, in a sentence for the visitor."""
+    wrong = ['%s: %s' % (field, ' '.join(str(error) for error in errors)) for field, errors in form.errors.items()]
+    return 'The form could not be read (%s). Please set its options again and submit.' % ('; '.join(wrong) or 'the number of edges is missing')
+
+def _usable(form):
+    """Whether a network form came in complete.  The number of edges is optional to the form, and the
+    table that records the options of each drawing needs it."""
+    return form.is_valid() and form.cleaned_data.get('nedges') is not None
+
+def _count(posted, most, usual=100):
+    """A number of edges or of scores as a form sent it, kept between 1 and the end of its slider."""
+    try:
+        return max(1, min(int(posted), most))
+    except (TypeError, ValueError):
+        return usual
+
+def _placeholderNetwork():
+    """The two-node drawing a page shows before a network is asked for (nodes and edges as JSON)."""
+    nodes = pd.DataFrame({'label': ['TF', 'Gene'], 'id': [0, 1], 'group': ['tf', 'exp']})
+    edges = pd.DataFrame({'value': [0.5], 'sourcelabel': ['TF'], 'targetlabel': ['gene'], 'from': [0], 'to': [1],
+                          'arrows': ['to'], 'dispval': [1]})
+    return nodes.to_json(orient='records'), edges.to_json(orient='records')
+
+def _placeholderScores():
+    """The one-row tables a page shows before targeting scores are asked for (TFs and genes as JSON)."""
+    tfs   = pd.DataFrame({'TF': ['TF'], 'tar': [1]})
+    genes = pd.DataFrame({'index': ['Gene'], 'tar': [1]})
+    return tfs.to_json(orient='records'), genes.to_json(orient='records')
+
+def _extremeEdges(df, nedges, topbottom, absval):
+    """The `nedges` edges of a network with the largest weights, or with the smallest when topbottom
+    is 'Smallest'; by absolute weight when absval is 'on'.  df has regulators in the rows and genes
+    in the columns; the answer lists source, target and value, smallest first, without the edges
+    that have no weight.  Edges of equal weight are taken in the order of the table.
+
+    Works on the numbers themselves: listing and sorting every edge of a network of 600 regulators
+    by 30,000 genes takes seconds, finding the 100 extreme ones takes a fraction of one."""
+    values = df.to_numpy(dtype='float64')
+    flat   = values.ravel()
+    keys   = np.abs(flat) if absval == 'on' else flat
+    known  = np.flatnonzero(~np.isnan(keys))
+    keys   = keys[known]
+    if nedges < keys.size and topbottom == 'Smallest':
+        limit  = np.partition(keys, nedges - 1)[nedges - 1]
+        under  = np.flatnonzero(keys < limit)
+        equal  = np.flatnonzero(keys == limit)
+        chosen = np.sort(np.concatenate((under, equal[:nedges - under.size])))
+    elif nedges < keys.size:
+        limit  = np.partition(keys, keys.size - nedges)[keys.size - nedges]
+        over   = np.flatnonzero(keys > limit)
+        equal  = np.flatnonzero(keys == limit)
+        chosen = np.sort(np.concatenate((over, equal[equal.size - (nedges - over.size):])))
+    else:
+        chosen = np.arange(keys.size)
+    chosen = chosen[np.argsort(keys[chosen], kind='stable')]
+    rows, columns = np.divmod(known[chosen], max(values.shape[1], 1))
+    return pd.DataFrame({'source': df.index.to_numpy()[rows], 'target': df.columns.to_numpy()[columns],
+                         'value': flat[known[chosen]]})
+
+def _hoverTitles(labels, regulators):
+    """What a node shows on hover: its name and, when the databases have them, its GO terms and GWAS
+    traits.  The first `regulators` labels are regulators, the others genes."""
+    def terms(model):
+        found = {}
+        for gene, termlist in model.objects.filter(gene__in=set(labels)).values_list('gene', 'termlist'):
+            found.setdefault(gene, []).append(termlist)
+        return {gene: lists[0] for gene, lists in found.items() if len(lists) == 1}
+    go, gwas = terms(Gobpbygene), terms(Gwascatabygene)
+    titles = []
+    for i, label in enumerate(labels):
+        title = ('Regulator name: ' if i < regulators else 'Gene name: ') + label
+        if label in go:
+            title += '\nGO terms:' + go[label]
+        if label in gwas:
+            title += '\nGWAS traits:' + gwas[label]
+        titles.append(title)
+    return titles
+
+def _drawing(df, nedges, topbottom, absval, brd, dt, sizes=None, motif=None, regulators='tf'):
+    """Nodes and edges as vis-network draws them, for the edges of a network picked by the options
+    of the "Network" tab.  sizes: the targeting scores of all regulators and of all genes, when the
+    nodes are sized by them (dt 'dtt').  motif: the edges a motif supports (source, target, value),
+    to mark them.  (None, None) when the selection leaves no edge."""
+    edges = _extremeEdges(df, nedges, topbottom, absval)
+    if edges.empty:
+        return None, None
+    if motif is not None:
+        edges = pd.merge(edges, motif, how='left', on=['source', 'target'])
+        edges.columns = ['source', 'target', 'value', 'dashes']
+        edges['dashes'] = edges['dashes'].fillna(0)
+    if absval == 'on':
+        edges['sigval'] = edges['value']
+        edges['value']  = np.abs(edges['value'])
+    b1, c1 = np.unique(edges.source, return_inverse=True)
+    b2, c2 = np.unique(edges.target, return_inverse=True)
+    nodes = pd.DataFrame(data=np.concatenate((b1, b2)))
+    nodes['id'] = list(range(0, len(b1) + len(b2)))
+    nodes.columns = ['label', 'id']
+    nodes['group'] = [regulators] * len(b1) + ['exp'] * len(b2)
+    if dt == 'dtt':
+        tftar, genetar = sizes
+        tff = (tftar[b1] - np.min(tftar[b1])) / (np.max(tftar[b1]) - np.min(tftar[b1]))
+        gff = (genetar[b2] - np.min(genetar[b2])) / (np.max(genetar[b2]) - np.min(genetar[b2]))
+        nodes['value'] = np.concatenate((tff * 100, gff * 100))
+    edges['from']  = c1
+    edges['to']    = len(b1) + c2
+    edges['color'] = 'green'
+    if absval == 'on':
+        edges.loc[(edges.sigval < 0).to_numpy(), 'color'] = 'red'
+        edges['dispval'] = edges['sigval']
+    elif absval == False:
+        edges.loc[(edges.value < 0).to_numpy(), 'color'] = 'red'
+        edges['dispval'] = edges['value']
+    if brd == False:
+        edges['dispval'] = 1
+        edges['title']   = 1
+        del edges['value']
+    elif brd == 'on': # brd is weighted edges
+        edges.value    = np.abs(edges.value)
+        edges['title'] = edges['dispval']
+    if dt == 'bc':
+        # scale nodes by centrality
+        nodes = buildNxGraph(nodes, edges, brd)
+    edges['arrows'] = 'to'
+    del edges['source']
+    del edges['target']
+    # convert genes
+    if nodes['label'].iloc[-1][0:4] == 'ENSG':
+        convertedgenes = convertGenelist(nodes['label'], how='sym', mod='found')
+        indnan = np.argwhere(pd.isnull(convertedgenes)).ravel()
+        convertedgenes[indnan] = nodes['label'].iloc[indnan]
+        nodes['label'] = convertedgenes
+    nodes['title'] = _hoverTitles(list(nodes['label']), len(b1))
+    _add_edge_labels(nodes, edges)
+    return nodes, edges
+
+def _sendto(tftarscore, genetarscore):
+    """The names the "TFs" and "CLUEreg" buttons of a targeting page hand to the enrichment analysis
+    and to CLUEreg.  They travel in the page that shows the scores, one name per line, so each
+    visitor sends the lists of the page in front of them."""
+    def names(scores):
+        return '\n'.join(str(name) for name in scores.iloc[:, 0].values)
+    return {'tfs':       names(tftarscore),
+            'genesup':   names(genetarscore[genetarscore['tar'] > 0]),
+            'genesdown': names(genetarscore[genetarscore['tar'] < 0]),
+            'tfsup':     names(tftarscore[tftarscore['tar'] > 0]),
+            'tfsdown':   names(tftarscore[tftarscore['tar'] < 0])}
+
+def _sent(request, field):
+    """A list of names a "send to" button posted, as the form it fills in expects it."""
+    return '\n'.join(line.strip() for line in request.POST.get(field, '').splitlines() if line.strip())
+
+def _ownnetPage(slug, **shown):
+    """What ownnet.html needs, as on a page where nothing has been asked for yet; `shown` is what a
+    request worked out."""
+    nodes, edges = _placeholderNetwork()
+    tftarscore, genetarscore = _placeholderScores()
+    page = {'netform': NetForm({'dt':'no','topbottom':'Largest','nedges':100,'tfgenesel':'nosel'}),
+            'tarform': TarForm({'topbottomtar':'Largest','nedgestar':100,'topbottomtartf':'Largest','nedgestartf':100,'tfgeneseltar':'nosel'}),
+            'clueform': ClueForm({'tfgeneselclue':'by gene'}), 'docform': DocumentForm(),
+            'nodes': nodes, 'edges': edges, 'tftarscore': tftarscore, 'genetarscore': genetarscore,
+            'slug': slug, 'document': uploads.find(slug), 'activetab': 'uptab', 'tfgeneseltar': 'nosel',
+            'found': '', 'ngenesfound': 0, 'ngwas': 0, 'problem': '', 'sendto': {},
+            'upload_days': settings.GRAND_UPLOAD_DAYS}
+    page.update(shown)
+    return page
+
+def _netcompPage(slug, **shown):
+    """What netcomp.html needs, as on a page where nothing has been asked for yet; `shown` is what a
+    request worked out."""
+    nodes, edges = _placeholderNetwork()
+    tftarscore, genetarscore = _placeholderScores()
+    page = {'netform': CompForm({'dt':'no','topbottom':'Largest','nedges':100,'tfgenesel':'nosel'}),
+            'tarform': DiffTarForm({'topbottomtar':'Largest','nedgestar':100,'topbottomtartf':'Largest','nedgestartf':100,'tfgeneseltar':'nosel'}),
+            'clueform': ClueForm({'tfgeneselclue':'by gene'}),
+            'nodes': nodes, 'edges': edges, 'tftarscore': tftarscore, 'genetarscore': genetarscore,
+            'slug': slug, 'activetab': '', 'tfgeneseltar': 'nosel',
+            'found': '', 'ngenesfound': 0, 'ngwas': 0, 'problem': '', 'sendto': {}}
+    page.update(shown)
+    return page
+
+def comparedNetwork(name, cancerFirst=False):
+    """An aggregate network of the comparison lists, by the name the lists give it: a tissue's
+    (Liver) or a cancer's (LIHC).  It is looked up among the tissues first, or among the cancers
+    first, the way each list of the form is ordered."""
+    keys = ['tissues/networks/' + name + '.csv', 'cancer/aggnets/networks/panda_' + name + '.csv']
+    try:
+        return fetchNetwork(keys[cancerFirst])
+    except Exception:
+        return fetchNetwork(keys[not cancerFirst])
+
+def _comparedNetworks(first, second):
+    """The second aggregate network minus the first, on the genes both have."""
+    df1 = comparedNetwork(first)
+    df2 = comparedNetwork(second, cancerFirst=True)
+    intergenes = np.intersect1d(df1.columns, df2.columns)
+    return df2[intergenes] - df1[intergenes]
+
+def motifEdges(object_key):
+    """The edges a motif file gives a value above zero (source, target, value).  The server keeps
+    them, as it keeps the aggregate networks (netcache.py), and asks the bucket each time whether
+    its file is still the one they were read from."""
+    client  = boto3.client('s3')
+    version = netcache.version(client.head_object(Bucket='granddb', Key=object_key))
+    motif   = netcache.readEdges(object_key, version)
+    if motif is None:
+        motif = fetchNetwork(object_key, how='motif')
+        motif = motif[motif['value'] > 0]
+        netcache.writeEdges(object_key, version, motif)
+    return motif
 
 # For monitoring in Aviator
 def aviator_api(request):
@@ -316,7 +541,7 @@ def networksagg(request,slug):
             if topbottom=='Smallest':
                 df=df.iloc[0:nedges,]
             elif topbottom=='Largest':
-                df=df.iloc[(len(df)-nedges):len(df),]
+                df=df.iloc[max(len(df)-nedges,0):len(df),]   # all of them when there are fewer than asked for
             b1, c1 = np.unique(df.source, return_inverse=True)    
             b2, c2 = np.unique(df.target, return_inverse=True)  
             nodes = pd.DataFrame(data=np.concatenate((b1,b2)))
@@ -402,380 +627,96 @@ def networksagg(request,slug):
     return render(request, 'networksagg.html', outputDict)
 
 def netcomp(request,slug):
-    d = {'TF': ['TF'], 'tar': [1]}
-    tftarscore = pd.DataFrame(data=d)
-    d = {'index': ['Gene'], 'tar': [1]}
-    genetarscore = pd.DataFrame(data=d)
-    genetarscore = genetarscore.to_json(orient='records')
-    tftarscore   = tftarscore.to_json(orient='records')
-    nodes = pd.DataFrame(data=['TF','Gene'])
-    nodes['id']   = [0,1]
-    nodes.columns = ['label','id']
-    edges= pd.DataFrame(data=[0.5])
-    edges.columns= ['value']
-    nodes['group']= ['tf','exp'] 
-    edges['sourcelabel']='TF'
-    edges['targetlabel']='gene'
-    edges['from']= 0
-    edges['to']  = 1
-    edges['arrows']='to'
-    edges['dispval'] =1
-    nodes=nodes.to_json(orient='records')
-    edges=edges.to_json(orient='records')
-    dataset,tfgenesel,found, ngwas, ngenesfound='','nosel','',0,0
-    if request.method == 'GET':
-        # network form
-        formtar = DiffTarForm({'topbottomtar':'Largest','nedgestar':100,'topbottomtartf':'Largest','nedgestartf':100,'tfgeneseltar':'nosel'})
-        form = CompForm({'dt':'no','topbottom':'Largest','nedges':100,'tfgenesel':'nosel'})
-        # Targeting form 
-        clueform = ClueForm({'tfgeneselclue':'by gene'})
+    if request.method != 'POST':
+        return render(request, 'netcomp.html', _netcompPage(slug))
+    form = CompForm(request.POST, auto_id=True)
+    page = {'netform': form}
+    if not _usable(form):
+        page['problem'] = _formProblem(form)
     else:
-        form = CompForm(request.POST, auto_id=True)
-        # define form tar
-        formtar = DiffTarForm({'topbottomtar':'Largest','nedgestar':100,'topbottomtartf':'Largest','nedgestartf':100,'tfgeneseltar':'nosel'})
-        clueform = ClueForm({'tfgeneselclue':'by gene'})
-        if form.is_valid():
-            nedges     = int(request.POST['nedges'])
-            topbottom  = request.POST['topbottom']
-            dt         = request.POST.get('dt', False)
-            brd        = request.POST.get('brd', False)
-            absval     = request.POST.get('absval', False)
-            tfgenesel  = request.POST.get('tfgenesel', False)
-            geneform   = request.POST.get('geneform', False)
-            tfform     = request.POST.get('tfform', False)
-            goform     = request.POST.get('goform', False)
-            gwasform   = request.POST.get('gwasform', False)
-            comp1      = request.POST.get('comp1', False)
-            comp2      = request.POST.get('comp2', False)
-            edgetargeting = request.POST.get('edgetargeting', False)
-            print('The number of edges is',nedges)
-            # compute differential network
-            try:
-                object_key1='tissues/networks/' + comp1 + '.csv'
-                df1=fetchNetwork(object_key1)
-            except:
-                object_key1='cancer/aggnets/networks/panda_' + comp1 + '.csv'
-                df1=fetchNetwork(object_key1)
-            try:
-                object_key2='cancer/aggnets/networks/panda_' + comp2 + '.csv'   
-                df2=fetchNetwork(object_key2)
-            except:
-                object_key2='tissues/networks/' + comp2 + '.csv'
-                df2=fetchNetwork(object_key2)
-            df=df2-df1
-            intergenes = np.intersect1d(df1.columns,df2.columns)
-            df=df[intergenes]
-            if dt=='dtt':
-                tftar  = df.sum(axis=1) 
-                genetar= df.sum(axis=0)
-            df.index.name='TF'
-            df,found,ngwas,ngenesfound=selectgenes(df,tfgenesel,geneform,tfform,goform,gwasform)
-            df=df.stack().dropna().reset_index().rename(columns={'TF':'source','level_1':'target', 0:'value'})
-            if edgetargeting == 'on':
-                object_key='tissues/motif/tissues_motif.txt'
-                motif=fetchNetwork(object_key,how='motif')
-                motif=motif[motif['value'] >0]
-                df = pd.merge(df, motif, how ='left', on =['source', 'target'])
-                df.columns=['source','target','value','dashes']
-                df['dashes'] = df['dashes'].fillna(0)
-            if absval == 'on':
-                df['sigval']=df['value']
-                df['value'] =np.abs(df['value'])
-            df=df.sort_values(by=['value'])
-            if topbottom=='Smallest':
-                df=df.iloc[0:nedges,]
-            elif topbottom=='Largest':
-                df=df.iloc[(len(df)-nedges):len(df),]
-            b1, c1 = np.unique(df.source, return_inverse=True)    
-            b2, c2 = np.unique(df.target, return_inverse=True)  
-            nodes = pd.DataFrame(data=np.concatenate((b1,b2)))
-            nodes['id']=list(range(0,len(b1)+len(b2)))
-            nodes.columns  = ['label','id']
-            # miRNA networks
-            if (slug.split('_')[-1] == 'PUMA') | (slug == 'mirnadragon'):
-                nodes['group'] = ['mir']*len(b1) + ['exp']*len(b2)
-            else:
-                nodes['group'] = ['tf']*len(b1) + ['exp']*len(b2)
-            if dt=='dee':
-                nodes['value'] = deDfmean
-                bb1  = np.intersect1d(b1,deDf.index)
-                bb2  = np.intersect1d(b2,deDf.index)
-                indInter = np.isin(nodes['label'], np.concatenate((bb1,bb2)))
-                nodes.loc[indInter, 'value'] = np.concatenate((deDf[bb1],deDf[bb2]))
-                bb1,bb2,deDf=[],[],[]
-            if dt=='dtt':
-                tff=(tftar[b1] - np.min(tftar[b1]))/(np.max(tftar[b1]) - np.min(tftar[b1]))
-                gff=(genetar[b2] - np.min(genetar[b2]))/(np.max(genetar[b2]) - np.min(genetar[b2]))
-                nodes['value'] = np.concatenate(( tff*100 ,gff*100 ))
-            edges          = df
-            edges['from']  = c1
-            edges['to']    = np.max(c1)+1+c2
-            edges['color'] = 'green'
-            if absval == 'on':
-                edges.loc[(df.sigval < 0).to_numpy(), 'color'] = 'red'
-                edges['dispval'] = edges['sigval']
-            elif absval == False:
-                edges.loc[(df.value < 0).to_numpy(), 'color'] = 'red'
-                edges['dispval'] = edges['value']
-            if brd==False:
-                edges['dispval'] = 1
-                edges['title']=1
-                del edges['value']
-            elif brd=='on': # brd is weighted edges
-                edges.value   = np.abs(edges.value)
-                edges['title']=edges['dispval']
-            if dt=='bc':
-                # scale nodes by centrality
-                nodes = buildNxGraph(nodes,edges,brd)
-                print(nodes)
-            # continue upping the df
-            edges['arrows']= 'to'
-            del edges['source'] 
-            del edges['target']
-            df=''
-            # convert genes
-            if nodes['label'].iloc[-1][0:4] == 'ENSG':    
-                convertedgenes=convertGenelist(nodes['label'],how='sym',mod='found')
-                indnan=np.argwhere(pd.isnull(convertedgenes)).ravel()
-                convertedgenes[indnan] = nodes['label'].iloc[indnan]
-                nodes['label'] = convertedgenes
-            # build hover content
-            titlearray = nodes['label'].values.copy() 
-            for i in range(len(titlearray)):
-                origtitle=titlearray[i]
-                if i < len(b1):
-                    titlearray[i] = 'Regulator name: ' + titlearray[i] 
-                else:
-                    titlearray[i] = 'Gene name: ' + titlearray[i]
-                try:
-                    gobpbygene     = Gobpbygene.objects.get(gene=origtitle)
-                    if i < len(b1):
-                        titlearray[i] += '\nGO terms:' + gobpbygene.termlist
-                    else:
-                        titlearray[i] += '\nGO terms:' + gobpbygene.termlist
-                except:
-                    print('gene not found')
-                try:
-                    gwascatabygene     = Gwascatabygene.objects.get(gene=origtitle)
-                    if i < len(b1):
-                        titlearray[i] += '\nGWAS traits:' + gwascatabygene.termlist
-                    else:
-                        titlearray[i] += '\nGWAS traits:' + gwascatabygene.termlist
-                except:
-                    print('gene not found')
-            nodes['title'] = titlearray
-            _add_edge_labels(nodes, edges)
-            nodes=nodes.to_json(orient='records')
-            edges=edges.to_json(orient='records')
-            form.save()
-    outputDict = {'netform':form, 'nodes':nodes, 'edges':edges, 'tarform':formtar, 'clueform':clueform, 'slug':slug, 'tfgeneseltar':tfgenesel, 'found':found, 'ngenesfound':ngenesfound, 'ngwas':ngwas, 'genetarscore':genetarscore, 'tftarscore':tftarscore}
-    return render(request, 'netcomp.html', outputDict)
+        nedges     = _count(request.POST.get('nedges'), MOST_EDGES)
+        topbottom  = request.POST['topbottom']
+        dt         = request.POST.get('dt', False)
+        brd        = request.POST.get('brd', False)
+        absval     = request.POST.get('absval', False)
+        tfgenesel  = request.POST.get('tfgenesel', False)
+        geneform   = request.POST.get('geneform', False)
+        tfform     = request.POST.get('tfform', False)
+        goform     = request.POST.get('goform', False)
+        gwasform   = request.POST.get('gwasform', False)
+        comp1      = request.POST.get('comp1', False)
+        comp2      = request.POST.get('comp2', False)
+        edgetargeting = request.POST.get('edgetargeting', False)
+        # compute differential network
+        df = _comparedNetworks(comp1, comp2)
+        sizes = (df.sum(axis=1), df.sum(axis=0)) if dt=='dtt' else None
+        df,found,ngwas,ngenesfound=selectgenes(df,tfgenesel,geneform,tfform,goform,gwasform)
+        # The edges a motif supports are looked up for the edges drawn, not for every edge of the network.
+        motif = motifEdges(COMPARISON_MOTIF) if edgetargeting == 'on' else None
+        # miRNA networks
+        regulators = 'mir' if (slug.split('_')[-1] == 'PUMA') | (slug == 'mirnadragon') else 'tf'
+        nodes, edges = _drawing(df, nedges, topbottom, absval, brd, dt, sizes=sizes, motif=motif, regulators=regulators)
+        if nodes is None:
+            page['problem'] = NO_EDGES
+        else:
+            page.update(nodes=nodes.to_json(orient='records'), edges=edges.to_json(orient='records'))
+        page.update(tfgeneseltar=tfgenesel, found=found, ngenesfound=ngenesfound, ngwas=ngwas)
+        form.save()
+    return render(request, 'netcomp.html', _netcompPage(slug, **page))
 
 def upload(request):
-    if request.method == 'GET':
+    if request.method != 'POST':
         # The upload form lives on the "Upload your network" page.
         return redirect('/ownnet/1/')
-    else:
-        activetab='uptab'
-        # network form
-        form = NetForm({'dt':'no','topbottom':'Largest','nedges':100,'tfgenesel':'nosel'})
-        formtar = TarForm({'topbottomtar':'Largest','nedgestar':100,'topbottomtartf':'Largest','nedgestartf':100,'tfgeneseltar':'nosel'})
-        nodes = pd.DataFrame(data=['TF','Gene'])
-        nodes['id']   = [0,1]
-        nodes.columns = ['label','id']
-        nodes['group']= ['tf','exp'] 
-        edges= pd.DataFrame(data=[0.5])
-        edges.columns= ['value']
-        edges['from']= 0
-        edges['to']  = 1
-        edges['arrows']='to'
-        nodes=nodes.to_json(orient='records')
-        edges=edges.to_json(orient='records')
-        docform = DocumentForm(request.POST, request.FILES)
-        if docform.is_valid():
-            newdoc = Document(docfile = request.FILES['docfile'])
-            slug   = random.randint(1,1000000)
-            newdoc.idd=slug
-            newdoc.save()
-            #df=pd.read_csv('./' + newdoc.docfile.url)
-            # Redirect to the document list after POST
-            return redirect('/ownnet/'+str(slug)+'/')
-    outputDict = {'netform':form,'nodes':nodes,'edges':edges, 'docform': docform, 'activetab':activetab, 'formtar':formtar}
-    return render(request, 'ownnet.html', outputDict)
+    docform = DocumentForm(request.POST, request.FILES)
+    if docform.is_valid():
+        sent = request.FILES['docfile']
+        try:
+            record = uploads.keep(uploads.parse(sent.file, sent.size), sent.name)
+        except uploads.BadNetwork as problem:
+            docform.add_error('docfile', str(problem))
+        else:
+            return redirect('/ownnet/%d/' % record.idd)
+    return render(request, 'ownnet.html', _ownnetPage('1', docform=docform))
 
 def ownnet(request,slug):
-    d = {'TF': ['TF'], 'tar': [1]}
-    tftarscore = pd.DataFrame(data=d)
-    d = {'index': ['Gene'], 'tar': [1]}
-    genetarscore = pd.DataFrame(data=d)
-    genetarscore=genetarscore.to_json(orient='records')
-    tftarscore=tftarscore.to_json(orient='records')
-    if request.method == 'GET':
-        activetab='uptab'
-        # network form
-        docform  = DocumentForm()
-        documents= Document.objects.all()
-        form  = NetForm({'dt':'no','topbottom':'Largest','nedges':100,'tfgenesel':'nosel'})
-        nodes = pd.DataFrame(data=['TF','Gene'])
-        nodes['id']   = [0,1]
-        nodes.columns = ['label','id']
-        #nodes['x'] = [100,110]
-        #nodes['y'] = [200,200]
-        edges= pd.DataFrame(data=[0.5])
-        edges.columns= ['value']
-        nodes['group']= ['tf','exp'] 
-        edges['sourcelabel']='TF'
-        edges['targetlabel']='gene'
-        edges['from']= 0
-        edges['to']  = 1
-        edges['arrows']='to'
-        edges['dispval'] =1
-        nodes=nodes.to_json(orient='records')
-        edges=edges.to_json(orient='records')
-        # Targeting form 
-        formtar = TarForm({'topbottomtar':'Largest','nedgestar':100,'topbottomtartf':'Largest','nedgestartf':100,'tfgeneseltar':'nosel'})
-        clueform = ClueForm({'tfgeneselclue':'by gene'})
-        found,ngwas,ngenesfound,tfgenesel='',0,0,'nosel'
+    record = uploads.find(slug)
+    if request.method != 'POST':
+        if record is None and slug != '1':      # /ownnet/1/ is the page before any upload
+            return render(request, 'ownnet.html', _ownnetPage(slug, problem=_gone()), status=404)
+        return render(request, 'ownnet.html', _ownnetPage(slug))
+    form = NetForm(request.POST, auto_id=True)
+    page = {'netform': form, 'activetab': 'nettab'}
+    if record is None:
+        page.update(problem=NO_UPLOAD if slug == '1' else _gone(), activetab='uptab')
+    elif not _usable(form):
+        page['problem'] = _formProblem(form)
     else:
-        activetab='nettab'
-        docform   = DocumentForm()
-        documents = Document.objects.get(idd=int(slug))
-        df        = pd.read_csv('./' + documents.docfile.url,index_col=0,sep=',')
-        documents= Document.objects.all()
-        form      = NetForm(request.POST, auto_id=True)
-        # define form tar
-        formtar  = TarForm({'topbottomtar':'Largest','nedgestar':100,'topbottomtartf':'Largest','nedgestartf':100,'tfgeneseltar':'nosel'})
-        clueform = ClueForm({'tfgeneselclue':'by gene'})
-        if form.is_valid():
-            seconds = time.time()
-            nedges    = int(request.POST['nedges'])
-            topbottom  = request.POST['topbottom']
-            dt         = request.POST.get('dt', False)
-            brd        = request.POST.get('brd', False)
-            absval     = request.POST.get('absval', False)
-            tfgenesel  = request.POST.get('tfgenesel', False)
-            geneform   = request.POST.get('geneform', False)
-            tfform     = request.POST.get('tfform', False)
-            goform     = request.POST.get('goform', False)
-            gwasform   = request.POST.get('gwasform', False)
-            print('The number of edges is',nedges)
-            if dt=='dtt':
-                tftar  = df.sum(axis=1) 
-                genetar= df.sum(axis=0)
-            df,found,ngwas,ngenesfound=selectgenes(df,tfgenesel,geneform,tfform,goform,gwasform)
-            # Rename then name of the index column
-            df.index.name='TF'
-            df=df.stack().dropna().reset_index().rename(columns={'TF':'source','level_1':'target', 0:'value'})
-            if absval == 'on':
-                df['sigval']=df['value']
-                df['value'] =np.abs(df['value'])
-            df=df.sort_values(by=['value'])
-            if topbottom=='Smallest':
-                df=df.iloc[0:nedges,]
-            elif topbottom=='Largest':
-                df=df.iloc[(len(df)-nedges):len(df),]
-            b1, c1 = np.unique(df.source, return_inverse=True)    
-            b2, c2 = np.unique(df.target, return_inverse=True)  
-            nodes = pd.DataFrame(data=np.concatenate((b1,b2)))
-            nodes['id']=list(range(0,len(b1)+len(b2)))
-            nodes.columns  = ['label','id']
-            nodes['group'] = ['tf']*len(b1) + ['exp']*len(b2)
-            titlearray = np.append(b1,b2)
-            for i in range(len(titlearray)):
-                origtitle=titlearray[i]
-                if i < len(b1):
-                    titlearray[i] = 'Regulator name: ' + titlearray[i] 
-                else:
-                    titlearray[i] = 'Gene name: ' + titlearray[i]
-                try:
-                    gobpbygene     = Gobpbygene.objects.get(gene=origtitle)
-                    if i < len(b1):
-                        titlearray[i] += '\nGO terms:' + gobpbygene.termlist
-                    else:
-                        titlearray[i] += '\nGO terms:' + gobpbygene.termlist
-                except:
-                    print('gene not found')
-                try:
-                    gwascatabygene     = Gwascatabygene.objects.get(gene=origtitle)
-                    if i < len(b1):
-                        titlearray[i] += '\nGWAS traits:' + gwascatabygene.termlist
-                    else:
-                        titlearray[i] += '\nGWAS traits:' + gwascatabygene.termlist
-                except:
-                    print('gene not found')
-            nodes['title'] = titlearray
-            if dt=='dtt':
-                tff=(tftar[b1] - np.min(tftar[b1]))/(np.max(tftar[b1]) - np.min(tftar[b1]))
-                gff=(genetar[b2] - np.min(genetar[b2]))/(np.max(genetar[b2]) - np.min(genetar[b2]))
-                nodes['value'] = np.concatenate(( tff*100 ,gff*100 ))
-            edges          = df
-            edges['from']  = c1
-            edges['to']    = np.max(c1)+1+c2
-            edges['color'] = 'green'
-            if absval == 'on':
-                edges.loc[(df.sigval < 0).to_numpy(), 'color'] = 'red'
-                edges['dispval'] = edges['sigval']
-            elif absval == False:
-                edges.loc[(df.value < 0).to_numpy(), 'color'] = 'red'
-                edges['dispval'] = edges['value']
-            print(brd)
-            if brd==False:
-                edges['dispval'] = 1
-                edges['title']=1
-                del edges['value']
-            elif brd=='on':
-                edges.value   = np.abs(edges.value)
-                edges['title']=edges['dispval']
-            if dt=='bc':
-                # scale nodes by centrality
-                nodes = buildNxGraph(nodes,edges,brd)
-                print(nodes)
-            # continue upping the df
-            edges['arrows']= 'to'
-            del edges['source'] 
-            del edges['target']
-            df=''
-            # convert genes
-            if nodes['label'].iloc[-1][0:4] == 'ENSG':    
-                convertedgenes=convertGenelist(nodes['label'],how='sym',mod='found')
-                indnan=np.argwhere(pd.isnull(convertedgenes)).ravel()
-                convertedgenes[indnan] = nodes['label'].iloc[indnan]
-                nodes['label'] = convertedgenes
-            # build hover content
-            titlearray = nodes['label'].values.copy() 
-            for i in range(len(titlearray)):
-                origtitle=titlearray[i]
-                if i < len(b1):
-                    titlearray[i] = 'Regulator name: ' + titlearray[i] 
-                else:
-                    titlearray[i] = 'Gene name: ' + titlearray[i]
-                try:
-                    gobpbygene     = Gobpbygene.objects.get(gene=origtitle)
-                    if i < len(b1):
-                        titlearray[i] += '\nGO terms:' + gobpbygene.termlist
-                    else:
-                        titlearray[i] += '\nGO terms:' + gobpbygene.termlist
-                except:
-                    print('gene not found')
-                try:
-                    gwascatabygene     = Gwascatabygene.objects.get(gene=origtitle)
-                    if i < len(b1):
-                        titlearray[i] += '\nGWAS traits:' + gwascatabygene.termlist
-                    else:
-                        titlearray[i] += '\nGWAS traits:' + gwascatabygene.termlist
-                except:
-                    print('gene not found')
-            nodes['title'] = titlearray
-            _add_edge_labels(nodes, edges)
-            nodes=nodes.to_json(orient='records')
-            edges=edges.to_json(orient='records')
-            seconds2 = time.time()
-            print(seconds2-seconds)
-            form.save()
+        nedges     = _count(request.POST.get('nedges'), MOST_EDGES)
+        topbottom  = request.POST['topbottom']
+        dt         = request.POST.get('dt', False)
+        brd        = request.POST.get('brd', False)
+        absval     = request.POST.get('absval', False)
+        tfgenesel  = request.POST.get('tfgenesel', False)
+        geneform   = request.POST.get('geneform', False)
+        tfform     = request.POST.get('tfform', False)
+        goform     = request.POST.get('goform', False)
+        gwasform   = request.POST.get('gwasform', False)
+        try:
+            df = uploads.table(record)
+        except uploads.BadNetwork as problem:
+            page.update(problem=str(problem), activetab='uptab')
         else:
-            print('form not valid')
-    outputDict = {'netform':form, 'nodes':nodes, 'edges':edges, 'tarform':formtar, 'clueform':clueform,'docform':docform,'slug':int(slug), 'documents':documents, 'activetab':activetab, 'tfgeneseltar':tfgenesel, 'found':found, 'ngenesfound':ngenesfound, 'ngwas':ngwas, 'tftarscore':tftarscore, 'genetarscore':genetarscore}
-    return render(request, 'ownnet.html', outputDict)
+            sizes = (df.sum(axis=1), df.sum(axis=0)) if dt=='dtt' else None
+            df,found,ngwas,ngenesfound=selectgenes(df,tfgenesel,geneform,tfform,goform,gwasform)
+            nodes, edges = _drawing(df, nedges, topbottom, absval, brd, dt, sizes=sizes)
+            if nodes is None:
+                page['problem'] = NO_EDGES
+            else:
+                page.update(nodes=nodes.to_json(orient='records'), edges=edges.to_json(orient='records'))
+            page.update(tfgeneseltar=tfgenesel, found=found, ngenesfound=ngenesfound, ngwas=ngwas)
+            form.save()
+    return render(request, 'ownnet.html', _ownnetPage(slug, **page))
 
 
 def cluesubmit(request,slug):
@@ -793,24 +734,13 @@ def cluesubmit(request,slug):
         if clueform.is_valid():
             topbottom  = request.POST['tfgeneselclue']
             up,down='',''
+            # The lists come with the request, from the page that shows the scores (_sendto).
             if topbottom=='by gene':
                 tarsense='Gene targeting'
-                sendto = Sendto.objects.get(idd=2) # first cancel TFs
-                sendto.preload = 0
-                sendto.save()
-                sendto = Sendto.objects.get(idd=1) # then fecth genes
-                if sendto.preload == 1:
-                    up=sendto.genelistup
-                    down=sendto.genelistdown
+                up, down = _sent(request, 'genesup'), _sent(request, 'genesdown')
             elif topbottom=='by tf':   
                 tarsense='TF targeting'
-                sendto = Sendto.objects.get(idd=1) # first cancel genes
-                sendto.preload = 0
-                sendto.save()
-                sendto = Sendto.objects.get(idd=2) # then fetch TFs
-                if sendto.preload == 1: 
-                    up=sendto.genelistup
-                    down=sendto.genelistdown
+                up, down = _sent(request, 'tfsup'), _sent(request, 'tfsdown')
             form = GeneForm({'contentup':up,'contentdown':down,'tfgene':tarsense}, auto_id=True)
     cancerType=slug[:(len(slug)-8)].capitalize()
     try:
@@ -822,11 +752,13 @@ def cluesubmit(request,slug):
             dataset=''
     except:
         dataset=''
-    outputDict = {'cancerType': cancerType, 'dataset':dataset, 'netform':netform, 'tarform':form2, 'clueform':clueform, 'geneform':form}
+    outputDict = {'cancerType': cancerType, 'dataset':dataset, 'netform':netform, 'tarform':form2, 'clueform':clueform, 'geneform':form,
+                  'analyses_count': usage.get_count(usage.GENE_SETS_ANALYZED)}   # the counter at the top of the page
     return render(request,'analysis.html',outputDict)
 
 def drugtarg(request,slug):
     activetab='tar'
+    sendto = {}
     if request.method == 'GET':
         form = TarForm({'topbottomtar':'Largest','nedgestar':100,'topbottomtartf':'Largest','nedgestartf':100,'tfgeneseltar':'nosel'})
         clueform = ClueForm({'tfgeneselclue':'by gene'})
@@ -865,25 +797,8 @@ def drugtarg(request,slug):
             tftarscore, foundslug, ngwasslug, ngenesfoundslug  = computetargeting(dftf,absvaltartf,topbottomtartf,nedgestartf,'tf',tfgeneseltar,geneformtar,goformtar,gwasformtar,modality='precompute')
             _set_first_column_name(tftarscore, 'TF')
             _set_first_column_name(genetarscore, 'index')
-            upgenes     = genetarscore[genetarscore['tar'] > 0]
-            downgenes   = genetarscore[genetarscore['tar'] < 0]
-            upgenestf   = tftarscore[tftarscore['tar'] > 0]
-            downgenestf = tftarscore[tftarscore['tar'] < 0]
-            # populate send to enrichment button
-            sendto = Sendto.objects.get(idd=0)
-            sendto.preload = 1
-            sendto.genelistup='\n'.join(tftarscore.iloc[:,0].values)
-            sendto.save()
-            sendto = Sendto.objects.get(idd=1) # genes
-            sendto.preload = 1 
-            sendto.genelistup='\n'.join(upgenes.iloc[:,0].values)
-            sendto.genelistdown='\n'.join(downgenes.iloc[:,0].values)
-            sendto.save()
-            sendto = Sendto.objects.get(idd=2) # tfs
-            sendto.preload = 1
-            sendto.genelistup='\n'.join(upgenestf.iloc[:,0].values)
-            sendto.genelistdown='\n'.join(downgenestf.iloc[:,0].values)
-            sendto.save()
+            # what the enrichment and CLUEreg buttons send
+            sendto = _sendto(tftarscore, genetarscore)
             # trasnform df to json
             tftarscore=tftarscore.to_json(orient='records')
             genetarscore=genetarscore.to_json(orient='records')
@@ -901,7 +816,7 @@ def drugtarg(request,slug):
         dataset=''
     print('slug is')
     #slug=int(slug)
-    outputDict = {'cancerType': cancerType, 'dataset':dataset, 'tarform':form,'activetab':activetab, 'tftarscore':tftarscore, 'genetarscore':genetarscore, 'clueform':clueform, 'slug':slug, 'tfgeneseltar':tfgeneseltar, 'found':found, 'ngenesfound':ngenesfound, 'ngwas':ngwas, 'ssagg':ssagg, 'categorynet':categorynet,'regnetdisp':regnetdisp, 'backpage':backpage, 'slug2':slug2, 'attr1':attr1,'attr2':attr2,'attr3':attr3,'attr4':attr4,'attr11':attr11,'attr12':attr12,'attr13':attr13,'attr14':attr14}
+    outputDict = {'cancerType': cancerType, 'dataset':dataset, 'tarform':form,'activetab':activetab, 'tftarscore':tftarscore, 'genetarscore':genetarscore, 'clueform':clueform, 'slug':slug, 'tfgeneseltar':tfgeneseltar, 'found':found, 'ngenesfound':ngenesfound, 'ngwas':ngwas, 'ssagg':ssagg, 'categorynet':categorynet,'regnetdisp':regnetdisp, 'backpage':backpage, 'slug2':slug2, 'attr1':attr1,'attr2':attr2,'attr3':attr3,'attr4':attr4,'attr11':attr11,'attr12':attr12,'attr13':attr13,'attr14':attr14, 'sendto':sendto}
     page='drugtarg.html'
     return render(request, page, outputDict)
 
@@ -909,6 +824,7 @@ def taragg(request,slug):
     if request.method != 'POST':  # results of the Targeting form; send a refresh/bookmark back to the form
         return redirect('/networks/aggregate/%s/' % slug)
     activetab='tar'
+    sendto = {}
     nodes = pd.DataFrame(data=['TF','Gene'])
     nodes['id']   = [0,1]
     nodes.columns = ['label','id']
@@ -956,31 +872,8 @@ def taragg(request,slug):
             tftarscore, foundslug, ngwasslug, negensfoundslug    = computetargeting(df,absvaltartf,topbottomtartf,nedgestartf,'tf',tfgeneseltar,geneformtar,goformtar,gwasformtar)
             _set_first_column_name(tftarscore, 'TF')
             _set_first_column_name(genetarscore, 'index')
-            upgenes     = genetarscore[genetarscore['tar'] > 0]
-            downgenes   = genetarscore[genetarscore['tar'] < 0]
-            upgenestf   = tftarscore[tftarscore['tar'] > 0]
-            downgenestf = tftarscore[tftarscore['tar'] < 0]
-            # populate send to enrichment button
-            sendto = Sendto.objects.get(idd=0)
-            sendto.preload = 1
-            sendto.genelistup='\n'.join(tftarscore.iloc[:,0].values)
-            sendto.save()
-            sendto = Sendto.objects.get(idd=1) # genes
-            sendto.preload = 1 
-            sendto.genelistup='\n'.join(upgenes['index'].values)
-            if downgenes.empty:
-                sendto.genelistdown = ''
-            else:
-                sendto.genelistdown='\n'.join(downgenes['index'].values)
-            sendto.save()
-            sendto = Sendto.objects.get(idd=2) # tfs
-            sendto.preload = 1
-            sendto.genelistup='\n'.join(upgenestf.iloc[:,0].values)
-            if downgenestf.empty:
-                sendto.genelistdown = ''
-            else:
-                sendto.genelistdown='\n'.join(downgenestf.iloc[:,0].values)
-            sendto.save()
+            # what the enrichment and CLUEreg buttons send
+            sendto = _sendto(tftarscore, genetarscore)
             # convert genes
             if genetarscore['index'].iloc[0][0:4] == 'ENSG':    
                 convertedgenes=convertGenelist(genetarscore['index'],how='sym',mod='found')
@@ -992,203 +885,83 @@ def taragg(request,slug):
             genetarscore=genetarscore.to_json(orient='records')
         else:
             print('invalid form!')
-    outputDict = {'nodes':nodes,'edges':edges,'tarform':form,'activetab':activetab, 'netform':netform, 'tftarscore':tftarscore, 'genetarscore':genetarscore, 'clueform':clueform, 'slug':slug, 'tfgeneseltar':tfgeneseltar, 'found':found, 'ngenesfound':ngenesfound, 'ngwas':ngwas, 'ssagg':ssagg, 'categorynet':categorynet,'regnetdisp':regnetdisp, 'backpage':backpage,'attr1':attr1,'attr2':attr2,'attr3':attr3,'attr4':attr4,'attr11':attr11,'attr12':attr12,'attr13':attr13,'attr14':attr14}
+    outputDict = {'nodes':nodes,'edges':edges,'tarform':form,'activetab':activetab, 'netform':netform, 'tftarscore':tftarscore, 'genetarscore':genetarscore, 'clueform':clueform, 'slug':slug, 'tfgeneseltar':tfgeneseltar, 'found':found, 'ngenesfound':ngenesfound, 'ngwas':ngwas, 'ssagg':ssagg, 'categorynet':categorynet,'regnetdisp':regnetdisp, 'backpage':backpage,'attr1':attr1,'attr2':attr2,'attr3':attr3,'attr4':attr4,'attr11':attr11,'attr12':attr12,'attr13':attr13,'attr14':attr14, 'sendto':sendto}
     page='networksagg.html'
     return render(request, page, outputDict)
 
 def difftaragg(request,slug):
-    activetab='tar'
-    nodes = pd.DataFrame(data=['TF','Gene'])
-    nodes['id']   = [0,1]
-    nodes.columns = ['label','id']
-    edges = pd.DataFrame(data=[0.5])
-    edges.columns= ['value']
-    nodes['group']= ['tf','exp'] 
-    edges['sourcelabel']='TF'
-    edges['targetlabel']='gene'
-    edges['from']= 0
-    edges['to']  = 1
-    edges['arrows']='to'
-    edges['dispval'] =1
-    nodes=nodes.to_json(orient='records')
-    edges=edges.to_json(orient='records')
-    ngenesfound,ssagg,categorynet,regnetdisp,backpage,attr1,attr2,attr3,attr4,attr11,attr12,attr13,attr14='','','','','','','','','','','','',''
-    if request.method == 'GET':
-        form = DiffTarForm({'topbottomtar':'Largest','nedgestar':100,'topbottomtartf':'Largest','nedgestartf':100})
-        clueform = ClueForm({'tfgeneselclue':'by gene'})
-        netform = CompForm({'dt':'no','topbottom':'Largest','nedges':100,'tfgenesel':'nosel'})
-        tfgeneseltar,found, ngwas='nosel','',0
-        d = {'TF': ['TF'], 'tar': [1]}
-        tftarscore = pd.DataFrame(data=d)
-        d = {'index': ['Gene'], 'tar': [1]}
-        genetarscore = pd.DataFrame(data=d)
-        tftarscore=tftarscore.to_json(orient='records')
-        genetarscore=genetarscore.to_json(orient='records')
+    if request.method != 'POST':
+        return render(request, 'netcomp.html', _netcompPage(slug, activetab='tar'))
+    form = DiffTarForm(request.POST, auto_id=True)
+    page = {'tarform': form, 'activetab': 'tar'}
+    if not form.is_valid():
+        page['problem'] = _formProblem(form)
     else:
-        form = DiffTarForm(request.POST, auto_id=True)
-        clueform = ClueForm({'tfgeneselclue':'by gene'})
-        netform = CompForm({'dt':'no','topbottom':'Largest','nedges':100,'tfgenesel':'nosel'})
-        tfgeneseltar  = request.POST.get('tfgeneseltar', False)
-        geneformtar   = request.POST.get('geneformtar', False)
-        goformtar     = request.POST.get('goformtar', False)
-        gwasformtar   = request.POST.get('gwasformtar', False)
-        if form.is_valid():
-            absvaltar      = request.POST.get('absvaltar', False)
-            absvaltartf    = request.POST.get('absvaltartf', False)
-            topbottomtar   = request.POST['topbottomtar']
-            topbottomtartf = request.POST['topbottomtartf']
-            nedgestar      = int(request.POST['nedgestar'])
-            nedgestartf    = int(request.POST['nedgestartf'])
-            comp1      = request.POST.get('comp11', False)
-            comp2      = request.POST.get('comp22', False)
-            # fetch network
-            try:
-                object_key1='tissues/networks/' + comp1 + '.csv'
-                df1=fetchNetwork(object_key1)
-            except:
-                object_key1='cancer/aggnets/networks/panda_' + comp1 + '.csv'
-                df1=fetchNetwork(object_key1)
-            try:
-                object_key2='cancer/aggnets/networks/panda_' + comp2 + '.csv'   
-                df2=fetchNetwork(object_key2)
-            except:
-                object_key2='tissues/networks/' + comp2 + '.csv'
-                df2=fetchNetwork(object_key2)
-            df=df2-df1
-            intergenes = np.intersect1d(df1.columns,df2.columns)
-            df=df[intergenes]
-            object_key,ssagg,categorynet,regnetdisp,backpage,attr1,attr2,attr3,attr4,attr11,attr12,attr13,attr14='','','','','','','','','','','','',''
-            genetarscore, found, ngwas, ngenesfound = computetargeting(df,absvaltar,topbottomtar,nedgestar,'gene',tfgeneseltar,geneformtar,goformtar,gwasformtar)
-            tftarscore, foundslug, ngwasslug, negensfoundslug    = computetargeting(df,absvaltartf,topbottomtartf,nedgestartf,'tf',tfgeneseltar,geneformtar,goformtar,gwasformtar)
-            _set_first_column_name(tftarscore, 'TF')
-            _set_first_column_name(genetarscore, 'index')
-            upgenes     = genetarscore[genetarscore['tar'] > 0]
-            downgenes   = genetarscore[genetarscore['tar'] < 0]
-            upgenestf   = tftarscore[tftarscore['tar'] > 0]
-            downgenestf = tftarscore[tftarscore['tar'] < 0]
-            # populate send to enrichment button
-            sendto = Sendto.objects.get(idd=0)
-            sendto.preload = 1
-            sendto.genelistup='\n'.join(tftarscore.iloc[:,0].values)
-            sendto.save()
-            sendto = Sendto.objects.get(idd=1) # genes
-            sendto.preload = 1 
-            sendto.genelistup='\n'.join(upgenes['index'].values)
-            if downgenes.empty:
-                sendto.genelistdown = ''
-            else:
-                sendto.genelistdown='\n'.join(downgenes['index'].values)
-            sendto.save()
-            sendto = Sendto.objects.get(idd=2) # tfs
-            sendto.preload = 1
-            sendto.genelistup='\n'.join(upgenestf.iloc[:,0].values)
-            if downgenestf.empty:
-                sendto.genelistdown = ''
-            else:
-                sendto.genelistdown='\n'.join(downgenestf.iloc[:,0].values)
-            sendto.save()
-            # convert genes
-            if genetarscore['index'].iloc[0][0:4] == 'ENSG':    
-                convertedgenes=convertGenelist(genetarscore['index'],how='sym',mod='found')
-                indnan=np.argwhere(pd.isnull(convertedgenes)).ravel()
-                convertedgenes[indnan] = genetarscore['index'].iloc[indnan]
-                genetarscore['index'] = convertedgenes
-            # trasnform df to json
-            tftarscore=tftarscore.to_json(orient='records')
-            genetarscore=genetarscore.to_json(orient='records')
-        else:
-            print('invalid form!')
-    outputDict = {'nodes':nodes,'edges':edges,'tarform':form,'activetab':activetab, 'netform':netform, 'tftarscore':tftarscore, 'genetarscore':genetarscore, 'clueform':clueform, 'slug':slug, 'tfgeneseltar':tfgeneseltar, 'found':found, 'ngenesfound':ngenesfound, 'ngwas':ngwas, 'ssagg':ssagg, 'categorynet':categorynet,'regnetdisp':regnetdisp, 'backpage':backpage,'attr1':attr1,'attr2':attr2,'attr3':attr3,'attr4':attr4,'attr11':attr11,'attr12':attr12,'attr13':attr13,'attr14':attr14}
-    page='netcomp.html'
-    return render(request, page, outputDict)
+        tfgeneseltar   = request.POST.get('tfgeneseltar', False)
+        geneformtar    = request.POST.get('geneformtar', False)
+        goformtar      = request.POST.get('goformtar', False)
+        gwasformtar    = request.POST.get('gwasformtar', False)
+        absvaltar      = request.POST.get('absvaltar', False)
+        absvaltartf    = request.POST.get('absvaltartf', False)
+        topbottomtar   = request.POST['topbottomtar']
+        topbottomtartf = request.POST['topbottomtartf']
+        nedgestar      = _count(request.POST.get('nedgestar'), MOST_SCORES)
+        nedgestartf    = _count(request.POST.get('nedgestartf'), MOST_SCORES)
+        comp1          = request.POST.get('comp11', False)
+        comp2          = request.POST.get('comp22', False)
+        # fetch network
+        df = _comparedNetworks(comp1, comp2)
+        genetarscore, found, ngwas, ngenesfound = computetargeting(df,absvaltar,topbottomtar,nedgestar,'gene',tfgeneseltar,geneformtar,goformtar,gwasformtar)
+        tftarscore, foundslug, ngwasslug, negensfoundslug    = computetargeting(df,absvaltartf,topbottomtartf,nedgestartf,'tf',tfgeneseltar,geneformtar,goformtar,gwasformtar)
+        _set_first_column_name(tftarscore, 'TF')
+        _set_first_column_name(genetarscore, 'index')
+        # what the enrichment and CLUEreg buttons send
+        page['sendto'] = _sendto(tftarscore, genetarscore)
+        # convert genes
+        if len(genetarscore) and genetarscore['index'].iloc[0][0:4] == 'ENSG':
+            convertedgenes=convertGenelist(genetarscore['index'],how='sym',mod='found')
+            indnan=np.argwhere(pd.isnull(convertedgenes)).ravel()
+            convertedgenes[indnan] = genetarscore['index'].iloc[indnan]
+            genetarscore['index'] = convertedgenes
+        page.update(tftarscore=tftarscore.to_json(orient='records'), genetarscore=genetarscore.to_json(orient='records'),
+                    tfgeneseltar=tfgeneseltar, found=found, ngenesfound=ngenesfound, ngwas=ngwas)
+    return render(request, 'netcomp.html', _netcompPage(slug, **page))
 
 def owntaragg(request,slug):
     if request.method != 'POST':  # results of the Targeting form; send a refresh/bookmark back to the form
         return redirect('/ownnet/%s/' % slug)
-    activetab='tar'
-    nodes = pd.DataFrame(data=['TF','Gene'])
-    nodes['id']   = [0,1]
-    nodes.columns = ['label','id']
-    edges = pd.DataFrame(data=[0.5])
-    edges.columns= ['value']
-    nodes['group']= ['tf','exp'] 
-    edges['sourcelabel']='TF'
-    edges['targetlabel']='gene'
-    edges['from']= 0
-    edges['to']  = 1
-    edges['arrows']='to'
-    edges['dispval'] =1
-    nodes=nodes.to_json(orient='records')
-    edges=edges.to_json(orient='records')
-    if request.method == 'GET':
-        form = TarForm({'topbottomtar':'Largest','nedgestar':100,'topbottomtartf':'Largest','nedgestartf':100})
-        netform = NetForm({'dt':'no','topbottom':'Largest','nedges':100,'tfgenesel':'nosel'})
-        clueform = ClueForm({'tfgeneselclue':'by gene'})
-        tfgeneseltar,found, ngwas='','','nosel','',0
-        d = {'TF': ['TF'], 'tar': [1]}
-        tftarscore = pd.DataFrame(data=d)
-        d = {'index': ['Gene'], 'tar': [1]}
-        genetarscore = pd.DataFrame(data=d)
-        tftarscore=tftarscore.to_json(orient='records')
-        genetarscore=genetarscore.to_json(orient='records')
+    record = uploads.find(slug)
+    form = TarForm(request.POST, auto_id=True)
+    page = {'tarform': form, 'activetab': 'tar'}
+    if record is None:
+        page.update(problem=NO_UPLOAD if slug == '1' else _gone(), activetab='uptab')
+    elif not form.is_valid():
+        page['problem'] = _formProblem(form)
     else:
-        form = TarForm(request.POST, auto_id=True)
-        docform   = DocumentForm()
-        netform = NetForm({'dt':'no','topbottom':'Largest','nedges':100,'tfgenesel':'nosel'})
-        clueform = ClueForm({'tfgeneselclue':'by gene'})
-        tfgeneseltar  = request.POST.get('tfgeneseltar', False)
-        geneformtar   = request.POST.get('geneformtar', False)
-        goformtar     = request.POST.get('goformtar', False)
-        gwasformtar   = request.POST.get('gwasformtar', False)
-        if form.is_valid():
-            absvaltar      = request.POST.get('absvaltar', False)
-            absvaltartf    = request.POST.get('absvaltartf', False)
-            topbottomtar   = request.POST['topbottomtar']
-            topbottomtartf = request.POST['topbottomtartf']
-            nedgestar      = int(request.POST['nedgestar'])
-            nedgestartf    = int(request.POST['nedgestartf'])
-            # fetch network
-            documents = Document.objects.get(idd=int(slug))
-            df        = pd.read_csv('./' + documents.docfile.url,index_col=0,sep=',')
-            documents = Document.objects.all()
+        tfgeneseltar   = request.POST.get('tfgeneseltar', False)
+        geneformtar    = request.POST.get('geneformtar', False)
+        goformtar      = request.POST.get('goformtar', False)
+        gwasformtar    = request.POST.get('gwasformtar', False)
+        absvaltar      = request.POST.get('absvaltar', False)
+        absvaltartf    = request.POST.get('absvaltartf', False)
+        topbottomtar   = request.POST['topbottomtar']
+        topbottomtartf = request.POST['topbottomtartf']
+        nedgestar      = _count(request.POST.get('nedgestar'), MOST_SCORES)
+        nedgestartf    = _count(request.POST.get('nedgestartf'), MOST_SCORES)
+        try:
+            df = uploads.table(record)
+        except uploads.BadNetwork as problem:
+            page.update(problem=str(problem), activetab='uptab')
+        else:
             genetarscore, found, ngwas, ngenesfound = computetargeting(df,absvaltar,topbottomtar,nedgestar,'gene',tfgeneseltar,geneformtar,goformtar,gwasformtar)
             tftarscore, foundslug, ngwasslug, ngenesfoundslug  = computetargeting(df,absvaltartf,topbottomtartf,nedgestartf,'tf',tfgeneseltar,geneformtar,goformtar,gwasformtar)
             _set_first_column_name(tftarscore, 'TF')
             _set_first_column_name(genetarscore, 'index')
-            upgenes     = genetarscore[genetarscore['tar'] > 0]
-            downgenes   = genetarscore[genetarscore['tar'] < 0]
-            upgenestf   = tftarscore[tftarscore['tar'] > 0]
-            downgenestf = tftarscore[tftarscore['tar'] < 0]
-            # populate send to enrichment button
-            sendto = Sendto.objects.get(idd=0)
-            sendto.preload = 1
-            sendto.genelistup='\n'.join(tftarscore.iloc[:,0].values)
-            sendto.save()
-            sendto = Sendto.objects.get(idd=1) # genes
-            sendto.preload = 1 
-            sendto.genelistup='\n'.join(upgenes['index'].values)
-            if downgenes.empty:
-                sendto.genelistdown = ''
-            else:
-                sendto.genelistdown='\n'.join(downgenes['index'].values)
-            sendto.save()
-            sendto = Sendto.objects.get(idd=2) # tfs
-            sendto.preload = 1
-            sendto.genelistup='\n'.join(upgenestf.iloc[:,0].values)
-            if downgenestf.empty:
-                sendto.genelistdown = ''
-            else:
-                sendto.genelistdown='\n'.join(downgenestf.iloc[:,0].values)
-            sendto.save()
-            # trasnform df to json
-            tftarscore=tftarscore.to_json(orient='records')
-            genetarscore=genetarscore.to_json(orient='records')
-        else:
-            print('invalid form!')
-    slug=int(slug)
-    outputDict = {'nodes':nodes, 'edges':edges, 'netform':netform, 'tarform':form, 'clueform':clueform,'docform':docform,'slug':int(slug), 'documents':documents, 'activetab':activetab, 'tftarscore':tftarscore, 'genetarscore':genetarscore, 'tfgeneseltar':tfgeneseltar, 'found':found, 'ngenesfound':ngenesfound, 'ngwas':ngwas}
-    page='ownnet.html'
-    return render(request, page, outputDict)
+            # what the enrichment and CLUEreg buttons send
+            page['sendto'] = _sendto(tftarscore, genetarscore)
+            page.update(tftarscore=tftarscore.to_json(orient='records'), genetarscore=genetarscore.to_json(orient='records'),
+                        tfgeneseltar=tfgeneseltar, found=found, ngenesfound=ngenesfound, ngwas=ngwas)
+    return render(request, 'ownnet.html', _ownnetPage(slug, **page))
 
 def drug(request):
     drugslanding = Druglanding.objects.all()
@@ -1221,16 +994,10 @@ def druglanding(request):
 
 def disease(request):
     if request.method == 'GET':
-         sendto = Sendto.objects.get(idd=0)
-         if sendto.preload == 1:
-            form = DiseaseForm({'content':sendto.genelistup})
-            # remove preload
-            sendto.preload=0
-            sendto.genelistup=''
-            sendto.genelistdown=''
-            sendto.save()
-         else:
-            form = DiseaseForm()
+         form = DiseaseForm()
+    elif request.POST.get('sent') == 'tfs':
+         # The "TFs" button of a targeting page (_sendto): show the form filled in with its list.
+         form = DiseaseForm({'content':_sent(request, 'tfs')})
     else:
          form = DiseaseForm(request.POST, auto_id=True)
          if form.is_valid():
@@ -2456,20 +2223,16 @@ def loadPvals(includedIndex,name,how='pval'):
     return a
 
 def buildNxGraph(nodes,edges,brd):
+    """Size the nodes of a drawing by their betweenness centrality, weighted when the edges are."""
     G = nx.Graph()
     G.add_nodes_from(nodes['id'])
-    for i in range(len(edges)):
-        if brd=='on':
-            G.add_edge(edges['from'].iloc[i], edges['to'].iloc[i], weight=edges['value'].iloc[i])
-            nodesbs = nx.betweenness_centrality(G, weight='weight')
-        elif brd==False:
-            G.add_edge(edges['from'].iloc[i], edges['to'].iloc[i])
-            nodesbs = nx.betweenness_centrality(G)
-    dictlist=[]
-    for key, value in nodesbs.items():
-        temp = [key,value]
-        dictlist.append(value)
-    nodes['value']=dictlist
+    if brd=='on':
+        G.add_weighted_edges_from(zip(edges['from'], edges['to'], edges['value']))
+        nodesbs = nx.betweenness_centrality(G, weight='weight')
+    else:
+        G.add_edges_from(zip(edges['from'], edges['to']))
+        nodesbs = nx.betweenness_centrality(G)
+    nodes['value']=list(nodesbs.values())
     return nodes
 
 def computetargeting(df,absvaltartf,topbottomtartf,nedgestartf,how,tfgenesel,geneform,goform,gwasform,modality='compute'):
@@ -2511,13 +2274,15 @@ def computetargeting(df,absvaltartf,topbottomtartf,nedgestartf,how,tfgenesel,gen
 def selectgenes(df,tfgenesel,geneform,tfform,goform,gwasform):
     found,ngwas, ngenesfound='',0,0
     if tfgenesel=='by gene':
-        geneform=str.split(geneform,'\r\n')
+        geneform=[gene.strip() for gene in geneform.splitlines() if gene.strip()]
         ngwas = len(geneform)
         try:
+            # A name typed the way the network spells it is kept as it is (known); the others are
+            # looked up, so a symbol finds its Ensembl ID and an older symbol its current one.
             if df.columns[0][0:4]=='ENSG':
-                geneform = convertGenelist(geneform,how='ens')
+                geneform = convertGenelist(geneform,how='ens',known=df.columns)
             else:
-                geneform = convertGenelist(geneform)
+                geneform = convertGenelist(geneform,known=df.columns)
             found='found'
         except:
             print('no intersection')
@@ -2527,15 +2292,10 @@ def selectgenes(df,tfgenesel,geneform,tfform,goform,gwasform):
             found='found'
             df=df.loc[:,intergenes]
     elif tfgenesel=='by tf':
-        tfform=str.split(tfform,'\r\n')
-        ngwas = len(tfform)  
-        try:
-            tfform=str.split(tfform,'\r\n')
-            tfform = convertGenelist(tfform)          
-            found='found'
-            print('hello')
-        except:
-            print('no intersection')
+        # Regulators are matched by the names typed, as they always were: they are not looked up
+        # at mygene.info, which knows no miRNA names.
+        tfform=[tf.strip() for tf in tfform.splitlines() if tf.strip()]
+        ngwas = len(tfform)
         intertfs=np.intersect1d(tfform,df.index)
         ngenesfound = intertfs.size
         if intertfs.size> 0:
@@ -2580,43 +2340,55 @@ def fetchNetwork(object_key,how='net',sexind=[]):
     pathsys = '/home/ubuntu/' #'/Users/mab8354/Downloads/' 
     client = boto3.client('s3')
     bucket_name = 'granddb'
+    # The aggregate networks are kept on the server once read (netcache.py); the bucket is asked
+    # each time whether its file is still the one the copy was made from.
+    kept = how=='net' and len(sexind) == 0 and netcache.keeps(object_key)
+    if kept:
+        df = netcache.read(object_key, netcache.version(client.head_object(Bucket=bucket_name, Key=object_key)))
+        if df is not None:
+            return df
     csv_obj = client.get_object(Bucket=bucket_name, Key=object_key)
     body = csv_obj['Body']
     if object_key[-3:]=='.h5':
         client.download_file(bucket_name, object_key, pathsys+object_key.split('/')[-1]) 
     else:
-        csv_string = body.read().decode('utf-8')
+        # The file's bytes go to the parser as they are: a decoded copy of a 350 MB network, and the
+        # text buffer made from it, took six times the room.
+        csv_bytes = body.read()
     if how=='net':
         if (object_key in ['cancer/colon_cancer/cancer_colon_expression_tcga.txt','cancer/colon_cancer/cancer_colon_expression_geo.txt','cancer/pancreas_cancer/pdac_expression_sd_log_04.txt']) | (str.split(object_key,'_')[0] == 'cancer/aggnets/expression/expression') | (str.split(object_key,'_')[0] == 'cancer/aggnets/expression/recount3'):
-            df = pd.read_csv(StringIO(csv_string),index_col=0,sep='\t')  
+            df = pd.read_csv(BytesIO(csv_bytes),index_col=0,sep='\t')  
         elif object_key[-3:]=='.h5':
             df = pd.read_hdf(pathsys+object_key.split('/')[-1])
             os.system('rm '+pathsys+object_key.split('/')[-1])
         else:
-            df = pd.read_csv(StringIO(csv_string),index_col=0,sep=',')
+            df = pd.read_csv(BytesIO(csv_bytes),index_col=0,sep=',')
             if len(sexind) != 0:
                 df=df.iloc[:,sexind]
     elif how=='motif':
         if (str.split(object_key,'_')[-2] == 'otter') | (str.split(object_key,'/')[-1][0:3]=='GSM'):
-            df = pd.read_csv(StringIO(csv_string), sep=',',index_col=0)
+            df = pd.read_csv(BytesIO(csv_bytes), sep=',',index_col=0)
             df=df.stack().dropna().reset_index().rename(columns={'TF':'source','level_1':'target', 0:'value'})
         else:
-            df = pd.read_csv(StringIO(csv_string), sep='\t', header=None)
+            df = pd.read_csv(BytesIO(csv_bytes), sep='\t', header=None)
         df.columns=['source','target','value']
     elif how=='sig':
-        df = pd.read_csv(StringIO(csv_string),index_col=1,sep=',')
+        df = pd.read_csv(BytesIO(csv_bytes),index_col=1,sep=',')
+    if kept:
+        netcache.write(object_key, netcache.version(csv_obj), df)
     return df
 
 def selectgenestar(genetarscore,tfgenesel,geneform,goform,gwasform):
     found,ngwas,ngenesfound='',0,0
     if tfgenesel=='by gene':
-        geneform=str.split(geneform,'\r\n')
+        geneform=[gene.strip() for gene in geneform.splitlines() if gene.strip()]
         ngwas = len(geneform)
         try:
+            # as in selectgenes: a name typed the way the network spells it is kept as it is
             if genetarscore.iloc[0,0][0:4]=='ENSG':
-                geneform = convertGenelist(geneform,how='ens')
+                geneform = convertGenelist(geneform,how='ens',known=genetarscore.iloc[:,0])
             else:
-                geneform = convertGenelist(geneform)
+                geneform = convertGenelist(geneform,known=genetarscore.iloc[:,0])
             found='found'
         except:
             print('no intersection')
