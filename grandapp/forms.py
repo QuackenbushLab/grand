@@ -127,6 +127,9 @@ class BabelForm(forms.ModelForm):
     nedges = forms.IntegerField(
         widget=forms.NumberInput(attrs={'type':'range', 'step': '10', 'min': '50', 'max': '150','id':'myEdge2'}), required=False
     )
+    # The names searched for in the map (genes, separated by commas)
+    genes     = forms.CharField(required=False, max_length=1000, widget=forms.TextInput(attrs={
+        'class': 'form-control form-control-sm', 'placeholder': 'KRAS, TP53', 'autocomplete': 'off', 'spellcheck': 'false'}))
     class Meta:
         model = Lala
         fields = '__all__'

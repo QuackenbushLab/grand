@@ -54,6 +54,9 @@ import mygene
 import networkx as nx #for network analysis
 mg = mygene.MyGeneInfo()
 
+# the CCLE map
+from . import cclemap
+
 def _set_first_column_name(df, name):
     """Rename the first column of df, whatever its current name."""
     df.columns = [name] + list(df.columns[1:])
@@ -1079,223 +1082,95 @@ def tissue(request):
     print(tissueac)
     return render(request, 'tissues.html', {'tissues': tissues, 'data': data, 'datadrag':datadrag})
 
+def _mapPlaceholder():
+    """What the CCLE map page draws before a selection is made: its nine layers and the pairs
+    of layers the map links (nodes and edges as JSON)."""
+    nodes = pd.DataFrame(data=['CNV','Methylation','Histone marks','miRNA','Gene','Protein','Metabolite','Drug','Dependency'])
+    nodes['id']    = [0,1,2,3,4,5,6,7,8]
+    nodes.columns  = ['label','id']
+    nodes['group'] = ['cnv','methyl','hm','mir','exp','prot','met','drugs','dep']
+    edges= pd.DataFrame(data=[0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5])
+    edges.columns  = ['value']
+    edges['from']  = [0,1,2,3,4,5,5,5]
+    edges['to']    = [4,4,4,4,5,6,7,8]
+    edges['arrows']= 'to'
+    return nodes.to_json(orient='records'), edges.to_json(orient='records')
+
+def _mapSearchTold(found, drawn, start=None, elsewhere=False):
+    """The sentence of the CCLE map page on what is drawn for the names searched for: `drawn`
+    edges, of the `found` edges these names have in the map.  `start` is the layer a path was
+    asked from; `elsewhere` says that none of the edges was in the selection made, so that
+    they were drawn without it."""
+    count = lambda n: '%d edge%s' % (n, '' if n == 1 else 's')
+    if not found:
+        return 'None of these names is in the map.'
+    if elsewhere and start:
+        return ('Drawn: %d of their %s (none starts a path from the %s layer).'
+                % (drawn, count(found), cclemap.LAYERS[start]))
+    if elsewhere:
+        return 'Drawn: %d of their %s, from all layers (none is in the layers ticked).' % (drawn, count(found))
+    if start:
+        return 'Drawn: the path that starts with their edges in the %s layer (%s).' % (cclemap.LAYERS[start], count(drawn))
+    return 'Drawn: %d of their %s.' % (drawn, count(found))
+
 def babelomic(request):
+    """The CCLE map.  Draws the strongest edges of the whole map, of the layers ticked, or of a
+    path from a starting layer ("Genotype to phenotype"); with names in the search box, the
+    choice is made among the edges of these genes (grandapp/cclemap.py)."""
+    page = {'map': cclemap.about()}
+    nodes, edges = _mapPlaceholder()
     if request.method == 'GET':
         form = BabelForm({'topbottom':'Largest','nedges':70,'mir':'on'})
-        nodes = pd.DataFrame(data=['CNV','Methylation','Histone marks','miRNA','Gene','Protein','Metabolite','Drug','Dependency'])
-        nodes['id']    = [0,1,2,3,4,5,6,7,8]
-        nodes.columns  = ['label','id']
-        nodes['group'] = ['cnv','methyl','hm','mir','exp','prot','met','drugs','dep'] 
-        edges= pd.DataFrame(data=[0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5])
-        edges.columns  = ['value']
-        edges['from']  = [0,1,2,3,4,5,5,5]
-        edges['to']    = [4,4,4,4,5,6,7,8]
-        edges['arrows']= 'to'
-        nodes=nodes.to_json(orient='records')
-        edges=edges.to_json(orient='records')
     else:
         form = BabelForm(request.POST, auto_id=True)
-        print(form.is_valid())
-        if form.is_valid():
-            # Read form
-            nedges    = int(request.POST['nedges'])
-            topbottom = request.POST['topbottom']
-            agg       = request.POST.get('agg', False)
-            exp       = request.POST.get('exp', False)
-            methyl    = request.POST.get('methyl', False)
-            cnv       = request.POST.get('cnv', False)
-            hm        = request.POST.get('hm', False)
-            prot      = request.POST.get('prot', False)
-            met       = request.POST.get('met', False)
-            dep       = request.POST.get('dep', False)
-            mir       = request.POST.get('mir', False)
-            absval    = request.POST.get('absval', False)
-            gp        = request.POST.get('gp', False)
-            allay     = request.POST.get('allay', False)
-            connex = request.POST['connex']
-            # Read data
-            edges=pd.read_csv('data/finalMatEdges.csv',index_col=0)
-            edges['absvalue']=np.abs(edges['value'])
-            print(connex)
-            print(gp)
-            if gp=='on':
-                form.fields['mir'].widget.attrs['disabled']    = 'disabled'
-                form.fields['exp'].widget.attrs['disabled']    = 'disabled'
-                form.fields['methyl'].widget.attrs['disabled'] = 'disabled'
-                form.fields['prot'].widget.attrs['disabled']   = 'disabled'
-                form.fields['met'].widget.attrs['disabled']    = 'disabled'
-                form.fields['hm'].widget.attrs['disabled']     = 'disabled'
-                form.fields['agg'].widget.attrs['disabled']    = 'disabled'
-                form.fields['allay'].widget.attrs['disabled']  = 'disabled'
-                form.fields['cnv'].widget.attrs['disabled']    = 'disabled'
-                form.fields['dep'].widget.attrs['disabled']    = 'disabled'
-                if connex=='Methylation':
-                    methylEdges=edges[edges.sourcegroup=='methyl']
-                    methylEdges=selectEdges(methylEdges,topbottom,nedges,absval)
-                    expdf=findTarget(methylEdges,edges)
-                    expEdges=selectEdges(expdf,topbottom,nedges,absval)
-                    #print(expEdges)
-                    protdf=findTarget(expEdges,edges)
-                    protEdges=selectEdges(protdf,topbottom,nedges,absval)
-                    #print(protEdges)
-                    mirEdges=pd.DataFrame(data=[])
-                elif connex=='Histone':
-                    methylEdges=edges[edges.sourcegroup=='hm']
-                    methylEdges=selectEdges(methylEdges,topbottom,nedges,absval)
-                    expdf=findTarget(methylEdges,edges)
-                    expEdges=selectEdges(expdf,topbottom,nedges,absval)
-                    #print(expEdges)
-                    protdf=findTarget(expEdges,edges)
-                    protEdges=selectEdges(protdf,topbottom,nedges,absval)
-                    #print(protEdges)
-                    mirEdges=pd.DataFrame(data=[])
-                elif connex=='CNV':
-                    methylEdges=edges[edges.sourcegroup=='cnv']
-                    methylEdges=selectEdges(methylEdges,topbottom,nedges,absval)
-                    expdf=findTarget(methylEdges,edges)
-                    expEdges=selectEdges(expdf,topbottom,nedges,absval)
-                    #print(expEdges)
-                    protdf=findTarget(expEdges,edges)
-                    protEdges=selectEdges(protdf,topbottom,nedges,absval)
-                    #print(protEdges)
-                    mirEdges=pd.DataFrame(data=[])
-                elif connex=='miRNA':
-                    mirEdges=edges[edges.sourcegroup=='mir']
-                    mirEdges=selectEdges(mirEdges,topbottom,nedges,absval)
-                    expdf=findTarget(mirEdges,edges)
-                    expEdges=selectEdges(expdf,topbottom,nedges,absval)
-                    #print(expEdges)
-                    protdf=findTarget(expEdges,edges)
-                    protEdges=selectEdges(protdf,topbottom,nedges,absval)
-                    #print(protEdges)
-                    methylEdges=pd.DataFrame(data=[])
-                elif connex=='mRNA':
-                    #down
-                    expEdges=edges[edges.targetgroup=='exp']
-                    expEdges=selectEdges(expEdges,topbottom,nedges,absval)
-                    #up
-                    protEdges=edges[edges.sourcegroup=='exp']
-                    protEdges=selectEdges(protEdges,topbottom,nedges,absval)
-                    expdf=findTarget(protEdges,edges)
-                    methylEdges=selectEdges(expdf,topbottom,nedges,absval)
-                    mirEdges=pd.DataFrame(data=[])
-                elif connex=='Protein':
-                    protEdges=edges[edges.sourcegroup=='prot']
-                    protEdges=selectEdges(protEdges,topbottom,nedges,absval)
-                    expEdges=edges[edges.targetgroup=='prot']
-                    expEdges=selectEdges(expEdges,topbottom,nedges,absval)
-                    expdf=findTarget(expEdges,edges,'source')
-                    methylEdges=selectEdges(expdf,topbottom,nedges,absval)
-                    mirEdges=pd.DataFrame(data=[])
-                elif connex=='Metabolism':
-                    protEdges=edges[edges.targetgroup=='met']
-                    protEdges=selectEdges(protEdges,topbottom,nedges,absval)
-                    protdf=findTarget(protEdges,edges,'source')
-                    expEdges=selectEdges(protdf,topbottom,nedges,absval)
-                    expdf=findTarget(expEdges,edges,'source')
-                    methylEdges=selectEdges(expdf,topbottom,nedges,absval)
-                    mirEdges=pd.DataFrame(data=[])
-                elif connex=='Drugs':
-                    protEdges=edges[edges.targetgroup=='drugs']
-                    protEdges=selectEdges(protEdges,topbottom,nedges,absval)
-                    protdf=findTarget(protEdges,edges,'source')
-                    expEdges=selectEdges(protdf,topbottom,nedges,absval)
-                    expdf=findTarget(expEdges,edges,'source')
-                    methylEdges=selectEdges(expdf,topbottom,nedges,absval)
-                    mirEdges=pd.DataFrame(data=[])
-                elif connex=='Dependency':
-                    protEdges=edges[edges.targetgroup=='dep']
-                    protEdges=selectEdges(protEdges,topbottom,nedges,absval)
-                    protdf=findTarget(protEdges,edges,'source')
-                    expEdges=selectEdges(protdf,topbottom,nedges,absval)
-                    expdf=findTarget(expEdges,edges,'source')
-                    methylEdges=selectEdges(expdf,topbottom,nedges,absval)
-                    mirEdges=pd.DataFrame(data=[])
-                edges=pd.concat((methylEdges,mirEdges,expEdges,protEdges))
-                print(edges)
-            elif gp==False:
-                if agg==False:
-                    if (hm=='on') | (allay=='on'):
-                        hmEdges=edges[edges.sourcegroup=='hm']
-                        hmEdges=selectEdges(hmEdges,topbottom,nedges,absval)
-                    elif hm==False: 
-                        hmEdges=pd.DataFrame(data=[])
-                    if (cnv=='on') | (allay=='on'):
-                        cnvEdges=edges[edges.sourcegroup=='cnv']
-                        cnvEdges=selectEdges(cnvEdges,topbottom,nedges,absval)
-                    elif cnv==False: 
-                        cnvEdges=pd.DataFrame(data=[])
-                    if (methyl=='on') | (allay=='on'):
-                        methylEdges=edges[edges.sourcegroup=='methyl']
-                        methylEdges=selectEdges(methylEdges,topbottom,nedges,absval)
-                    elif methyl==False: 
-                        methylEdges=pd.DataFrame(data=[])
-                    if (mir=='on') | (allay=='on'):
-                        mirEdges=edges[edges.sourcegroup=='mir']
-                        mirEdges=selectEdges(mirEdges,topbottom,nedges,absval)
-                    elif mir==False:
-                        mirEdges=pd.DataFrame(data=[])
-                    if (exp=='on') | (allay=='on'):
-                        expEdges=edges[edges.sourcegroup=='exp']
-                        expEdges=selectEdges(expEdges,topbottom,nedges,absval)
-                    elif exp==False:
-                        expEdges=pd.DataFrame(data=[])
-                    if (prot=='on') | (allay=='on'):
-                        protEdges=edges[edges.sourcegroup=='prot']
-                        protEdges=selectEdges(protEdges,topbottom,nedges,absval)
-                    elif prot==False:
-                        protEdges=pd.DataFrame(data=[])
-                    if allay=='on':
-                        form.fields['agg'].widget.attrs['disabled']  = 'disabled'
-                    if (methyl==False) & (mir==False) & (allay==False) & (exp==False) & (prot==False) & (cnv==False) & (hm==False):
-                        agg='on'
-                        form.fields['agg'].widget.attrs['checked']    = 'checked'
-                    else:
-                        edges=pd.concat((cnvEdges,methylEdges,mirEdges,expEdges,protEdges,hmEdges))
-                if agg=='on':
-                    form.fields['mir'].widget.attrs['disabled']    = 'disabled'
-                    form.fields['exp'].widget.attrs['disabled']    = 'disabled'
-                    form.fields['methyl'].widget.attrs['disabled'] = 'disabled'
-                    form.fields['prot'].widget.attrs['disabled']   = 'disabled'
-                    form.fields['met'].widget.attrs['disabled']    = 'disabled'
-                    form.fields['hm'].widget.attrs['disabled']     = 'disabled'
-                    form.fields['allay'].widget.attrs['disabled']  = 'disabled'
-                    form.fields['cnv'].widget.attrs['disabled']    = 'disabled'
-                    form.fields['dep'].widget.attrs['disabled']    = 'disabled'
-                    if absval=='on':
-                        edges=edges.sort_values(by=['absvalue'])
-                    elif absval==False:
-                        edges=edges.sort_values(by=['value'])
-                    if topbottom=='Smallest':
-                        edges=edges.iloc[0:nedges,]
-                    elif topbottom=='Largest':
-                        edges=edges.iloc[(len(edges)-nedges):len(edges),]
-            print('The number of edges is',edges.shape)
-            b1, c1 = np.unique(pd.concat((edges.source,edges.target)), return_inverse=True)    
-            #b2, c2 = np.unique(edges.target, return_inverse=True)  
-            nodes = pd.DataFrame(data=b1)
-            nodes['id']    = list(range(0,len(b1)))
-            nodes.columns  = ['label','id']
-            aa,bb = np.unique(c1, return_index=True)
-            #aa1,bb1= np.unique(c2, return_index=True)
-            vv = pd.concat((edges.sourcegroup,edges.targetgroup))
-            vv.index=range(0,len(vv))
-            nodes['group'] = vv.iloc[bb].values
-            edges['from']  = c1[:edges.shape[0]]
-            edges['to']    = c1[edges.shape[0]:]
-            edges['arrows']= 'to'
-            edges['color'] = 'green'
-            edges.loc[(edges.value < 0).to_numpy(), 'color'] = 'red'
-            edges['value'] = np.abs(edges['value'])
-            del edges['source'] 
-            del edges['target']
-            del edges['absvalue']
-            print(edges)
-            nodes=nodes.to_json(orient='records')
-            edges=edges.to_json(orient='records')
+        if not _usable(form):
+            page['problem'] = _formProblem(form)
+        else:
+            asked   = form.cleaned_data
+            ccle    = cclemap.load()
+            nedges  = _count(asked['nedges'], MOST_EDGES)
+            largest = asked['topbottom'] == 'Largest'
+            # A path from a layer, the layers ticked, or all layers together (which is also what
+            # is drawn when no box is ticked).
+            start = cclemap.STARTS[asked['connex']] if asked['gp'] else None
+            boxes = []
+            if not start and not asked['agg']:
+                boxes = [layer for layer in cclemap.BOXES if asked['allay'] or asked[layer]]
+            # The boxes that have no say in this selection come back switched off.
+            layerBoxes = ['mir', 'exp', 'methyl', 'prot', 'met', 'hm', 'cnv', 'dep']
+            if start:
+                unused = layerBoxes + ['agg', 'allay']
+            elif not boxes:
+                unused = layerBoxes + ['allay']
+                if not asked['agg']:
+                    form.fields['agg'].widget.attrs['checked'] = 'checked'
+            else:
+                unused = ['agg'] if asked['allay'] else []
+            for field in unused:
+                form.fields[field].widget.attrs['disabled'] = 'disabled'
+            # The names searched for: the choice is made among their edges.
+            found, marked = None, ()
+            if asked['genes']:
+                found, marked, names, left = ccle.search(asked['genes'])
+                if not names:           # nothing but separators was typed
+                    found = None
+            chosen = cclemap.choose(ccle.edges, nedges, largest, asked['absval'], start, boxes, found)
+            if found is not None:
+                # Names that have edges, none of them in the selection made, are drawn without it.
+                elsewhere = chosen.empty and not found.empty
+                if elsewhere:
+                    chosen = cclemap.choose(ccle.edges, nedges, largest, asked['absval'], first=found)
+                page['search'] = {'names': names, 'left': left, 'most': cclemap.MOST_NAMES,
+                                  'missing': any(not name['edges'] for name in names),
+                                  'told': _mapSearchTold(len(found), len(chosen), start, elsewhere)}
+                page['rows'] = cclemap.rows(chosen)
+            if not chosen.empty:
+                nodes, edges = cclemap.drawing(chosen, marked)
+            elif found is None:
+                page['problem'] = NO_EDGES
             form.save()
-    outputDict = {'netform':form, 'nodes':nodes, 'edges':edges}
-    return render(request, 'babelomic.html', outputDict)
+    page.update({'netform': form, 'nodes': nodes, 'edges': edges})
+    return render(request, 'babelomic.html', page)
 
 def tissuelanding(request,slug):
     slug2=slug.replace('_',' ')[:-7]
@@ -1395,27 +1270,6 @@ def cancer(request):
     cancer = Cancer.objects.all()
     data = serializers.serialize("json", cancer)
     return render(request, 'cancer.html', {'cancer': cancer,'data':data})
-
-def selectEdges(edges,topbottom,nedges,absval):
-    if absval=='on':
-        edges=edges.sort_values(by=['absvalue'])
-    elif absval==False:
-        edges=edges.sort_values(by=['value'])
-    if topbottom=='Smallest':
-        edges=edges.iloc[0:nedges,]
-    elif topbottom=='Largest':
-        edges=edges.iloc[(len(edges)-nedges):len(edges),]
-    return edges
-
-def findTarget(methylEdges,edges,source='target'):
-    if source=='source':
-        dd=np.unique(methylEdges.source)
-        ss=np.isin(edges.target, dd)
-    elif source=='target':
-        dd=np.unique(methylEdges.target)
-        ss=np.isin(edges.source, dd)
-    expEdges=edges[ss]
-    return expEdges
 
 def cancerlanding(request,slug):
     cancerlanding = Cancerlanding.objects.filter(tcgacode=str.split(slug,'_')[0])
