@@ -2276,12 +2276,16 @@ def fetchNetwork(object_key,how='net',sexind=[],keep=False):
             if len(sexind) != 0:
                 df=df.iloc[:,sexind]
     elif how=='motif':
-        if (str.split(object_key,'_')[-2] == 'otter') | (str.split(object_key,'/')[-1][0:3]=='GSM'):
+        if str.split(object_key,'_')[-2] == 'otter':
+            # The motif of an OTTER network is a table with the genes in the rows and the
+            # regulators in the columns: an edge goes from the column to the row.
             df = pd.read_csv(BytesIO(csv_bytes), sep=',',index_col=0)
-            df=df.stack().dropna().reset_index().rename(columns={'TF':'source','level_1':'target', 0:'value'})
+            df = df.stack().dropna().reset_index()
+            df.columns = ['target','source','value']
+            df = df[['source','target','value']]
         else:
             df = pd.read_csv(BytesIO(csv_bytes), sep='\t', header=None)
-        df.columns=['source','target','value']
+            df.columns=['source','target','value']
     elif how=='sig':
         df = pd.read_csv(BytesIO(csv_bytes),index_col=1,sep=',')
     if kept:

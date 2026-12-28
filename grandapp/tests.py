@@ -429,6 +429,15 @@ class NetworkPages(SimpleTestCase):
             self.assertEqual(views.motifKey(slug, where), 'cancer/colon_cancer/cancer_colon_motif.txt')
             self.assertEqual(views.mapObjectkey(slug, modality='expression')[0], 'cancer/colon_cancer/cancer_colon_expression_tcga.txt')
 
+    def test_the_motif_of_an_otter_network_has_its_regulators_in_the_columns(self):
+        bucket = mock.Mock()
+        bucket.get_object.return_value = {'Body': io.BytesIO(b'Row,TF1,TF2\nG1,1,0\nG2,0,1\nG3,1,1\n')}
+        with mock.patch.object(views.boto3, 'client', return_value=bucket):
+            edges = views.fetchNetwork('cancer/breast_cancer/cancer_breast_otter_motif.csv', how='motif')
+        self.assertEqual(list(edges.columns), ['source', 'target', 'value'])
+        support = netcache.Support.of(edges[edges['value'] > 0])
+        np.testing.assert_array_equal(support.values(['TF1', 'TF2', 'TF1', 'TF2', 'G1'], ['G1', 'G1', 'G3', 'G2', 'TF1']), [1, np.nan, 1, 1, np.nan])
+
     def test_a_motif_as_a_list_of_edges(self):
         bucket = mock.Mock()
         bucket.get_object.return_value = {'Body': io.BytesIO(b'TF1\tG1\t1\nTF1\tG2\t0\nTF2\tG2\t1\n')}
