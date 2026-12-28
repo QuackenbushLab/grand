@@ -290,6 +290,11 @@
     tissues=requests.get('https://grand.networkmedicine.org/api/v1/tissueapi/').json()['results']
     os.system('curl -O ' + tissues[0]['network'])
     </code></pre>
+    Each tissue, cancer type and drug entry also has a <code>label</code> that says what it is, always in the same order: what the network is about, the source of the data, and the tool, for example <code>Colon cancer · TCGA · PANDA (netZooM 0.1)</code>; where two networks would read the same, the label adds what tells them apart, as the release does here. The download links of the network pages show the same label when the pointer is on them, followed by what the file holds and its format.
+    <pre><code>
+    for tissue in tissues:
+    	print(tissue['label'], tissue['network'])
+    </code></pre>
     </p>
     </div>
     <h4>C. Tutorial 2</h4>

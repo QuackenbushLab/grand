@@ -1,4 +1,4 @@
-{% load static %} 
+{% load static filelabels %} 
   <div class="card " id="cardtissuetcga">
     <div class="card-body">
       <h5 class="card-title">Variable description</h5>
@@ -88,7 +88,7 @@
                         <td>{{ tissue.tumorID }}</td>
                         {% if slug == 'LUAD' or slug == 'LUSC' or slug == 'KIRC' or slug == 'PAAD' or slug == 'PRAD' or slug == 'SKCM' or slug == 'STAD'%} 
                           {% if tissue.ss == '1' %}
-                            <td><div class="btn-group-vertical"><a href="{{ tissue.link }}" class="btn btn-outline-primary position-relative" role="button">Adj<span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-primary"><i class="fas fa-download"></i></span></a><span class="badge rounded-pill bg-light text-dark"><small>{{ tissue.size }}</small></span><a href="/networks/aggregate/{{ tissue.submitter_id_clean }}" class="btn btn-outline-success" role="button">Vis</a></div></td>
+                            <td><div class="btn-group-vertical"><a href="{{ tissue.link }}" title="{% samplelabel tissue.sample tissue.link %}" class="btn btn-outline-primary position-relative" role="button">Adj<span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-primary"><i class="fas fa-download"></i></span></a><span class="badge rounded-pill bg-light text-dark"><small>{{ tissue.size }}</small></span><a href="/networks/aggregate/{{ tissue.submitter_id_clean }}" class="btn btn-outline-success" role="button">Vis</a></div></td>
                           {% elif tissue.ss == '0' %}
                             <td>NA</td>
                           {% endif %}

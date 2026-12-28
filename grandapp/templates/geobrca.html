@@ -1,4 +1,4 @@
-{% load static %} 
+{% load static filelabels %} 
 <div class="accordion-item">
   <h2 class="accordion-header">
     <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseThree2" aria-expanded="false" aria-controls="collapseThree2"  id="cardtissuegeo">
@@ -86,7 +86,7 @@
                     <td>{{ tissue.tumor_location }}</td>
                     <td>{{ tissue.time_to_event }}</td>
                     <td>{{ tissue.vital_status }}</td>
-                    <td><div class="btn-group-vertical"><a href="{{ tissue.link }}" class="btn btn-outline-primary position-relative" role="button">Adj<span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-primary"><i class="fas fa-download"></i></span></a><span class="badge rounded-pill bg-light text-dark"><small>{{ tissue.size }}</small></span><a href="/networks/aggregate/{{ tissue.sampleclean }}" class="btn btn-outline-success" role="button">Vis</a></div></td>
+                    <td><div class="btn-group-vertical"><a href="{{ tissue.link }}" title="{% samplelabel tissue.sample tissue.link %}" class="btn btn-outline-primary position-relative" role="button">Adj<span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-primary"><i class="fas fa-download"></i></span></a><span class="badge rounded-pill bg-light text-dark"><small>{{ tissue.size }}</small></span><a href="/networks/aggregate/{{ tissue.sampleclean }}" class="btn btn-outline-success" role="button">Vis</a></div></td>
                   </tr>
                  {% endfor %}
                 </tbody>
