@@ -1,6 +1,6 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.core.exceptions import ObjectDoesNotExist
-from django.http import HttpResponse, HttpResponseRedirect
+from django.http import FileResponse, HttpResponse, HttpResponseRedirect
 from django.http import Http404
 from django.core import serializers
 from .models import Cell, Disease, Cancer
@@ -58,6 +58,8 @@ mg = mygene.MyGeneInfo()
 
 # the CCLE map
 from . import cclemap
+# a visitor's own compound in CLUEreg
+from . import owncompound
 
 def _set_first_column_name(df, name):
     """Rename the first column of df, whatever its current name."""
@@ -1366,12 +1368,31 @@ def celllanding(request,slug):
                   'nsamples':nsamples,'ndata':ndata, 'nagg':nagg, 'data':data, 'cellsample':cellsample, 'name':name, 'tool':tool, 'tooldrag':tooldrag, 'slugname':slugname, 'cellsampleegret':cellsampleegret, 'data3':data3}
     return render(request, "celllanding.html", returntupl)
 
+def _ownCompound(params, sense):
+    """The visitor's own compound of a CLUEreg result, for the result page of one sense ('reverse'
+    or 'similar'): what clueregResults found, with 'stats', the numbers of that sense.  None if the
+    query had no compound of the visitor's."""
+    param = params.first()
+    try:
+        own = json.loads(param.own) if param is not None and param.own else None
+    except ValueError:
+        return None
+    if own:
+        own['stats'] = own[sense]
+    return own
+
+def clueregSignature(request):
+    """src/cluereg/lib/signature.py as a download: the script the help page gives for making the
+    targeting profile of a compound from one's own networks."""
+    path = os.path.join(settings.BASE_DIR, 'src', 'cluereg', 'lib', 'signature.py')
+    return FileResponse(open(path, 'rb'), as_attachment=True, filename='signature.py', content_type='text/x-python')
+
 def analysis(request):
     if request.method == 'GET':
         form = GeneForm({'tfgene':''}, auto_id=True)
         combin = False
     else:
-         form = GeneForm(request.POST)
+         form = GeneForm(request.POST, auto_id=True)
          if form.is_valid():
              contentup   = request.POST['contentup']
              contentdown = request.POST['contentdown']
@@ -1385,16 +1406,19 @@ def analysis(request):
              # The TF database lists symbols, some of them since renamed; the gene database lists
              # Ensembl IDs, which mygene.info resolves a symbol to on its own.
              dbAliases  = databaseAliases('src/cluereg/data/tfNames.csv', dbNames) if gene==0 else None
-             data = contentup.split('\r\n')
-             data = list(filter(None, data))
-             data = convertGenelist(data,how=how,known=dbNames,aliases=dbAliases)
-             sampleUp = pd.DataFrame(data, columns = ['Gene'])
-             data = contentdown.split('\r\n')
-             data = list(filter(None, data))
-             data = convertGenelist(data,how=how,known=dbNames,aliases=dbAliases)
-             sampleDown = pd.DataFrame(data, columns = ['Gene'])
+             def pasted(content):
+                 """A list pasted in one of the boxes, a name on each line, as the database names them."""
+                 data = content.split('\r\n')
+                 data = list(filter(None, data))
+                 data = convertGenelist(data,how=how,known=dbNames,aliases=dbAliases)
+                 return pd.DataFrame(data, columns = ['Gene'])
+             sampleUp   = pasted(contentup)
+             sampleDown = pasted(contentdown)
+             # The visitor's own compound, if the query comes with one: scored as the others are.
+             ownup, owndown = form.cleaned_data['ownup'], form.cleaned_data['owndown']
+             own = (pasted(ownup), pasted(owndown)) if ownup.strip() or owndown.strip() else None
              try:
-                 result  = clueregResults(gene,sampleUp,sampleDown,brd,max_display,combin)
+                 result  = clueregResults(gene,sampleUp,sampleDown,brd,max_display,combin,own)
                  randid  = random.randint(1,1000000)
                  newID   = usage.next_result_slot()
                  rowsUp,rowsDown,rowsCombUp,rowsCombDown=[],[],[],[]
@@ -1424,12 +1448,16 @@ def analysis(request):
                  param.genesdown   = result['stats'][3]
                  param.query       = randid
                  param.combin     = combin
+                 # Also when there is none: the row served an earlier query, which may have had one.
+                 param.own        = json.dumps(dict(result['own'], name=form.cleaned_data['ownname'].strip())) if own else ''
                  # One transaction for the whole result, instead of one per row.
                  with transaction.atomic():
                      for row in rowsUp+rowsDown+rowsCombUp+rowsCombDown:
                          row.save()
                      param.save()
                  usage.increment(usage.GENE_SETS_ANALYZED)
+                 if own:
+                     usage.increment(usage.OWN_COMPOUNDS_SCORED)
              except BadHeaderError: #find a better exception
                  return HttpResponse('Invalid header found.')
              return redirect('/drugresult/' + str(accessKey) + '/reverse/')
@@ -1442,7 +1470,8 @@ def drugresult(request, id):
     drugdowncomb = Drugcombsdown.objects.filter(query=id)
     data = serializers.serialize("json", drugdown)
     sense='reverse'
-    return render(request, 'drugresult.html', {'params':params,'drugdown':drugdown,'id':id, 'data': data, 'sense':sense, 'drugdowncomb':drugdowncomb})
+    return render(request, 'drugresult.html', {'params':params,'drugdown':drugdown,'id':id, 'data': data, 'sense':sense, 'drugdowncomb':drugdowncomb,
+                                               'own':_ownCompound(params, sense)})
 
 def drugresultsimilar(request, id):
     params = Params.objects.filter(query=id)
@@ -1450,7 +1479,8 @@ def drugresultsimilar(request, id):
     drugupcomb = Drugcombsup.objects.filter(query=id)
     data = serializers.serialize("json", drugup)
     sense='similar'
-    return render(request, 'drugresultsimilar.html', {'params':params,'drugup':drugup,'id':id, 'data': data, 'sense':sense, 'drugupcomb':drugupcomb})
+    return render(request, 'drugresultsimilar.html', {'params':params,'drugup':drugup,'id':id, 'data': data, 'sense':sense, 'drugupcomb':drugupcomb,
+                                                      'own':_ownCompound(params, sense)})
 
 # Phenotype names too long for the results table.
 SHORT_GWAS_NAMES = {
@@ -1764,6 +1794,30 @@ def drugDatabase(gene):
         _drugDatabase[gene] = (sparse_matrix, sparse_matrix[:half,:] + sparse_matrix[half:,:], genNames, drugDF)
     return _drugDatabase[gene]
 
+def markedNames(genNames,sampleGenesUp,sampleGenesDown):
+    """Two lists of names as the database sees them: 1 at each of its names that the up list holds,
+    and the same for the down list."""
+    intersectUp     = np.array(np.isin(genNames,sampleGenesUp).ravel(), dtype=int)
+    intersectDown   = np.array(np.isin(genNames,sampleGenesDown).ravel(), dtype=int)
+    return intersectUp, intersectDown
+
+def overlapAndCosine(intersectUp,intersectDown,sparse_matrix,sparse_matrix_combined):
+    """The two scores of a query against each compound of a database: the columns of sparse_matrix,
+    and of sparse_matrix_combined, its two halves added.  The database may be a visitor's own
+    compound (owncompound.py), which is then scored by the same arithmetic as the others."""
+    intersectUpOv   = np.concatenate([intersectUp, intersectUp])
+    intersectDownOv = np.concatenate([intersectDown, intersectDown])
+
+    # Compute overlap
+    overlap         = intersectDownOv * sparse_matrix -intersectUpOv * sparse_matrix
+
+    # Compute cosine similarity
+    inputSig = intersectUp-intersectDown
+    cosDist  = cosine_similarity(inputSig.reshape(1,-1), sparse_matrix_combined.transpose())
+    cosDist  = cosDist.transpose()
+    cosDist  = np.concatenate( cosDist, axis=0 )
+    return overlap, cosDist
+
 def enrichCmapReg(gene,sampleGenesUp,sampleGenesDown,brd,max_display,combin):
     # init variables
     resdfcombup, resdfcombdown = [],[]
@@ -1776,19 +1830,8 @@ def enrichCmapReg(gene,sampleGenesUp,sampleGenesDown,brd,max_display,combin):
 
     # Construct input vector
     print('Computing enrichment score to ' + str(len(drugNames)) + ' drugs')
-    intersectUp     = np.array(np.isin(genNames,sampleGenesUp).ravel(), dtype=int)
-    intersectDown   = np.array(np.isin(genNames,sampleGenesDown).ravel(), dtype=int)
-    intersectUpOv   = np.concatenate([intersectUp, intersectUp])
-    intersectDownOv = np.concatenate([intersectDown, intersectDown])
-
-    # Compute overlap
-    overlap         = intersectDownOv * sparse_matrix -intersectUpOv * sparse_matrix
-
-    # Compute cosine similarity
-    inputSig = intersectUp-intersectDown
-    cosDist  = cosine_similarity(inputSig.reshape(1,-1), sparse_matrix_combined.transpose())
-    cosDist  = cosDist.transpose()
-    cosDist  = np.concatenate( cosDist, axis=0 )
+    intersectUp, intersectDown = markedNames(genNames,sampleGenesUp,sampleGenesDown)
+    overlap, cosDist           = overlapAndCosine(intersectUp,intersectDown,sparse_matrix,sparse_matrix_combined)
 
     # Print results
     indSort  = np.argsort(overlap)
@@ -1820,7 +1863,7 @@ def enrichCmapReg(gene,sampleGenesUp,sampleGenesDown,brd,max_display,combin):
             resdfcombdown = combDf(sparse_matrix_combined,max_display,drugNames,indSort,mode='down')  
     return drugNames, cosDist, overlap, indSort, stat1, stat2, stat3, stat4, drugDF, resdfcombup, resdfcombdown
 
-def clueregResults(gene,sampleUp,sampleDown,brd,max_display,combin):
+def clueregResults(gene,sampleUp,sampleDown,brd,max_display,combin,own=None):
     """The answer of a CLUEreg query as plain values, for its result pages and for the API.
 
     Returns 'similar', the compounds whose signature the query resembles, and 'reverse', the ones
@@ -1828,7 +1871,11 @@ def clueregResults(gene,sampleUp,sampleDown,brd,max_display,combin):
     (orig, drug, cosine, pval, tval, overlap, the identifiers of the compound, and qval).  Also
     'combup' and 'combdown', the tables of combinations ([] unless asked for), 'stats', the four
     counts enrichCmapReg gives for the query, and 'searched', the number of compounds it was
-    compared with."""
+    compared with.
+
+    own: a visitor's own compound, as its list of names with high targeting and its list of names
+    with low targeting, converted as the query's are.  The answer then has 'own', what
+    owncompound.score finds for it, with 'upin' and 'downin', the lengths of the two lists."""
     drugNames, cosDist, overlap, indSort, stat1, stat2, stat3, stat4, drugDF, resdfcombup, resdfcombdown = \
                enrichCmapReg(gene,sampleUp,sampleDown,brd,max_display,combin)
     if gene==0:
@@ -1892,17 +1939,29 @@ def clueregResults(gene,sampleUp,sampleDown,brd,max_display,combin):
     # the result rows need.  The two directions are separate questions, so each is
     # corrected on its own.  Without the p-value array, correct over the rows shown.
     roundedCos = np.round(cosDist,4)
+    everyPvals = {}
     for rows, sense, shown, pvalsShown in ((rowsUp, 'similar', indSort[0:max_display], pvalsUp),
                                            (rowsDown, 'reverse', indSort[-max_display:][::-1], pvalsDown)):
-        everyPval = allPvals(name, np.asarray(drugDF.index), roundedCos, sense)
+        everyPval = everyPvals[sense] = allPvals(name, np.asarray(drugDF.index), roundedCos, sense)
         if everyPval is None:
             qvals = multitest.fdrcorrection(pvalsShown)[1]
         else:
             qvals = multitest.fdrcorrection(everyPval)[1][shown]
         for i in range(max_display):
             rows[i]['qval'] = round(qvals[i],4)
-    return {'similar': rowsUp, 'reverse': rowsDown, 'combup': resdfcombup, 'combdown': resdfcombdown,
-            'stats': (stat1, stat2, stat3, stat4), 'searched': len(cosDist)}
+    answer = {'similar': rowsUp, 'reverse': rowsDown, 'combup': resdfcombup, 'combdown': resdfcombdown,
+              'stats': (stat1, stat2, stat3, stat4), 'searched': len(cosDist)}
+    if own is not None:
+        # Against the whole database for tau, as the null tables are, also when the search leaves
+        # the BRD- compounds out; the rank and the q-value are among the compounds searched.
+        profiles, genNames  = drugDatabase(gene)[1:3]
+        queryUp, queryDown  = markedNames(genNames,sampleUp,sampleDown)
+        ownUp, ownDown      = markedNames(genNames,own[0],own[1])
+        answer['own'] = owncompound.score(ownUp, ownDown, queryUp, queryDown, profiles,
+                                          owncompound.randomQueries(gene, len(genNames)),
+                                          overlap, everyPvals, overlapAndCosine)
+        answer['own'].update(upin=len(own[0]), downin=len(own[1]))
+    return answer
 
 def nullTableLines(path):
     """Where each line of a null table starts, from the index src/cluereg/lib/index_null_tables.py

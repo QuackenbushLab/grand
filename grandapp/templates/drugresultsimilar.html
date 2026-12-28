@@ -14,6 +14,8 @@
         {{ params.0.genesdown }}/{{ params.0.genesdownin }} entries are valid gene IDs in the down set.
         </p>
 </div>
+{# The visitor's own compound, when the query came with one. #}
+{% if own %}<div class="container col-9 px-0">{% include 'partials/own_compound.html' %}</div>{% endif %}
 
 
 <div class="container col-9 pb-5 mb-5">

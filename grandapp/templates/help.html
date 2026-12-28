@@ -155,6 +155,32 @@
     <p align="justify">Gene targeting refers to the weighted in-degree of a given gene. Since PANDA is usually validated against ChIP-seq data, targeting can be interpreted as the binding profile of TFs for a given gene in a particular experiment. Transcription targeting activity refers to the weighted out-degree of a given transcription factor. This tool serves for hypothesis generation whereas compounds that reverse/aggravate the gene/TF targeting patterns of a given experiment are hypothetical candidates for experimental validation. </p>
     <p align="justify">The overlap score is equal to card(intersect(Input_Genes_Up,Drug_Genes_down)) + card(intersect(Input_Genes_Down,Drug_Genes_Up))
      - card(intersect(Input_Genes_Up,Drugs_Genes_Up)) - card(intersect(Input_Genes_Down,Drugs_Genes_Down)). The cosine similarity compares the input vector to all the drugs. It is a signed measure that computes the direction of the vectors rather than their amplitude. In our case, we are interested in measuring the vectors of opposite directions, thus having negative cosine similarity.</p>
+
+    <h4 id="owncompound">Scoring a compound of your own</h4>
+    <p align="justify">CLUEreg can also score a compound that is not in its database. On the <a class="text-decoration-none" href="/analysis/">CLUEreg page</a>, open <i>Score a compound of your own</i> and enter the targeting profile of your compound, its high-targeted and its low-targeted TFs or genes, under the profile that you want to reverse (that of a disease, for example). Your compound is compared with that profile exactly as the compounds of the database are, and the two result pages show, above their table:</p>
+    <ul>
+      <li>its <b>overlap</b> and its <b>cosine</b>, computed as for a row of the table;</li>
+      <li>its <b>P-value</b>: the share of 10,000 random lists that score a cosine at least as extreme against it. These are the same lists that the compounds of the database are tested with;</li>
+      <li>its <b>Tau</b>: the same share among the 19,812 compounds of the database taken as queries;</li>
+      <li>its <b>Q-value</b>: its P-value corrected for multiple testing together with the P-values of the compounds searched;</li>
+      <li>its <b>rank</b>: the place that its overlap gives it in the table, among the compounds searched.</li>
+    </ul>
+    <p align="justify">A compound of the database entered this way gets the overlap, the cosine, the P-value and the Tau of its row in the table. Only the scores of your compound are stored with the result, not its lists. The same can be done through the <a class="text-decoration-none" href="#api">API</a>, with <code>own_up</code> and <code>own_down</code> (see Tutorial 3).</p>
+
+    <h4>Making the targeting profile of a compound</h4>
+    <p align="justify">The profiles of the database were made as follows. For each compound, one PANDA network was built from all its expression profiles in <a class="text-decoration-none" href="https://clue.io" target="_blank">CLUE</a>, across cell lines, doses and time points. The targeting of each TF (the sum of the weights of its edges) and of each gene (the sum of the weights of the edges that reach it) was taken from that network, and standardised across the 19,812 compounds. The TFs and genes more than 2 standard deviations above the mean are the high-targeted ones of a compound; the ones more than 2 below the mean are its low-targeted ones.</p>
+    <p align="justify">For a compound of your own, with the expression profiles of treated samples and of control samples:</p>
+    <ol>
+      <li>Build a PANDA network from the treated samples and another one from the control samples, with the same motif and protein-protein interaction data and the same genes, for example with <a class="text-decoration-none" href="https://netzoo.github.io" target="_blank">netZooPy, netZooR or netZooM</a>.</li>
+      <li>In each network, compute the targeting of each TF and of each gene.</li>
+      <li>Subtract the control from the treated, and standardise the differences across the TFs, and across the genes.</li>
+      <li>The names above 2 are the high-targeted list of the compound, the names below -2 its low-targeted list.</li>
+    </ol>
+    <p align="justify">The script <a class="text-decoration-none" href="/cluereg/signature.py">signature.py</a> does steps 2 to 4 from the two network files, which can be adjacency matrices or lists of edges as the netZoo tools save them:</p>
+    <pre><code>
+    python signature.py --treated treated_panda.txt --control control_panda.txt --out mycompound
+    </code></pre>
+    <p align="justify">It writes <code>mycompound_TF_up.txt</code> and <code>mycompound_TF_down.txt</code>, to enter with <i>TF targeting</i>, and <code>mycompound_gene_up.txt</code> and <code>mycompound_gene_down.txt</code>, to enter with <i>Gene targeting</i>. Several networks can be given on each side (single-sample networks, for example); their targeting is averaged. The profile that you want to reverse is made the same way, from the networks of the disease and of its control. CLUEreg knows 644 TFs and 12,282 genes; other names are left out, and the result page tells how many names were recognized.</p>
     </div>
 
     <br><br>
@@ -291,7 +317,18 @@
     for compound in result['reverse']:
     	print(compound['compound'], compound['overlap'], compound['cosine'], compound['p_value'])
     </code></pre>
-    <code>result['query']</code> tells how many of the names that were sent are in the database. The enrichment analysis takes a list of TFs.
+    <code>result['query']</code> tells how many of the names that were sent are in the database.
+    <br><br>
+    To score a compound of our own against the same profile (see <a class="text-decoration-none" href="#owncompound">Scoring a compound of your own</a>), we add its high-targeted TFs in <code>own_up</code> and its low-targeted TFs in <code>own_down</code>.
+    <pre><code>
+    query['own_up']   = ['MEIS2', 'MEOX1', 'MGA', 'MITF', 'ESR1', 'GATA3']
+    query['own_down'] = ['AHR', 'ALX1', 'AR', 'ARID3A', 'FOXA1', 'SOX2']
+    query['own_name'] = 'my compound'
+    result = requests.post('https://grand.networkmedicine.org/api/v1/cluereg/', json=query).json()
+    mine   = result['own_compound']
+    print(mine['overlap'], mine['cosine'], mine['reverse']['p_value'], mine['reverse']['tau'], mine['reverse']['rank'])
+    </code></pre>
+    <code>mine['reverse']</code> tests whether the compound reverses the profile and <code>mine['similar']</code> whether it resembles it. The enrichment analysis takes a list of TFs.
     <pre><code>
     query    = {'tfs': ['MAX', 'MYC', 'MYOD1', 'CLOCK', 'NEUROD1', 'TCF3', 'IRF4', 'IRF8']}
     response = requests.post('https://grand.networkmedicine.org/api/v1/tfenrichment/', json=query)

@@ -17,6 +17,8 @@ GENE_SETS_ANALYZED = 'gene_sets_analyzed'
 # which no page view records.
 CLUEREG_API_QUERIES = 'cluereg_api_queries'
 TF_ENRICHMENT_API_QUERIES = 'tf_enrichment_api_queries'
+# CLUEreg queries, from the page or the API, that came with a compound of the visitor's own.
+OWN_COMPOUNDS_SCORED = 'own_compounds_scored'
 # Rotates through the result rows pre-allocated in db.sqlite3 (nuser = 0..9).
 RESULT_SLOTS = 'result_slots'
 N_RESULT_SLOTS = 10

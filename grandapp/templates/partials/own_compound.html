@@ -1,0 +1,52 @@
+{% load humanize %}
+{# The visitor's own compound on a CLUEreg result page: own (views._ownCompound) and sense, 'reverse' or 'similar'. #}
+<div class="card border-success mb-4" id="owncompound">
+  <div class="card-header">
+    <strong>{{ own.name|default:"Your compound" }}</strong>
+    <span class="text-muted">&nbsp;&middot;&nbsp; your own compound, scored against the query as the compounds of the database are</span>
+  </div>
+  <div class="card-body">
+    {% if own.names %}
+    <table class="table table-sm mb-2" id="owncompoundtbl">
+      <thead>
+        <tr>
+          <th scope="col">Overlap</th>
+          <th scope="col">Cosine</th>
+          <th scope="col">P-value</th>
+          <th scope="col">Q-value</th>
+          <th scope="col">Tau</th>
+          <th scope="col">Rank <i class="far fa-question-circle"
+            data-bs-toggle="popover"
+            data-bs-trigger="hover"
+            data-bs-placement="top"
+            data-bs-animation="false"
+            data-bs-content="The place its overlap gives it in the table below, among the compounds the query searched.">
+          </i></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>{{ own.overlap }}</td>
+          <td>{{ own.cosine }}</td>
+          <td>{{ own.stats.pval|default_if_none:"not available" }}</td>
+          <td>{{ own.stats.qval|default_if_none:"not available" }}</td>
+          <td>{{ own.stats.tval }}</td>
+          <td>{{ own.stats.rank|intcomma }} of {{ own.searched|add:1|intcomma }}{% if own.stats.tied %}
+            <span class="text-muted">({{ own.stats.tied|intcomma }} compound{{ own.stats.tied|pluralize }} with the same overlap)</span>{% endif %}</td>
+        </tr>
+      </tbody>
+    </table>
+    {% else %}
+    <p class="mb-2">None of the names of this compound is in the database, so it could not be scored.</p>
+    {% endif %}
+    <p class="small text-muted mb-0">
+      {{ own.up }}/{{ own.upin }} entries are valid gene IDs in its up set.
+      {{ own.down }}/{{ own.downin }} entries are valid gene IDs in its down set.
+      {% if own.names %}
+      {% if sense == 'reverse' %}The P-value, Q-value and Tau on this tab test whether the compound reverses the query; the Similar tab tests whether it resembles it.
+      {% else %}The P-value, Q-value and Tau on this tab test whether the compound resembles the query; the Reverse tab tests whether it reverses it.{% endif %}
+      {% endif %}
+      <a href="/help/#owncompound" class="text-decoration-none">How it is scored</a>.
+    </p>
+  </div>
+</div>

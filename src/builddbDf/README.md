@@ -116,6 +116,7 @@ files; "drugs/lincs/" below lists them in the order they run.
 | per-sample and per-drug numbers of the site's drug tables (`grandapp/migrations/data/0265_*.csv.gz`) | `lincs/finish_lioness.py tables` | the targeting arrays and the signatures; the site's two drug tables | from the published targeting tables and the signatures: `cleannames`, `difftar`, `difftargenes`, `diffexp` and `diffexpgenes` identical for the 173,013 samples, the per-drug file byte for byte. `infl` not checked: the distance to the aggregate network it is ranked from is stored nowhere |
 | CLUEreg's database, `src/cluereg/data/`: `sparse_cmapreg.npz`, `sparse_cmapregtf.npz`, `drugNames.csv`, `drugNamesAug.csv`, `geneNames.csv`, `tfNames.csv` | `lincs/stage1_prepare.py`, `lincs/build_cluereg.py` (GPU), `lincs/finish_cluereg.py` | Level 3 matrix, `inst_info` and `pert_info` of GEO GSE92742; `tissues/motif/tissues_motif.txt` of the bucket; `ppi2015_freeze.txt`; `geneIDS_Ensembl_bioDBnet.txt` | the GPU step was not run again. `stage1_prepare.py` gives the 19,812 compounds of the build, in its order, each with the same profiles; `finish_cluereg.py`, on the scores the build kept, gives the six files byte for byte |
 | CLUEreg's null tables, `data/resDf{TF,Gene}{,Tau}.csv` on the server | `lincs/nulls.py`; `src/cluereg/lib/index_null_tables.py` indexes them | the database; `hgnc_complete_set.txt` | the four tables identical (SHA-256 of the files) |
+| the 10,000 random queries of those tables, `src/cluereg/data/sparse_randomqueries.npz` (genes) and `sparse_randomqueriestf.npz` (TFs), which the site scores a visitor's own compound against | `lincs/nulls.py`, alone with `queries` as its last word | the names of the database; `hgnc_complete_set.txt` | the two files identical; the cosines of these queries with the compounds give `resDfTF.csv` and `resDfGene.csv` byte for byte |
 | `static/molcluereg/`, structure pictures | `generateDrugStructureCluereg.py` | `drugNamesAug.csv` | not run |
 
 `buildDrugDf.py` and `generateDrugStructure.py` build the drug tables and the structure pictures
@@ -147,7 +148,7 @@ CLUEreg's compound database (GEO GSE92742, Level 3):
 | `stage1_prepare.py` | `geneIDS_Ensembl_bioDBnet.txt` (Entrez to Ensembl, 12,328 genes); `tissues_motif.txt`; `ppi2015_freeze.txt`; `GSE92742_Broad_LINCS_inst_info.txt` | 12,282 genes, 644 TFs, the two normalised priors, 19,812 compounds and the profiles of each |
 | `build_cluereg.py --out /data/out/cluereg` (GPU; `--shard k --nshards n` to split) | `GSE92742_Broad_LINCS_Level3_INF_mlr12k_n1319138x12328.gctx` | per compound: PANDA on its own profiles, then the sum of each TF's and each gene's edges |
 | `finish_cluereg.py <dir>` | the scores; `GSE92742_Broad_LINCS_pert_info.txt` | the six files of `src/cluereg/data/`, and the scores before the z-score |
-| `nulls.py <dir> hgnc_complete_set.txt` | the six files | the four null tables (10,000 random queries with a fixed seed; each compound against all compounds) |
+| `nulls.py <dir> hgnc_complete_set.txt` | the six files | the four null tables (10,000 random queries with a fixed seed; each compound against all compounds) and the random queries themselves, `sparse_randomqueries.npz` and `sparse_randomqueriestf.npz`; with `queries` as a third word, only those two |
 
 The 173,013 drug samples (GEO GSE92742 and GSE70138, Level 4):
 
