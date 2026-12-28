@@ -388,6 +388,12 @@ class Drawings(SimpleTestCase):
 class NetworkPages(SimpleTestCase):
     """Which files of the bucket a network page draws from."""
 
+    def sample(self, **more):
+        fields = dict(age_at_initial_pathologic_diagnosis='61', race='-', gender='FEMALE', tumor_location='cecum',
+                      anatomic_neoplasm_subdivision='Cecum')
+        fields.update(more)
+        return mock.Mock(**fields)
+
     def test_an_aggregate_network_and_its_motif(self):
         where = views.mapObjectkey('ACC')
         self.assertEqual(where[:3], ('cancer/aggnets/networks/panda_ACC.csv', 'Aggregate', 'Cancer'))
@@ -403,6 +409,25 @@ class NetworkPages(SimpleTestCase):
         page = views._networkPage('ACC', views.mapObjectkey('ACC'))
         self.assertNotIn('disabled', page['netform'].fields['edgetargeting'].widget.attrs)
         self.assertIn('"label":"TF"', page['nodes'])
+
+    def test_the_two_colon_networks_and_their_samples(self):
+        self.assertEqual(views.mapObjectkey('COAD_1')[:2], ('cancer/colon_cancer/networks/panda/Colon_cancer_TCGA.csv', 'Aggregate'))
+        self.assertEqual(views.mapObjectkey('COAD_2')[:2], ('cancer/colon_cancer/networks/panda/Colon_cancer_GEO.csv', 'Aggregate'))
+        self.assertEqual(views.mapObjectkey('COAD_2')[4], 'cancers/COAD_cancer')
+        with mock.patch.object(views.Geosample.objects, 'get', return_value=self.sample()) as get:
+            where = views.mapObjectkey('COAD_2_GSM358341')
+            get.assert_called_with(sample='GSM358341')
+            self.assertEqual(where[:2], ('cancer/colon_cancer/networks/lioness/Colon_cancer_sample_GSM358341.csv', 'Single sample'))
+            self.assertEqual(where[4], 'cancers/COAD_cancer')
+            self.assertEqual(views.motifKey('COAD_2_GSM358341', where), 'cancer/colon_cancer/cancer_colon_motif_geo.txt')
+            self.assertEqual(views.mapObjectkey('COAD_2_GSM358341', modality='expression')[0], 'cancer/colon_cancer/cancer_colon_expression_geo.txt')
+        with mock.patch.object(views.Tcgasample.objects, 'get', return_value=self.sample()) as get:
+            slug = 'COAD_1_TCGA_3L_AA1B_01A_11R_A37K_07'
+            where = views.mapObjectkey(slug)
+            get.assert_called_with(sample='TCGA-3L-AA1B-01A-11R-A37K-07')
+            self.assertEqual(where[:2], ('cancer/colon_cancer/networks/lioness/Colon_cancer_sample_TCGA-3L-AA1B-01A-11R-A37K-07.csv', 'Single sample'))
+            self.assertEqual(views.motifKey(slug, where), 'cancer/colon_cancer/cancer_colon_motif.txt')
+            self.assertEqual(views.mapObjectkey(slug, modality='expression')[0], 'cancer/colon_cancer/cancer_colon_expression_tcga.txt')
 
     def test_a_motif_as_a_list_of_edges(self):
         bucket = mock.Mock()

@@ -2517,22 +2517,22 @@ def _mapObjectkey(slug,modality='network',how='',sex=''):
             elif slug=='GBM_3':
                 object_key = 'cancer/glioblastoma_cancer/cancer_glioblastoma_v_expression.txt'
         backpage   = 'cancers/GBM_cancer'
-    elif slug[:6] in ['COAD_1','COAD_2']: # colon cancer
+    elif slug in ['COAD_1','COAD_2']: # colon cancer, the two aggregate networks
         ssagg='Aggregate'
         categorynet='Cancer'
-        if slug[:6]=='COAD_1':
+        if slug=='COAD_1':
             object_key = 'cancer/colon_cancer/networks/panda/Colon_cancer_TCGA.csv'
             if modality == 'motif':
                 object_key='cancer/colon_cancer/cancer_colon_motif.txt'
             elif modality == 'expression':
                 object_key='cancer/colon_cancer/cancer_colon_expression_tcga.txt'
-        elif slug[:6]=='COAD_2':
+        elif slug=='COAD_2':
             object_key = 'cancer/colon_cancer/networks/panda/Colon_cancer_GEO.csv'
             if modality == 'motif':
                 object_key='cancer/colon_cancer/cancer_colon_motif_geo.txt'
             elif modality == 'expression':
                 object_key='cancer/colon_cancer/cancer_colon_expression_geo.txt'
-        backpage   = 'cancers/GBM_cancer'
+        backpage   = 'cancers/COAD_cancer'
     elif slug in ["ACC","BLCA","CHOL","DLBC","ESCA","HNSC","KICH","KIRC","KIRP","LAML","LGG","LUAD","LUSC","MESO","PAAD","PCPG","READ","SARC","SKCM","STAD","THCA","THYM","UVM"]:
         ssagg='Aggregate'
         categorynet='Cancer'
@@ -2608,8 +2608,15 @@ def _mapObjectkey(slug,modality='network',how='',sex=''):
         cancername = str.split(slug,'_')[0]
         tcganame   = '-'.join(str.split(slug,'_')[2:])
         if cancername=='COAD':
-            if str.split(slug,'_')[1] == '1':
+            if str.split(slug,'_')[1] in ['1','2']:
+                # The samples of the two data sets of the colon cancer study: COAD_1_TCGA-... and
+                # COAD_2_GSM...  Each has its own network; the motif and the expression table are
+                # those of its data set.
                 object_key = 'cancer/colon_cancer/networks/lioness/Colon_cancer_sample_' + tcganame + '.csv'
+                if modality == 'motif':
+                    object_key = 'cancer/colon_cancer/cancer_colon_motif.txt' if str.split(slug,'_')[1] == '1' else 'cancer/colon_cancer/cancer_colon_motif_geo.txt'
+                elif modality == 'expression':
+                    object_key = 'cancer/colon_cancer/cancer_colon_expression_tcga.txt' if str.split(slug,'_')[1] == '1' else 'cancer/colon_cancer/cancer_colon_expression_geo.txt'
                 if (str.split(slug,'_')[2][0:3] == 'GSM'):
                     pancreassample   = Geosample.objects.get(sample=tcganame)
                     attr4  = pancreassample.tumor_location
