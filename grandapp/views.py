@@ -41,6 +41,8 @@ from statsmodels.stats import multitest # for fdr correction
 # to fetch single-sample network
 from io import StringIO, BytesIO # python3; python2: BytesIO 
 import boto3
+from botocore import UNSIGNED
+from botocore.config import Config
 
 # for enrich drug
 import scipy as sp # for sparse matrices
@@ -342,8 +344,8 @@ def motifEdges(object_key):
     edges of a drawing which ones the motif supports.  The server keeps them, as it keeps the
     networks (netcache.py), and asks the bucket each time whether its file is still the one they
     were read from."""
-    client  = boto3.client('s3')
-    version = netcache.version(client.head_object(Bucket='granddb', Key=object_key))
+    client, bucket = bucketOf(object_key)
+    version = netcache.version(client.head_object(Bucket=bucket, Key=object_key))
     motif   = netcache.readSupport(object_key, version)
     if motif is None:
         edges = fetchNetwork(object_key, how='motif')
@@ -372,8 +374,8 @@ def expressionMeans(object_key, samples=()):
     over the columns numbered in `samples` when some are.  The server keeps both once worked out,
     as it keeps the networks (netcache.py): reading a table of 30,000 genes by hundreds of samples
     for two hundred numbers took most of the time of such a drawing."""
-    client  = boto3.client('s3')
-    version = netcache.version(client.head_object(Bucket='granddb', Key=object_key))
+    client, bucket = bucketOf(object_key)
+    version = netcache.version(client.head_object(Bucket=bucket, Key=object_key))
     part    = 'all' if len(samples) == 0 else hashlib.sha1(np.asarray(samples, dtype='int64').tobytes()).hexdigest()[:12]
     means   = netcache.readMeans(object_key, part, version)
     if means is None:
@@ -2162,13 +2164,28 @@ def selectgenes(df,tfgenesel,geneform,tfform,goform,gwasform):
             print('no intersection')
     return df, found, ngwas, ngenesfound
 
+# The motif prior the 150 pancreatic cancer networks of the netbook were built from.  It is kept
+# with the netbook, in the netzoo bucket, where the entry of these networks links it.
+PANCREAS_NETBOOK_MOTIF = 'netbooks/netZooR/lioness_tcga_targeting_netbook/motif_prior.txt'
+
+# The files the pages read are in the granddb bucket, but for these, which are public files of
+# another bucket: file -> (bucket, region).
+ELSEWHERE = {PANCREAS_NETBOOK_MOTIF: ('netzoo', 'us-east-2')}
+
+def bucketOf(object_key):
+    """A client to read a file with, and the bucket the file is in.  A public file of another
+    bucket is read without the server's credentials, which are for granddb."""
+    if object_key in ELSEWHERE:
+        name, region = ELSEWHERE[object_key]
+        return boto3.client('s3', region_name=region, config=Config(signature_version=UNSIGNED)), name
+    return boto3.client('s3'), 'granddb'
+
 def fetchNetwork(object_key,how='net',sexind=[],keep=False):
     """A file of the bucket as a table: a network or an expression table (how 'net'), the edges of
     a motif (how 'motif') or targeting scores (how 'sig').  keep: the file is a network that pages
     draw, and the server keeps a copy of it once read (netcache.py); the bucket is asked each time
     whether its file is still the one the copy was made from."""
-    client = boto3.client('s3')
-    bucket_name = 'granddb'
+    client, bucket_name = bucketOf(object_key)
     kept = keep and how=='net' and len(sexind) == 0 and netcache.on()
     if kept:
         df = netcache.read(object_key, netcache.version(client.head_object(Bucket=bucket_name, Key=object_key)))
@@ -2602,7 +2619,10 @@ def _mapObjectkey(slug,modality='network',how='',sex=''):
             if str.split(slug,'_')[1] == '1':
                 object_key = 'cancer/pancreas_cancer/networks/lioness/' + tcganame + '.csv'
                 if modality == 'motif':
-                    object_key='cancer/colon_cancer/cancer_colon_motif.txt'
+                    # The motif these networks were built from: regulators by symbol, genes by
+                    # Ensembl id, as the networks name them.  The colon motif that was read here
+                    # names genes by symbol, so it marked no edge of these networks.
+                    object_key = PANCREAS_NETBOOK_MOTIF
                 elif modality == 'expression':
                     object_key='cancer/pancreas_cancer/pdac_expression_sd_log_04.txt'
                 pancreassample   = Pancreassample.objects.get(sample=tcganame)

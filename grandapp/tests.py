@@ -583,6 +583,29 @@ class NetworkPages(SimpleTestCase):
             self.assertEqual(views.motifKey(slug, where), 'cancer/glioblastoma_cancer/cancer_glioblastoma_d2_motif.txt')
             self.assertEqual(views.mapObjectkey('GBM_1' + slug[5:], modality='expression')[0], 'cancer/glioblastoma_cancer/cancer_glioblastoma_d1_expression.txt')
 
+    def test_a_pancreatic_cancer_sample_of_the_netbook_has_the_motif_of_the_netbook(self):
+        with mock.patch.object(views.Pancreassample.objects, 'get', return_value=mock.Mock()) as get:
+            slug = 'PAAD_1_TCGA_2J_AAB1_01A_11R_A41B_07'
+            where = views.mapObjectkey(slug)
+            get.assert_called_with(sample='TCGA-2J-AAB1-01A-11R-A41B-07')
+            self.assertEqual(where[:2], ('cancer/pancreas_cancer/networks/lioness/TCGA-2J-AAB1-01A-11R-A41B-07.csv', 'Single sample'))
+            self.assertEqual(views.motifKey(slug, where), views.PANCREAS_NETBOOK_MOTIF)
+            self.assertEqual(views.mapObjectkey(slug, modality='expression')[0], 'cancer/pancreas_cancer/pdac_expression_sd_log_04.txt')
+
+    def test_a_file_kept_in_another_bucket_is_read_there_without_credentials(self):
+        asked = []
+        def client(*args, **settings):
+            asked.append(settings)
+            return mock.Mock(get_object=mock.Mock(return_value={'Body': io.BytesIO(b'TF1\tENSG1\t1\nTF2\tENSG2\t1\n')}))
+        with mock.patch.object(views.boto3, 'client', side_effect=client):
+            reader, bucket = views.bucketOf(views.PANCREAS_NETBOOK_MOTIF)
+            self.assertEqual(bucket, 'netzoo')
+            self.assertEqual(asked[-1]['config'].signature_version, views.UNSIGNED)
+            self.assertEqual(views.bucketOf('tissues/motif/tissues_motif.txt')[1], 'granddb')
+            self.assertEqual(asked[-1], {})
+            edges = views.fetchNetwork(views.PANCREAS_NETBOOK_MOTIF, how='motif')
+        self.assertEqual(edges.to_dict('list'), {'source': ['TF1', 'TF2'], 'target': ['ENSG1', 'ENSG2'], 'value': [1, 1]})
+
     def test_the_motif_of_an_otter_network_has_its_regulators_in_the_columns(self):
         bucket = mock.Mock()
         bucket.get_object.return_value = {'Body': io.BytesIO(b'Row,TF1,TF2\nG1,1,0\nG2,0,1\nG3,1,1\n')}
