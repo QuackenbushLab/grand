@@ -5,7 +5,8 @@ Each signature is made from its own replicate profiles, found in GEO's Level 4 m
 
 Reads   /data/geo/<Level 4 matrix of the data set>.gctx
         /data/in2020/<inst_info of the data set>_DRH_aug.txt   the profiles kept for the Drug Repurposing Hub compounds (column
-                                                               cid) and the signature each belongs to (column exp_id)
+                                                               cid) and the signature each belongs to (column exp_id);
+                                                               both tables are in s3://granddb/drugs/lincs/
 Writes  /data/work/level5_<data set>.npy        signatures x genes, float32, signatures in order of first appearance in the table
         /data/work/level5_ids_<data set>.npy    signature ids
         /data/work/level5_rid_<data set>.npy    gene ids, in the order of the matrix

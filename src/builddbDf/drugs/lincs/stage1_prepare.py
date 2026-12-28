@@ -1,9 +1,10 @@
 """Inputs of the compound build, prepared the way the MATLAB code of 2019 prepared them.
 
 Reads
-  /data/in/geneIDS_Ensembl_bioDBnet.txt       Entrez to Ensembl table of the 12,328 LINCS genes       (batchPanda.m)
+  /data/in/geneIDS_Ensembl_bioDBnet.txt       Entrez to Ensembl table of the 12,328 LINCS genes       (batchPanda.m;
+                                              s3://granddb/drugs/lincs/geneIDS_Ensembl_bioDBnet.txt)
   /data/in/tissues_motif.txt                  motif prior: TF, gene, weight (s3://granddb/tissues/motif/tissues_motif.txt)
-  /data/in/ppi2015_freeze.txt                 protein-protein prior: TF, TF, weight
+  /data/in/ppi2015_freeze.txt                 protein-protein prior: TF, TF, weight (s3://granddb/drugs/lincs/ppi2015_freeze.txt)
   /data/geo/GSE92742_Broad_LINCS_inst_info.txt
 Writes to /data/work
   genes.pkl        which rows of the expression matrix are kept, and their Ensembl names (batchPanda.m)

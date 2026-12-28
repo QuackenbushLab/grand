@@ -33,8 +33,8 @@ download where the ETag could not be recomputed. The tables of the next section 
 | CCLE, 1,376 cell lines | expression, motif and PPI, in the bucket (`cells/expression/CCLE_expression_withinSample.csv`, `cells/motif/regMatCont2ProcessedEdges.csv`, `optPANDA/ppi/ppi_complete.txt`) | MATLAB: netZooM `panda_run`, `lioness_run`; the calls are in `cells/scripts/reproduceccleNetwork.m` of the bucket | in MATLAB R2024b, netZooM 0.5.3: the first two cell lines come out the same to 9 decimals |
 | EGRET: LCL, iPSC, cardiomyocytes | genotypes, eQTL, motif, PPI and expression, in the bucket | not here (netZooR EGRET, by the authors of the method) | no |
 | DRAGON miRNA of CCLE | `cells/expression/` | Python, `cells/generatemirnadragon.py`; does not run as it is | no |
-| Small molecules: 173,013 samples | GEO GSE92742 and GSE70138, Level 4; two sample tables of 2020, not public | Python, `drugs/lincs/` (one step on a GPU) | every step but the GPU one: the expression table, the writer of the two targeting tables and the numbers of the site's tables identical (`infl` could not be checked) |
-| CLUEreg, 19,812 compounds | GEO GSE92742, Level 3; priors, two of them not public | Python, `drugs/lincs/` (one step on a GPU) | every step but the GPU one: the six files of the database and the four null tables identical |
+| Small molecules: 173,013 samples | GEO GSE92742 and GSE70138, Level 4; two sample tables of 2020, in `drugs/lincs/` of the bucket | Python, `drugs/lincs/` (one step on a GPU) | every step but the GPU one: the expression table, the writer of the two targeting tables and the numbers of the site's tables identical (`infl` could not be checked) |
+| CLUEreg, 19,812 compounds | GEO GSE92742, Level 3; priors, in the bucket | Python, `drugs/lincs/` (one step on a GPU) | every step but the GPU one: the six files of the database and the four null tables identical |
 
 Where the tool is MATLAB, it was run in MATLAB R2024b (Update 10) on the published inputs, with
 the netZooM release named in the table, and the result was compared with the served file. Nothing
@@ -166,9 +166,10 @@ The 173,013 drug samples (GEO GSE92742 and GSE70138, Level 4):
 | `finish_lioness.py assemble`, `tables`, `csv` | the parts; for `tables`, the site's two drug tables exported as CSV | the arrays; the numbers of the site's tables; the three tables of all samples |
 | `../generateSingleSig.py` | the two targeting tables | the per-sample files |
 
-Inputs that are not public: the two `_DRH_aug.txt` tables (written in 2020 by the MATLAB code,
-from GEO's `sig_info` and `inst_info` and the lists of the Drug Repurposing Hub),
-`geneIDS_Ensembl_bioDBnet.txt` and `ppi2015_freeze.txt`. The lab has them.
+Inputs that GEO does not have are in `s3://granddb/drugs/lincs/`: the two `_DRH_aug.txt` tables
+(written in 2020 by the MATLAB code, from GEO's `sig_info` and `inst_info` and the lists of the
+Drug Repurposing Hub), `geneIDS_Ensembl_bioDBnet.txt` and `ppi2015_freeze.txt` (1,521,132 bytes;
+`drugs/drugs_ppi.txt`, the prior of the drug samples, is another file).
 
 The two GPU steps use CuPy (`numpy==2.4.6`, `cupy-cuda12x==14.3.0`); the others run on any machine
 with numpy, pandas, scipy and h5py. `level5.py` converts the ranks of the replicates to double
