@@ -49,6 +49,9 @@ $(document).ready(function() {
     var x = -container.clientWidth +50 ;
     var y = -container.clientHeight / 2 + 50;
     var step = 170;
+    // The markers of the legend have a size of their own. With a value instead, the library
+    // sized every node of the drawing itself, so the panel's size and label size did nothing,
+    // and the value entered the range that nodes sized by their value are scaled over.
     if (slug.substr(-4) == 'PUMA' || slug == 'mirnadragon' || slug.substr(0,10) == 'BRCA_mirna' ){
     nodes.push({
       id: 1003,
@@ -56,7 +59,7 @@ $(document).ready(function() {
       y: y,
       label: "miRNA",
       group: "mir",
-      value: 36,
+      size: 20,
       fixed: true,
       physics: false,
       font: { size: 24},
@@ -68,7 +71,7 @@ $(document).ready(function() {
       y: y,
       label: "TF",
       group: "tf",
-      value: 36,
+      size: 20,
       fixed: true,
       physics: false,
       font: { size: 24},
@@ -80,7 +83,7 @@ $(document).ready(function() {
       y: y + step,
       label: "Gene",
       group: "exp",
-      value: 36,
+      size: 20,
       fixed: true,
       physics: false,
       font: { size: 24},
@@ -116,7 +119,6 @@ $(document).ready(function() {
 
       configure: {
         container: document.getElementById("config"),
-        showButton: false,
       },
       groups: {
         exp: {
@@ -154,7 +156,10 @@ $(document).ready(function() {
 
 
     
+    // The configuration panel under the drawing: see networkOptions.js.
+    var panel = grandNetworkOptions.prepare(data, options);
     network = new vis.Network(container, data, options);
+    panel.attach(network);
     
 
 
