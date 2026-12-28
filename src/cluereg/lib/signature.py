@@ -3,8 +3,9 @@
     python signature.py --treated treated.csv [more ...] --control control.csv [more ...] [--out compound] [--cutoff 2]
 
 A network is a file as the netZoo tools and GRAND write them: an adjacency matrix with the TFs in the
-rows and the genes in the columns, or a list of edges with the columns TF, gene, weight (or TF, gene,
-motif, weight, as PANDA saves it), with or without a header, separated by commas, tabs or spaces.
+rows and the genes in the columns, named in the first column and in the first line, or a list of
+edges with the columns TF, gene, weight (or TF, gene, motif, weight, as PANDA saves it), with or
+without a header.  Either is separated by commas, tabs or spaces, and holds one network.
 The networks of the two sides should be built in the same way: same tool, same motif and
 protein-protein interaction priors, same genes.
 
@@ -81,8 +82,9 @@ def read_network(path, layout='auto'):
         matrix = pd.read_csv(path, sep=sep, index_col=0)
         matrix.index, matrix.columns = matrix.index.astype(str), matrix.columns.astype(str)
         if not all(pd.api.types.is_numeric_dtype(kind) for kind in matrix.dtypes):
-            sys.exit('%s: read as an adjacency matrix, but not all its cells are numbers; '
-                     'if it is a list of edges, say --layout edges' % path)
+            sys.exit('%s: read as an adjacency matrix, but not all its cells are numbers. A list of edges holds one '
+                     'network, in the columns TF, gene, weight, or TF, gene, motif, weight; this file has %d columns'
+                     % (path, width))
         if all(_number(name) for name in matrix.index[:50]):
             sys.exit('%s: this matrix does not name its rows; the script needs the names of the TFs, '
                      'in the first column, and of the genes, in the first line' % path)

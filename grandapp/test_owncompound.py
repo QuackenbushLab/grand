@@ -448,7 +448,7 @@ class AProfileFromNetworks(SimpleTestCase):
         samples = ''.join('%s %s 1.0 2.0 3.0 4.0\n' % (tf, gene) for tf in self.TFS for gene in self.GENES)
         bare    = '\n'.join(' '.join(str(float(weight)) for weight in row) for row in self.treated.values) + '\n'
         for path, layout, reason in ((file('bare.txt', bare), 'auto', 'does not name its rows'),
-                                     (file('samples.txt', samples), 'auto', 'say --layout edges'),
+                                     (file('samples.txt', samples), 'auto', 'not all its cells are numbers'),
                                      (file('samples.txt', samples), 'edges', 'this file has 6 columns'),
                                      (file('words.txt', 'T1 G1 high\nT1 G2 low\nT2 G1 low\n'), 'auto', 'not all numbers'),
                                      (file('line.txt', 'T1 G1 1.0\n'), 'auto', 'no network in this file'),
