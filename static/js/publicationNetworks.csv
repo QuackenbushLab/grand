@@ -1,0 +1,14 @@
+date,publication,networks,data,url
+2017-09-12,Lopes-Ramos et al (Cell lines),2,"GTEx, lymphoblastoid and fibroblast cell lines: 2 PANDA",https://doi.org/10.1186/s12864-017-4111-x
+2017-10-24,Sonawane et al (Tissues),36,"GTEx, 36 tissues: 36 PANDA",https://doi.org/10.1016/j.celrep.2017.10.001
+2018-10-01,Lopes-Ramos et al (Cancer),1640,"Colon cancer, TCGA and GEO: 1,638 PANDA-LIONESS, 2 PANDA",https://doi.org/10.1158/0008-5472.CAN-18-0454
+2020-06-17,Kuijjer et al (Tissues),76,"GTEx, 38 tissues, two sets of miRNA targets: 76 PUMA",https://doi.org/10.1093/bioinformatics/btaa571
+2020-06-23,Lopes-Ramos et al (Tissues),8279,"GTEx, 29 tissues: 8,279 PANDA-LIONESS",https://doi.org/10.1016/j.celrep.2020.107795
+2021-04-23,Weighill et al (Cancer),150,"Pancreatic cancer, TCGA: 150 PANDA-LIONESS",https://doi.org/10.3389/fgene.2021.649942
+2021-05-18,Weighill et al (Cancer),3,"Breast, cervix and liver cancer, TCGA: 3 OTTER",https://doi.org/10.1609/aaai.v35i11.17230
+2021-09-07,Lopes-Ramos et al (Cancer),1026,"Glioblastoma, three data sets: 1,023 PANDA-LIONESS, 3 PANDA",https://doi.org/10.1158/0008-5472.CAN-21-0730
+2021-09-11,Ben Guebila et al (Cancer),22,"TCGA, 22 cancers: 22 PANDA",https://doi.org/10.1093/nar/gkab778
+2022-02-22,Weighill et al (Cell lines),362,"iPSC, cardiomyocytes and LCL of 119 individuals; K562 and GM12878: 359 EGRET, 3 PANDA",https://doi.org/10.1101/gr.275107.120
+2023-03-09,Ben Guebila et al (Cell lines),1376,"CCLE cell lines: 1,375 LIONESS, 1 DRAGON",https://doi.org/10.1186/s13059-023-02877-1
+2024-08-12,"Saha et al (Tissues, Cancer)",754,"GTEx thyroid; breast cancer (miRNA): 653 BONOBO-PANDA, 101 BONOBO",https://doi.org/10.1101/gr.279117.124
+2025-10-20,Fanfani et al (Cancer),4977,"TCGA, 10 cancers: 4,967 PANDA-LIONESS, 10 PANDA",https://doi.org/10.1093/gigascience/giaf126
