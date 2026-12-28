@@ -21,8 +21,11 @@ $(document).ready(function() {
   var POINT_COLOR = 'rgba(71,91,253,0.6)'; // eg `black` or `rgba(10,100,44,0.8)`
 
   var REG_NAME = 'nsamples'
-  var X_AXIS_C = 'Average number of differentially targeted genes across samples'; // x-axis label, label in tooltip
-  var Y_AXIS_C = 'Average number of differentially targeted TFs across samples'; // y-axis label, label in tooltip
+  var X_AXIS_C = 'Average number of differentially targeted genes across samples'; // label in tooltip
+  var Y_AXIS_C = 'Average number of differentially targeted TFs across samples'; // label in tooltip
+  // The axis labels are shorter than the tooltip labels: the plot is not tall enough for the long one on the y axis
+  var X_AXIS_SHORT = 'Differentially targeted genes';
+  var Y_AXIS_SHORT = 'Differentially targeted TFs';
 
   var SHOW_GRID = true; // `true` to show the grid, `false` to hide
 
@@ -90,8 +93,9 @@ $(document).ready(function() {
     var myNewChart = new Chart.Bubble(ctx, {
       data: scatterChartData,
       options: {
+        maintainAspectRatio: false, // the height is set by the .drug-plot box in site.css
         title: {
-          display: true,
+          display: false, // the page already has this title; the room goes to the plot
           text: TITLE_C,
           fontSize: 14,
         },
@@ -103,7 +107,7 @@ $(document).ready(function() {
             type: 'logarithmic',
             scaleLabel: {
               display: true,
-              labelString: X_AXIS_C
+              labelString: X_AXIS_SHORT
             },
             gridLines: {
               display: SHOW_GRID,
@@ -124,7 +128,7 @@ $(document).ready(function() {
             type: 'logarithmic',
             scaleLabel: {
               display: true,
-              labelString: Y_AXIS_C
+              labelString: Y_AXIS_SHORT
             },
             gridLines: {
               display: SHOW_GRID,
@@ -132,8 +136,9 @@ $(document).ready(function() {
             ticks: {
               min: 0, //minimum tick
               max: 200, //maximum tick
+              autoSkip: false, // the plot is short: keep the few labels below rather than every other one
               callback: function (value, index, values) {
-                if( value==0 || value==10 || value==100 || value==200 || value==100000  || value==1000000){
+                if( value==0 || value==1 || value==10 || value==100){
                     return value ;
                 }
             },    
@@ -163,7 +168,7 @@ $(document).ready(function() {
     });
 
     var table = $('#drugstable').DataTable({
-      "ajax": "https://grand.networkmedicine.org/api/v1/drugapi/?format=datatables",
+      "ajax": "/api/v1/drugapi/?format=datatables",
  
       "serverSide": true,
       "processing": true,

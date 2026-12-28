@@ -117,7 +117,7 @@
                                         data-bs-animation="false"
                                         data-bs-placement="top"
                                         data-bs-html="true"
-                                        data-bs-content="Starting from the selected layer, the largest/smallest edges are selected then the target nodes in the next layer are identified. From these nodes, the largest/smallest egdges are selected until the final layer is reached.">
+                                        data-bs-content="Starting from the selected layer, the largest/smallest edges are selected then the target nodes in the next layer are identified. From these nodes, the largest/smallest edges are selected until the final layer is reached.">
                                         connex graph</a></small>
                                 </div>
                             </div>
@@ -198,12 +198,12 @@
                 {% endif %}
                     <div class="card-body">
                     <h5 class="card-title">Building a genotype-to-phenotype map</h5>
-                    <p class="card-text">CCLE map is a genotype-to-phenotype network that connects mutliple layers of omic networks.
-                    The network was built using data from the <a href="https://portals.broadinstitute.org/ccle" style="text-decoration: none" target="_blank">CCLE</a>, <a href="https://depmap.org/portal/" style="text-decoration: none" target="_blank">DepMap</a>, project <a href="https://ocg.cancer.gov/node/1071" style="text-decoration: none" target="_blank">ACHILLES</a>,and <a href="https://www.theprismlab.org/" style="text-decoration: none" target="_blank">PRISM</a> projects that characterized several omic layers in more than 1700 cancer cell lines.
-                    Connecting the components of the network using Pearson Correlation Coefficient can result in spurious correlations that are not biologically meaningful. Approaches such Gaussian Graphical Models (GGMs) compute partial correlations
+                    <p class="card-text">CCLE map is a genotype-to-phenotype network that connects multiple layers of omic networks.
+                    The network was built using data from the <a href="https://sites.broadinstitute.org/ccle" style="text-decoration: none" target="_blank">CCLE</a>, <a href="https://depmap.org/portal/" style="text-decoration: none" target="_blank">DepMap</a>, project <a href="https://ocg.cancer.gov/node/1071" style="text-decoration: none" target="_blank">ACHILLES</a>, and <a href="https://www.theprismlab.org/" style="text-decoration: none" target="_blank">PRISM</a> projects that characterized several omic layers in more than 1700 cancer cell lines.
+                    Connecting the components of the network using Pearson Correlation Coefficient can result in spurious correlations that are not biologically meaningful. Approaches such as Gaussian Graphical Models (GGMs) compute partial correlations
                     to find direct regulatory interactions by conditioning the associations on all other variables of the system. In particular, computing partial correlations between two omic layers that have different structure can bias the estimation towards one or the other.
                     Therefore, we built a multi-tiered genotype to phenotype map as a hypothesis generation tool using a novel method called DRAGON, that estimates partial correlations using a <a href="https://www.sciencedirect.com/science/article/abs/pii/S187493991930224X" style="text-decoration: none" target="_blank">covariance shrinkage approach</a> that allows to take into account disparate data structures in multi-omic data. 
-                    CCLE map provides a data-driven resource that connects genotype to cellular pheontypes to mine biological associations in cancer cell lines.
+                    CCLE map provides a data-driven resource that connects genotype to cellular phenotypes to mine biological associations in cancer cell lines.
                     For each pair of layers that it connects, the map keeps the 2,000 largest and the 2,000 smallest partial correlations. </p>
                     </div>
             </div>
@@ -263,7 +263,6 @@
         document.getElementById('id_allay').disabled  = this.checked;
         document.getElementById('id_cnv').disabled    = this.checked;
         document.getElementById('id_hm').disabled     = this.checked;
-        document.getElementById('id_dep').disabled    = this.checked;
     };
   }else if(document.getElementById('id_agg')==null){
     document.getElementById('agg').onchange = function() {
@@ -274,7 +273,6 @@
         document.getElementById('allay').disabled  = this.checked;
         document.getElementById('cnv').disabled    = this.checked;
         document.getElementById('hm').disabled     = this.checked;
-        document.getElementById('dep').disabled    = this.checked;
     };
   }
 
@@ -287,7 +285,6 @@
         document.getElementById('id_agg').disabled   = this.checked;
         document.getElementById('id_cnv').checked    = this.checked;
         document.getElementById('id_hm').checked     = this.checked;
-        document.getElementById('id_dep').checked     = this.checked;
     };
   }else if(document.getElementById('id_allay')==null){
     document.getElementById('allay').onchange = function() {
@@ -298,7 +295,6 @@
         document.getElementById('agg').disabled   = this.checked;
         document.getElementById('cnv').checked    = this.checked;
         document.getElementById('hm').checked    = this.checked;
-        document.getElementById('dep').checked    = this.checked;
     };
   }
 
@@ -312,7 +308,6 @@
         document.getElementById('id_allay').disabled  = this.checked;
         document.getElementById('id_cnv').disabled    = this.checked;
         document.getElementById('id_hm').disabled    = this.checked;
-        document.getElementById('id_dep').disabled    = this.checked;
     };
   }else if(document.getElementById('id_gp')==null){
     document.getElementById('gp').onchange = function() {
@@ -324,7 +319,6 @@
         document.getElementById('allay').disabled  = this.checked;
         document.getElementById('cnv').disabled    = this.checked;
         document.getElementById('hm').disabled    = this.checked;
-        document.getElementById('dep').disabled    = this.checked;
     };
   }
 
