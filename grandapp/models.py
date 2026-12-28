@@ -210,6 +210,8 @@ class Params(models.Model):
     genesdown  = models.IntegerField(default=0)
     query      = models.IntegerField(default=0)
     combin     = models.CharField(max_length=400)
+    # What CLUEreg found for the visitor's own compound, as JSON; empty if the query had none.
+    own        = models.TextField(blank=True, default='')
 
 class Disease(models.Model):
     idd          = models.IntegerField(default=0)

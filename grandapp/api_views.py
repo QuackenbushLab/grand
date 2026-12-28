@@ -77,6 +77,8 @@ MAX_COMPOUNDS = 150
 DEFAULT_PHENOTYPES = 100
 # Bytes accepted in the body of a request: several times what two full lists take.
 MAX_BODY = 2 * 1024 * 1024
+# Characters accepted in the name a request gives its own compound.
+MAX_NAME = 100
 DOCS = 'https://grand.networkmedicine.org/redoc/'
 
 
@@ -167,6 +169,15 @@ def _text(value):
     return str(value)
 
 
+def _name(value, key):
+    """A name the sender gives something, as text; None if absent or blank."""
+    if value is None:
+        return None
+    if not isinstance(value, str) or len(value) > MAX_NAME:
+        raise BadRequest("'%s' must be text of at most %d characters." % (key, MAX_NAME))
+    return value.strip() or None
+
+
 def _convert(names, **how):
     """views.convertGenelist, which asks mygene.info about the names a database does not list."""
     try:
@@ -204,6 +215,10 @@ def cluereg(request):
     n            = _whole(_param(request, 'n'), 'n', 100, 1, MAX_COMPOUNDS)
     exclude_brd  = _flag(_param(request, 'exclude_brd'), 'exclude_brd')
     combinations = _flag(_param(request, 'combinations'), 'combinations')
+    # The sender's own compound, if the query comes with one.
+    ownUp        = _names(_param(request, 'own_up'), 'own_up')
+    ownDown      = _names(_param(request, 'own_down'), 'own_down')
+    ownName      = _name(_param(request, 'own_name'), 'own_name')
 
     # As the CLUEreg page does: the TF database lists symbols, the gene database Ensembl IDs.
     dbNames   = set(views.drugDatabase(gene)[2].iloc[:,0])
@@ -217,8 +232,20 @@ def cluereg(request):
         raise BadRequest("None of the %d names sent is among the %d %s of CLUEreg's %s targeting database."
                          % (len(up) + len(down), len(dbNames), 'genes' if gene else 'transcription factors',
                             'gene' if gene else 'TF'))
+    own = None
+    if ownUp or ownDown:
+        ownUpDb   = _convert(ownUp, how=how, known=dbNames, aliases=dbAliases)
+        ownDownDb = _convert(ownDown, how=how, known=dbNames, aliases=dbAliases)
+        ownUpIn   = sorted(dbNames.intersection(ownUpDb))
+        ownDownIn = sorted(dbNames.intersection(ownDownDb))
+        if not ownUpIn and not ownDownIn:
+            raise BadRequest("None of the %d names of your own compound ('own_up', 'own_down') is among the %d %s of "
+                             "CLUEreg's %s targeting database."
+                             % (len(ownUp) + len(ownDown), len(dbNames), 'genes' if gene else 'transcription factors',
+                                'gene' if gene else 'TF'))
+        own = (pd.DataFrame(ownUpDb, columns=['Gene']), pd.DataFrame(ownDownDb, columns=['Gene']))
     result = views.clueregResults(gene, pd.DataFrame(upDb, columns=['Gene']), pd.DataFrame(downDb, columns=['Gene']),
-                                  'on' if exclude_brd else False, n, 'on' if combinations else False)
+                                  'on' if exclude_brd else False, n, 'on' if combinations else False, own)
 
     def compounds(rows):
         return [{'rank': i + 1,
@@ -247,6 +274,19 @@ def cluereg(request):
               'similar': compounds(result['similar'])}
     if combinations:
         answer['combinations'] = {'reverse': pairs(result['combdown']), 'similar': pairs(result['combup'])}
+    if own is not None:
+        found = result['own']
+
+        def tested(sense):
+            return {'p_value': found[sense]['pval'], 'q_value': found[sense]['qval'], 'tau': found[sense]['tval'],
+                    'rank': found[sense]['rank'], 'tied': found[sense]['tied']}
+
+        answer['own_compound'] = {'name': ownName,
+                                  'up':   {'submitted': len(ownUp),   'recognized': len(ownUpIn),   'names': ownUpIn},
+                                  'down': {'submitted': len(ownDown), 'recognized': len(ownDownIn), 'names': ownDownIn},
+                                  'overlap': _count(found['overlap']), 'cosine': found['cosine'],
+                                  'reverse': tested('reverse'), 'similar': tested('similar')}
+        usage.increment(usage.OWN_COMPOUNDS_SCORED)
     usage.increment(usage.GENE_SETS_ANALYZED)
     usage.increment(usage.CLUEREG_API_QUERIES)
     return answer
@@ -366,6 +406,15 @@ For each compound:
   on its own.
 * `tau`: the same share as the p-value, but among the compounds of the database taken as queries instead of random lists.
   A large value can point to a compound that resembles many others.
+
+**A compound of your own.** To score a compound that the database does not hold, send its targeting profile with the
+query, in `own_up` and `own_down`. The answer then has `own_compound`: the compound compared with the query as the
+compounds of the database are. Its `overlap` and `cosine` are those of a row of the tables. Under `reverse` and under
+`similar` are its `p_value`, `q_value` and `tau` for each of the two questions (does it reverse the query, does it resemble
+it), and its `rank`: the place its overlap gives it in that table, among the compounds searched and itself. The p-value
+uses the 10,000 random lists that the compounds of the database are tested with, tau uses the compounds of the database as
+queries, and the q-value corrects the p-value together with those of the compounds searched. The
+[help page](https://grand.networkmedicine.org/help/#owncompound) tells how to make such a profile from one's own networks.
 """ + _HOW_TO_SEND
 
 _TFENRICHMENT_DESCRIPTION = """
@@ -401,6 +450,9 @@ _EXCLUDE_BRD    = ('`true` leaves out the compounds known only by a Broad identi
                    'drugs" does on the page. `false` if left out.')
 _COMBINATIONS   = ('`true` adds `combinations`: for each table, the pairs among its 20 top compounds, the pair whose two '
                    'profiles are the least alike (cosine closest to 0) first. `false` if left out.')
+_OWN_UP         = 'A compound of your own: its names with high targeting. ' + _NAMES_AS
+_OWN_DOWN       = 'A compound of your own: its names with low targeting. ' + _NAMES_AS
+_OWN_NAME       = 'A name for your compound, returned with its scores. At most %d characters.' % MAX_NAME
 _TFS            = 'The transcription factors to test. ' + _NAMES_AS
 _MAX_PHENOTYPES = ('Rows of the `phenotypes` table to return. %d if left out, as on the result page; 0 returns every row '
                    '(about 2,400).' % DEFAULT_PHENOTYPES)
@@ -431,6 +483,16 @@ def _sent():
                    names=_list('The recognized names, as the database lists them.'))
 
 
+def _tested(question):
+    return _object('Whether the compound %s the query.' % question,
+                   p_value=_float('`null` if the random lists are not on the server.'),
+                   q_value=_float('`null` if the p-values of the compounds searched are not on the server.'),
+                   tau=_float(),
+                   rank=_integer('Place of the compound in this table, from 1, among the compounds searched and itself: '
+                                 '1 means that no compound searched has a better overlap.'),
+                   tied=_integer('Compounds searched that have the same overlap as the compound.'))
+
+
 _CLUEREG_ANSWER = _object(
     tool=_string(), grand_version=_string('Release of GRAND that computed the answer.'),
     query=_object('The request as it was understood.', targeting=_string(), n=_integer(), exclude_brd=_boolean(),
@@ -440,7 +502,11 @@ _CLUEREG_ANSWER = _object(
     similar=_rows('Compounds whose profile resembles the query, the most negative overlap first.', **_compound),
     combinations=_object('Only with `combinations=true`.',
                          reverse=_rows('Pairs among the 20 top compounds of `reverse`.', **_pair),
-                         similar=_rows('Pairs among the 20 top compounds of `similar`.', **_pair)))
+                         similar=_rows('Pairs among the 20 top compounds of `similar`.', **_pair)),
+    own_compound=_object('Only with `own_up` or `own_down`: your own compound, scored against the query.',
+                         name=_string('The name sent in `own_name`.'), up=_sent(), down=_sent(),
+                         overlap=_integer('Overlap score.'), cosine=_float('Cosine similarity, to four decimals.'),
+                         reverse=_tested('reverses'), similar=_tested('resembles')))
 
 _enriched = dict(count=_integer(), intersect=_integer(), tfs=_list('The query names in the row.'), p_value=_float(), q_value=_float())
 _TFENRICHMENT_ANSWER = _object(
@@ -520,10 +586,14 @@ _cluereg_get, _cluereg_post = _documented(
      _query('down', _DOWN + _IN_QUERY + _ONE_NEEDED),
      _query('n', _N, type=openapi.TYPE_INTEGER),
      _query('exclude_brd', _EXCLUDE_BRD, type=openapi.TYPE_BOOLEAN),
-     _query('combinations', _COMBINATIONS, type=openapi.TYPE_BOOLEAN)],
+     _query('combinations', _COMBINATIONS, type=openapi.TYPE_BOOLEAN),
+     _query('own_up', _OWN_UP + _IN_QUERY),
+     _query('own_down', _OWN_DOWN + _IN_QUERY),
+     _query('own_name', _OWN_NAME)],
     dict(targeting=openapi.Schema(type=openapi.TYPE_STRING, enum=['tf', 'gene'], description=_TARGETING),
          up=_list(_UP + _IN_BODY), down=_list(_DOWN + _IN_BODY + _ONE_NEEDED),
-         n=_integer(_N), exclude_brd=_boolean(_EXCLUDE_BRD), combinations=_boolean(_COMBINATIONS)),
+         n=_integer(_N), exclude_brd=_boolean(_EXCLUDE_BRD), combinations=_boolean(_COMBINATIONS),
+         own_up=_list(_OWN_UP + _IN_BODY), own_down=_list(_OWN_DOWN + _IN_BODY), own_name=_string(_OWN_NAME)),
     ['targeting'], _CLUEREG_QUERY, _CLUEREG_ANSWER, _CLUEREG_EXAMPLE)
 
 _tfenrichment_get, _tfenrichment_post = _documented(
@@ -556,7 +626,8 @@ class ClueregAPI(_AnalysisAPI):
     """
     CLUEreg: the compounds whose targeting profile reverses, or resembles, the profile in 'up' and 'down'.
 
-    Parameters: targeting ('tf' or 'gene', required), up, down, n, exclude_brd, combinations.
+    Parameters: targeting ('tf' or 'gene', required), up, down, n, exclude_brd, combinations,
+    and own_up, own_down, own_name to score a compound of your own.
     They are described at https://grand.networkmedicine.org/redoc/
     """
     def get_view_name(self):

@@ -65,6 +65,8 @@ urlpatterns = [
     # The two analysis tools; with or without the last '/', so that a POST is never redirected.
     re_path(r'^api/v1/cluereg/?$', api_views.ClueregAPI.as_view(), name='api-cluereg'),
     re_path(r'^api/v1/tfenrichment/?$', api_views.TfEnrichmentAPI.as_view(), name='api-tfenrichment'),
+    # The script of the help page that makes a compound's targeting profile from one's own networks.
+    re_path(r'^cluereg/signature\.py$', view=views.clueregSignature, name='cluereg-signature'),
     re_path('analysis/', view=views.analysis, name='analysis'),
     re_path('disease/',view=views.disease, name='disease'),
     re_path('help/',view=views.help, name='help'),

@@ -29,6 +29,18 @@ class GeneForm(forms.Form):
     ngenes = forms.IntegerField(
         widget=forms.NumberInput(attrs={'type':'range', 'step': '10', 'min': '50', 'max': '150', 'value':'100','id':'myRange'}), required=False
     )
+    # A compound of the visitor's own, scored against the query as the compounds of the database are.
+    ownname = forms.CharField(required=False, max_length=100, label="name of your compound")
+    ownup   = forms.CharField(
+        required=False,
+        widget=forms.Textarea(attrs={'rows':4, 'cols':20}),
+        label="up, your compound"
+    )
+    owndown = forms.CharField(
+        required=False,
+        widget=forms.Textarea(attrs={'rows':4, 'cols':20}),
+        label="down, your compound"
+    )
 
 class DiseaseForm(forms.Form):
     content = forms.CharField(
