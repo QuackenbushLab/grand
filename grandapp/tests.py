@@ -3,7 +3,8 @@
 The analysis endpoints of the API: how a request is read, and what a request that cannot be answered
 gets back.  The pages that draw a network (the network pages of the database, "Upload your network"
 and "Network comparison"): what is made of an uploaded file, how a network is kept on disk, which
-edges are drawn, how they are drawn and what the "send to" buttons carry.
+edges are drawn, how they are drawn and what the "send to" buttons carry.  The labels of the files: what the
+pages and the API call a file, whatever its name.
 
     python manage.py test grandapp
 """
@@ -13,6 +14,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 import tempfile
 import time
 from unittest import mock
@@ -22,8 +24,9 @@ import pandas as pd
 from django.conf import settings
 from django.core.cache import cache
 from django.test import RequestFactory, SimpleTestCase
+from django.template import Context, Template
 
-from . import api_views, genenames, netcache, tables, uploads, views
+from . import api_views, filelabels, genenames, models, netcache, serializers, tables, uploads, views
 
 
 class RequestParsing(SimpleTestCase):
@@ -627,3 +630,179 @@ class SendTo(SimpleTestCase):
         request = RequestFactory().post('/disease/', {'sent': 'tfs', 'tfs': ' A \r\n\r\nB\n'})
         self.assertEqual(views._sent(request, 'tfs'), 'A\nB')
         self.assertEqual(views._sent(request, 'genesup'), '')
+
+
+class FileLabels(SimpleTestCase):
+    """What the pages and the API call a file: about what, from which data, with which tool, holding what."""
+    bucket = 'https://granddb.s3.us-east-2.amazonaws.com/'
+
+    def tissue(self, **fields):
+        entry = dict(tissue='Lung', tool='PANDA', netzoo='netZooM', netzooRel='0.1', reg='TF', motifDesc='Motif', samples='427',
+                     network=self.bucket + 'tissues/networks/Lung.csv', ppi=self.bucket + 'tissues/ppi/tissues_ppi.txt',
+                     ppiLink='https://string-db.org/', motif=self.bucket + 'tissues/motif/tissues_motif.txt',
+                     expression=self.bucket + 'tissues/expression/Lung.csv', expLink='https://gtexportal.org/',
+                     script=self.bucket + 'tissues/scripts/reproducetissue22Network.m', cardtissue='#cardtissue')
+        return models.Tissuelanding(**{**entry, **fields})
+
+    def cancer(self, **fields):
+        entry = dict(cancer='Colon cancer', dataset='TCGA', tool='PANDA', netzoo='netZooM', netzooRel='0.1', regulator='TF', samples='445',
+                     network=self.bucket + 'cancer/colon_cancer/networks/panda/Colon_cancer_TCGA.csv',
+                     ppi=self.bucket + 'cancer/colon_cancer/ppi/cancer_colon_ppi.txt', motif=self.bucket + 'cancer/colon_cancer/motif/cancer_colon_motif.txt',
+                     expression=self.bucket + 'cancer/colon_cancer/expression/cancer_colon_expression.txt',
+                     script=self.bucket + 'cancer/colon_cancer/scripts/reproducecancer1Network.m')
+        return models.Cancerlanding(**{**entry, **fields})
+
+    def test_a_label_says_about_what_from_where_with_what_and_what_it_holds(self):
+        lung = self.tissue()
+        self.assertEqual(filelabels.entryLabel(lung), 'Lung · GTEx · PANDA')
+        self.assertEqual([filelabels.fileLabel(lung, link) for link in ('network', 'ppi', 'ppiLink', 'motif', 'expression', 'expLink', 'script')],
+                         ['Lung · GTEx · PANDA · network (CSV)', 'Lung · GTEx · PANDA · PPI prior (TXT)', 'Lung · GTEx · PANDA · source of the PPI prior',
+                          'Lung · GTEx · PANDA · motif prior (TXT)', 'Lung · GTEx · PANDA · expression (CSV)', 'Lung · GTEx · PANDA · source of the expression data',
+                          'Lung · GTEx · PANDA · code to reproduce the network (MATLAB script)'])
+        self.assertEqual(filelabels.fileLabel(self.cancer(dataset='GEO'), 'network'), 'Colon cancer · GEO · PANDA · network (CSV)')
+        cells = models.Celllanding(cancer='Skin Cancer', dataset='CCLE', tool='LIONESS', reg='TF', motif=self.bucket + 'cells/motif/regMatCont2ProcessedEdges.csv')
+        self.assertEqual(filelabels.fileLabel(cells, 'motif'), 'Skin Cancer · CCLE · LIONESS · motif prior (CSV)')
+        self.assertEqual(filelabels.entryLabel(models.Celllanding(cancer='All', dataset='CCLE', tool='DRAGON')), 'All cell lines · CCLE · DRAGON')
+
+    def test_the_files_of_the_drugs_are_those_of_all_the_drugs(self):
+        drug = models.Druglanding(drug='10-DEBC', tool='PANDA-LIONESS', network='', ppi='https://granddb.s3.amazonaws.com/drugs/drugs_ppi.txt',
+                                  expression='https://granddb.s3.amazonaws.com/drugs/drugExpression/Drugs_Gene_Expression_AllSamples.csv')
+        self.assertEqual(filelabels.entryLabel(drug), '10-DEBC · Connectivity Map · PANDA-LIONESS')
+        self.assertEqual(filelabels.fileLabel(drug, 'ppi'), 'Small-molecule drugs · Connectivity Map · PANDA-LIONESS · PPI prior (TXT)')
+        self.assertEqual(filelabels.fileLabel(drug, 'expression'), 'Small-molecule drugs · Connectivity Map · PANDA-LIONESS · expression (CSV)')
+        self.assertEqual(filelabels.fileLabel(drug, 'script', 'https://granddb.s3.amazonaws.com/drugs/scripts/reproducedrug1Network.m'),
+                         'Small-molecule drugs · Connectivity Map · PANDA-LIONESS · code to reproduce the network (MATLAB script)')
+        self.assertEqual(filelabels.fileLabel(drug, 'network'), '')
+        self.assertEqual(filelabels.apart(drug), '')
+
+    def test_the_format_is_read_from_the_end_of_the_address(self):
+        written = {'a/b/Lung.csv': 'CSV', 'a/prior.TXT': 'TXT', 'a/table.tsv': 'TSV', 'a/samples.tar.gz': 'tar.gz', 'data/ipsc.tgz': 'tar.gz',
+                   'data/net_ggn.RData': 'RData', 'lioness-TCGA-AY-A71X-01A-438.h5': 'HDF5', 'CCLE_miRNA_20181103.gct': 'GCT', 'k562.vcf': 'VCF',
+                   'reproducetissue1Network.m': 'MATLAB script', 'netbooks/tcga_networks.ipynb': 'Jupyter notebook', 'tcga_wfs.nf': 'Nextflow workflow',
+                   'a/Lung.csv?versionId=3': 'CSV', 'https://zenodo.org/record/838734#.YPsYy1NKiL8': '', 'https://string-db.org/': '', '': '', None: ''}
+        self.assertEqual({address: filelabels.fileFormat(address) for address in written}, written)
+
+    def test_no_label_where_an_entry_has_no_file(self):
+        for nothing in ('', '-', 'NA', None, '  '):
+            self.assertEqual(filelabels.fileLabel(self.tissue(ppi=nothing), 'ppi'), '')
+        self.assertEqual(filelabels.sampleLabel('TCGA-2L-AAQE-01A-11R-A39D-07', 'NA'), '')
+        self.assertEqual(filelabels.sampleLabel('TCGA-2L-AAQE-01A-11R-A39D-07', '-'), '')
+
+    def test_an_entry_of_single_sample_networks_leads_to_its_samples(self):
+        entry = self.cancer(tool='PANDA-LIONESS', network='#cardtissuetcga')
+        self.assertEqual(filelabels.fileLabel(entry, 'network'), 'Colon cancer · TCGA · PANDA-LIONESS · single-sample networks, listed on this page')
+        self.assertEqual(filelabels.fileLabel(self.tissue(tool='PANDA-LIONESS'), 'cardtissue'), 'Lung · GTEx · PANDA-LIONESS · single-sample networks, listed on this page')
+
+    def test_a_network_of_mirnas_names_its_inputs_as_they_are(self):
+        puma = self.tissue(tool='PUMA', reg='miRNA', motifDesc='TargetScan', ppi='-', motif=self.bucket + 'tissues/motif/tissue_TargetScan_prior.txt')
+        self.assertEqual(filelabels.fileLabel(puma, 'motif'), 'Lung · GTEx · PUMA · miRNA target prior (TXT)')
+        self.assertEqual(filelabels.fileLabel(puma, 'ppi'), '')
+        dragon = models.Celllanding(cancer='All', dataset='CCLE', tool='DRAGON', reg='miRNA', motif='', ppi=self.bucket + 'cells/expression/CCLE_miRNA_20181103.gct',
+                                    ppiLink='https://depmap.org/', expression=self.bucket + 'cells/expression/CCLE_expression.csv', expLink='https://depmap.org/')
+        self.assertEqual([filelabels.fileLabel(dragon, link).split(' · ')[-1] for link in ('ppi', 'ppiLink', 'expression', 'expLink', 'motif')],
+                         ['miRNA expression (GCT)', 'source of the miRNA expression', 'gene expression (CSV)', 'source of the gene expression', ''])
+
+    def test_an_entry_with_two_priors_says_which_is_which(self):
+        thyroid = self.tissue(tissue='Thyroid', tool='BONOBO-PANDA', motifDesc='Motif male', motifDesc2='Motif female',
+                              motif=self.bucket + 'tissues/motif/MotifPriorGencode_p5.txt', motif2=self.bucket + 'tissues/motif/MotifPriorGencode_p5_female.txt')
+        self.assertEqual(filelabels.fileLabel(thyroid, 'motif'), 'Thyroid · GTEx · BONOBO-PANDA · motif prior, male (TXT)')
+        self.assertEqual(filelabels.fileLabel(thyroid, 'motif2'), 'Thyroid · GTEx · BONOBO-PANDA · motif prior, female (TXT)')
+        self.assertEqual(filelabels.fileLabel(self.tissue(motif2='-'), 'motif'), 'Lung · GTEx · PANDA · motif prior (TXT)')
+
+    def test_entries_that_would_read_the_same_are_told_apart(self):
+        entries = [self.tissue(id=1), self.tissue(id=2, tool='PANDA-LIONESS'),
+                   self.tissue(id=3, tool='PUMA', reg='miRNA', netzooRel='0.3', motifDesc='miRanda'),
+                   self.tissue(id=4, tool='PUMA', reg='miRNA', netzooRel='0.3', motifDesc='TargetScan'),
+                   self.cancer(id=1), self.cancer(id=2, dataset='GEO'), self.cancer(id=3, netzoo='netZooPy', netzooRel='0.9.13', samples='444'),
+                   self.cancer(id=15, cancer='Glioblastoma cancer', samples='522'), self.cancer(id=16, cancer='Glioblastoma cancer', samples='431'),
+                   self.cancer(id=20, cancer='Liver cancer'), self.cancer(id=21, cancer='Liver cancer')]
+        tissues, cancers = filelabels.distinguish(entries[:4]), filelabels.distinguish(entries[4:])
+        self.assertEqual(tissues, {3: 'miRanda prior', 4: 'TargetScan prior'})
+        # by the release where it differs, by the number of samples where it does not; nothing where nothing differs
+        self.assertEqual(cancers, {1: 'netZooM 0.1', 3: 'netZooPy 0.9.13', 15: '522 samples', 16: '431 samples'})
+        labels = [filelabels.fileLabel(entry, 'network', None, tissues[entry.pk]) for entry in entries[2:4]]
+        labels += [filelabels.fileLabel(entry, 'network', None, cancers[entry.pk]) for entry in (entries[4], entries[7])]
+        self.assertEqual(labels, ['Lung · GTEx · PUMA (miRanda prior) · network (CSV)', 'Lung · GTEx · PUMA (TargetScan prior) · network (CSV)',
+                                  'Colon cancer · TCGA · PANDA (netZooM 0.1) · network (CSV)', 'Glioblastoma cancer · TCGA · PANDA (522 samples) · network (CSV)'])
+        self.assertEqual(filelabels.entryLabel(entries[6], cancers[3]), 'Colon cancer · TCGA · PANDA (netZooPy 0.9.13)')
+
+    def test_the_table_of_an_entry_is_read_once_for_all_its_labels(self):
+        entries = [self.cancer(id=1), self.cancer(id=3, netzoo='netZooPy', netzooRel='0.9.13')]
+        with mock.patch.dict(filelabels._apart, clear=True), mock.patch.object(models.Cancerlanding.objects, 'all', return_value=entries) as read:
+            self.assertEqual([filelabels.apart(entry) for entry in entries * 3], ['netZooM 0.1', 'netZooPy 0.9.13'] * 3)
+            self.assertEqual(read.call_count, 1)
+            with mock.patch.object(filelabels.time, 'monotonic', return_value=filelabels.time.monotonic() + filelabels.KEEP + 1):
+                filelabels.apart(entries[0])
+            self.assertEqual(read.call_count, 2)
+
+    def test_a_file_of_one_sample_and_the_file_of_all_samples(self):
+        self.assertEqual(filelabels.sampleLabel('GSM358341', self.bucket + 'cancer/colon_cancer/networks/lioness/Colon_cancer_sample_GSM358341.csv'), 'GSM358341 · network (CSV)')
+        self.assertEqual(filelabels.sampleLabel('TCGA-AY-A71X-01A-12R-A37K-07', self.bucket + 'cancer/colon_cancer/lioness_tcga_coad/lioness-TCGA-AY-A71X-01A-438.h5'),
+                         'TCGA-AY-A71X-01A-12R-A37K-07 · network (HDF5)')
+        self.assertEqual(filelabels.sampleLabel('ACH-000008', '.csv'), 'ACH-000008 · network (CSV)')
+        self.assertEqual(filelabels.sampleLabel('All', self.bucket + 'tissues/networks/lioness/Lung_AllSamples.csv'), 'All samples · networks, one row per edge (CSV)')
+        self.assertEqual(filelabels.sampleLabel('All', self.bucket + 'cancer/glioblastoma_cancer/networks/lioness/Gbm_cancer_GGN_AllSamples.txt'), 'All samples · networks, one row per edge (TXT)')
+        self.assertEqual(filelabels.sampleLabel('ASG001_MCF7_24H:F13', 'TFtargeting_ASG001_MCF7_24H:F13.csv', 'TF targeting scores'), 'ASG001_MCF7_24H:F13 · TF targeting scores (CSV)')
+        self.assertEqual(filelabels.sampleLabel('All', 'Drugs_Gene_Targeting_AllSamples.csv', 'gene targeting scores'), 'All samples · gene targeting scores (CSV)')
+
+    def test_a_page_writes_the_labels_with_three_tags(self):
+        page = Template("{% load filelabels %}<div aria-label=\"{% entrylabel entry %}\"><a title=\"{% filelabel entry 'network' %}\">Adj</a>"
+                        "<a title=\"{% filelabel entry 'script' 'https://example.org/run.m' %}\">Code</a>"
+                        "<a title=\"{% samplelabel sample.name sample.link %}\">Adj</a><a title=\"{% samplelabel 'All' table %}\">Edg</a>"
+                        "<a title=\"{% samplelabel sample.name sample.link 'TF targeting scores' %}\">tt</a></div>")
+        entry = self.cancer(cancer='Head & Neck "squamous" carcinoma')
+        with mock.patch.object(filelabels, 'apart', return_value='netZooR 0.9'):
+            written = page.render(Context({'entry': entry, 'sample': {'name': 'TCGA-01', 'link': 'a/TCGA-01.h5'}, 'table': 'a/All.txt'}))
+        self.assertEqual(written, '<div aria-label="Head &amp; Neck &quot;squamous&quot; carcinoma · TCGA · PANDA (netZooR 0.9)">'
+                                  '<a title="Head &amp; Neck &quot;squamous&quot; carcinoma · TCGA · PANDA (netZooR 0.9) · network (CSV)">Adj</a>'
+                                  '<a title="Head &amp; Neck &quot;squamous&quot; carcinoma · TCGA · PANDA (netZooR 0.9) · code to reproduce the network (MATLAB script)">Code</a>'
+                                  '<a title="TCGA-01 · network (HDF5)">Adj</a><a title="All samples · networks, one row per edge (TXT)">Edg</a>'
+                                  '<a title="TCGA-01 · TF targeting scores (HDF5)">tt</a></div>')
+
+    def test_every_link_to_a_file_of_the_network_pages_has_its_label(self):
+        files = 'network|script|ppiLink|ppi|motif2|motif|expression|expLink|genotype|qbic|eqtl'
+        found = {'entry': 0, 'sample': 0}
+        for name in ('tissueslanding', 'cancerlanding', 'celllanding', 'drugslanding', 'bonobothy', 'cancerpandasample', 'geobrca'):
+            with open(os.path.join(os.path.dirname(__file__), 'templates', name + '.html')) as handle:
+                page = handle.read()
+            self.assertNotIn('aria-label="Basic example"', page)
+            for link in re.findall(r'<a\b[^>]*>', page):
+                of_entry = re.search(r'href="\{\{ ?(tissue|drug)\.(%s) ?\}\}"' % files, link)
+                of_sample = re.search(r'href="(\{\{ ?(tissue|drug)\.(link2|linksTF|links|link) ?\}\}|https://granddb[^"]*/cells/networks/[^"]*)"', link)
+                if of_entry:
+                    self.assertIn('title="{%% filelabel %s \'%s\' %%}"' % of_entry.groups(), link, name)
+                    found['entry'] += 1
+                if of_sample:
+                    self.assertRegex(link, r'title="\{% samplelabel [^%]+ %\}"', name)
+                    found['sample'] += 1
+        # a link added later is checked above; these only say that the pattern still finds the links
+        self.assertGreaterEqual(found['entry'], 42)
+        self.assertGreaterEqual(found['sample'], 23)
+
+    def test_the_api_gives_the_label_of_each_entry(self):
+        with mock.patch.object(filelabels, 'apart', side_effect=lambda entry: 'netZooM 0.1' if type(entry).__name__ == 'Cancerlanding' else ''):
+            self.assertEqual(serializers.CancerlandingSerializer(self.cancer()).data['label'], 'Colon cancer · TCGA · PANDA (netZooM 0.1)')
+            self.assertEqual(serializers.TissuelandingSerializer(self.tissue()).data['label'], 'Lung · GTEx · PANDA')
+            self.assertEqual(serializers.DruglandingSerializer(models.Druglanding(drug='10-DEBC', tool='PANDA-LIONESS')).data['label'],
+                             '10-DEBC · Connectivity Map · PANDA-LIONESS')
+        spec = json.loads(self.client.get('/swagger/', {'format': 'openapi'}).content)
+        for entry in ('Tissuelanding', 'Cancerlanding', 'Druglanding'):
+            self.assertEqual(spec['definitions'][entry]['properties']['label']['readOnly'], True)
+            self.assertIn('in that order', spec['definitions'][entry]['properties']['label']['description'])
+
+    def test_the_downloads_page_describes_its_files_in_the_same_order(self):
+        with open(os.path.join(os.path.dirname(__file__), 'templates', 'downloads.html')) as handle:
+            rows = re.findall(r'<tr>\s*<td>(.*?)</td>\s*<td>(.*?)</td>', handle.read(), flags=re.S)
+        self.assertGreaterEqual(len(rows), 80)
+        held = ('network', 'single-sample networks', 'gene targeting scores', 'TF targeting scores', 'sample phenotypes', 'gene indegrees')
+        for described, name in rows:
+            # about what, from which data, with which tool where one tool made the file, and what it holds
+            parts = described.split(' · ')
+            self.assertIn(len(parts), (3, 4), described)
+            self.assertTrue(all(part.strip() for part in parts), described)
+            self.assertTrue(parts[-1].startswith(held), described)
+            self.assertNotIn(name.strip().rsplit('.', 1)[0], described)
+        described = dict((name.strip(), described) for described, name in rows)
+        self.assertEqual(described['Lung_AllSamples.csv'], 'Lung · GTEx · PANDA-LIONESS · single-sample networks')
+        self.assertEqual(described['net_ggn.RData'], 'Glioblastoma cancer · GGN · PANDA-LIONESS · single-sample networks')
+        self.assertEqual(described['panda_LUAD.csv'], 'Lung adenocarcinoma · TCGA · PANDA (netZooR 0.9) · network')

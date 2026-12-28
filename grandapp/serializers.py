@@ -1,11 +1,20 @@
 from rest_framework import serializers
 
+from . import filelabels
 from .models import Disease, Cell, Tissue, Tissuelanding, Druglanding, Cancerlanding, Genelanding, Gobp, Gwascata
 
-class TissuelandingSerializer(serializers.ModelSerializer):
+class Labelled(serializers.ModelSerializer):
+        """An entry with its label: what it is about, where its data come from and its tool, in
+        the words the pages use for the entry (grandapp/filelabels.py)."""
+        label = serializers.SerializerMethodField(help_text='What the entry is: what it is about, the source of its data and its tool, in that order.')
+
+        def get_label(self, entry):
+                return filelabels.entryLabel(entry, filelabels.apart(entry))
+
+class TissuelandingSerializer(Labelled):
         class Meta:
                 model = Tissuelanding
-                fields = ('tissue','tissueLink','tool','netzoo','netzooLink','netzooRel','network','ppi','ppiLink','motif','expression','expLink','tfs','genes','refs','refs2','samples')
+                fields = ('label','tissue','tissueLink','tool','netzoo','netzooLink','netzooRel','network','ppi','ppiLink','motif','expression','expLink','tfs','genes','refs','refs2','samples')
 
         def to_representation(self, instance):
                 data = super().to_representation(instance)
@@ -38,19 +47,19 @@ class GwaslandingSerializer(serializers.ModelSerializer):
                 data = super().to_representation(instance)
                 return data
 
-class CancerlandingSerializer(serializers.ModelSerializer):
+class CancerlandingSerializer(Labelled):
         class Meta:
                 model = Cancerlanding
-                fields = ('cancer','cancerLink','tool','netzoo','netzooLink','netzooRel','network','ppi','ppiLink','motif','expression','expLink','tfs','genes','refs','refs2','samples')
+                fields = ('label','cancer','cancerLink','tool','netzoo','netzooLink','netzooRel','network','ppi','ppiLink','motif','expression','expLink','tfs','genes','refs','refs2','samples')
 
         def to_representation(self, instance):
                 data = super().to_representation(instance)
                 return data
 
-class DruglandingSerializer(serializers.ModelSerializer):
+class DruglandingSerializer(Labelled):
         class Meta:
                 model  = Druglanding
-                fields = ('number','drug','tool','netzoo','netzooRel','network','ppi','motif','expression','tfs','genes','ppiLink','refs','samples','expLink','nnets','druglink','nsamples','avgtftar','avggenetar','moa','indication')
+                fields = ('label','number','drug','tool','netzoo','netzooRel','network','ppi','motif','expression','tfs','genes','ppiLink','refs','samples','expLink','nnets','druglink','nsamples','avgtftar','avggenetar','moa','indication')
 
         def to_representation(self, instance):
                 data = super().to_representation(instance)

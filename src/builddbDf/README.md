@@ -216,3 +216,33 @@ To write new files, use pandas 3, or `float_precision='round_trip'` before it.
   (that of 0.5.2 does); and the cervix script compares with the liver network.
 - `tissues/buildTissueDf.r`, `cancer/buildcancerpage.py`, `cancer/addPhenoVar.r` and others have
   absolute paths under `/Users/mab8354/granddb/` or `~/Downloads/`.
+
+## Naming a new file
+
+The files already in the bucket keep the names they have: the pages, the API, these scripts and
+people's own downloads point at them. A file added from now on is named by this rule.
+
+- Lower case, words joined by underscores, no abbreviation (`glioblastoma`, not `gbm`).
+- Four parts, always in this order: what the file is about (the tissue, the cancer, the cell
+  line), the source of the data, the tool, and what the file holds:
+  `<subject>_<source>_<tool>_<content>`.
+- The content is `network`, `motif`, `ppi` or `expression`. A file that belongs to no one tool,
+  such as the expression of a data set, leaves the tool out.
+- The ending says how the file is written: `.csv` for values separated by commas, `.tsv` for
+  values separated by tabs (not `.txt`).
+- When two files would get the same name, what tells them apart goes after the tool: the prior
+  (`puma_targetscan`), the release (`panda_netzoopy_0_9_13`), the sample (written as its source
+  writes it).
+
+For example:
+
+    glioblastoma_tcga_panda_network.csv
+    glioblastoma_tcga_panda_motif.tsv
+    glioblastoma_tcga_panda_ppi.tsv
+    glioblastoma_tcga_expression.csv
+
+The site says what a file is with a label of the same four parts in the same order, whatever the
+file is named: "Glioblastoma cancer · TCGA · PANDA · network (CSV)". `grandapp/filelabels.py`
+builds the labels from the entries of the database; they are the hover text of the download links
+of the network pages and the `label` of the API. The descriptions of the Downloads page are
+written by hand in the same order.

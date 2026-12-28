@@ -1,4 +1,4 @@
-{% load static %} 
+{% load static filelabels %} 
 
 <div class="accordion-item">
   <h2 class="accordion-header" id="headingTwo2">
@@ -136,9 +136,9 @@
                     <td>{{ tissue.proxage }}</td>
                     {% if name == 'yes' %}
                     {% if tissue.sampleid == 'All' %}
-                        <td><div class="btn-group-vertical"><a href="{{ tissue.link }}" class="btn btn-outline-primary position-relative" role="button">Edg<span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-primary"><i class="fas fa-download"></i></span></a><span class="badge bg-secondary rounded-pill"><small>{{ tissue.size }}</small></span></div></td>
+                        <td><div class="btn-group-vertical"><a href="{{ tissue.link }}" title="{% samplelabel 'All' tissue.link %}" class="btn btn-outline-primary position-relative" role="button">Edg<span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-primary"><i class="fas fa-download"></i></span></a><span class="badge bg-secondary rounded-pill"><small>{{ tissue.size }}</small></span></div></td>
                     {% else %}
-                        <td><div class="btn-group-vertical"><a href="{{ tissue.link }}" class="btn btn-outline-primary position-relative" role="button">Adj<span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-primary"><i class="fas fa-download"></i></span></a><span class="badge bg-light text-dark rounded-pill"><small>{{ tissue.size }}</small></span><a href="/networks/aggregate/{{ tissue.cleanname }}/" class="btn btn-outline-success" role="button">Vis</a></div></td>
+                        <td><div class="btn-group-vertical"><a href="{{ tissue.link }}" title="{% samplelabel tissue.sampleid tissue.link %}" class="btn btn-outline-primary position-relative" role="button">Adj<span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-primary"><i class="fas fa-download"></i></span></a><span class="badge bg-light text-dark rounded-pill"><small>{{ tissue.size }}</small></span><a href="/networks/aggregate/{{ tissue.cleanname }}/" class="btn btn-outline-success" role="button">Vis</a></div></td>
                     {% endif %}
                     {% endif %}
                  {% endfor %}
