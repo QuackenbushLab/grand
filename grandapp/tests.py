@@ -429,6 +429,20 @@ class NetworkPages(SimpleTestCase):
             self.assertEqual(views.motifKey(slug, where), 'cancer/colon_cancer/cancer_colon_motif.txt')
             self.assertEqual(views.mapObjectkey(slug, modality='expression')[0], 'cancer/colon_cancer/cancer_colon_expression_tcga.txt')
 
+    def test_a_glioblastoma_sample_has_the_motif_and_expression_of_its_data_set(self):
+        with mock.patch.object(views.Ggnsample.objects, 'get', return_value=mock.Mock(sample='GSM1299517', survival='1')):
+            slug = 'GBM_3_GSM1299517'
+            where = views.mapObjectkey(slug)
+            self.assertEqual(where[:2], ('cancer/glioblastoma_cancer/networks/lioness/GSM1299517.csv', 'Single sample'))
+            self.assertEqual(views.motifKey(slug, where), 'cancer/glioblastoma_cancer/cancer_glioblastoma_v_motif.txt')
+            self.assertEqual(views.mapObjectkey(slug, modality='expression')[0], 'cancer/glioblastoma_cancer/cancer_glioblastoma_v_expression.txt')
+        with mock.patch.object(views.Ggbmd1sample.objects, 'get', return_value=mock.Mock()):
+            slug = 'GBM_2_TCGA_02_0001_01C_01R_0177_01'
+            where = views.mapObjectkey(slug)
+            self.assertEqual(where[0], 'cancer/glioblastoma_cancer/networks/lioness/TCGA-02-0001-01C-01R-0177-01.csv')
+            self.assertEqual(views.motifKey(slug, where), 'cancer/glioblastoma_cancer/cancer_glioblastoma_d2_motif.txt')
+            self.assertEqual(views.mapObjectkey('GBM_1' + slug[5:], modality='expression')[0], 'cancer/glioblastoma_cancer/cancer_glioblastoma_d1_expression.txt')
+
     def test_the_motif_of_an_otter_network_has_its_regulators_in_the_columns(self):
         bucket = mock.Mock()
         bucket.get_object.return_value = {'Body': io.BytesIO(b'Row,TF1,TF2\nG1,1,0\nG2,0,1\nG3,1,1\n')}

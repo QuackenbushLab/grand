@@ -2646,6 +2646,13 @@ def _mapObjectkey(slug,modality='network',how='',sex=''):
             attr13 = 'Donor gender'
         elif cancername=='GBM':
             object_key = 'cancer/glioblastoma_cancer/networks/lioness/' + tcganame + '.csv'
+            # The motif and the expression table of a sample are those of its data set: GBM_1_...
+            # and GBM_2_... are the two discovery sets, GBM_3_... the validation set.
+            gbmset = {'1': 'd1', '2': 'd2', '3': 'v'}.get(str.split(slug,'_')[1])
+            if gbmset and modality == 'motif':
+                object_key = 'cancer/glioblastoma_cancer/cancer_glioblastoma_' + gbmset + '_motif.txt'
+            elif gbmset and modality == 'expression':
+                object_key = 'cancer/glioblastoma_cancer/cancer_glioblastoma_' + gbmset + '_expression.txt'
             if (str.split(slug,'_')[2][0:3] == 'GSM'):
                 pancreassample   = Ggnsample.objects.get(sample=tcganame)
                 attr1  = pancreassample.sample
