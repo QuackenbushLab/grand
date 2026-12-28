@@ -703,6 +703,7 @@ class Lala(models.Model):
     nedges    = models.IntegerField()
     gp        = models.BooleanField()
     allay     = models.BooleanField()
+    genes     = models.CharField(max_length=1000, blank=True, default='')
 
     def __str__(self):
        return self.name
