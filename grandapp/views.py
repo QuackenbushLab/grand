@@ -1200,7 +1200,7 @@ def cancerlanding(request,slug):
         enrichgenes = Enrichgenes.objects.filter(cell=slugbis)
         data4tfs    = serializers.serialize("json", enrichtfs)
         data4genes  = serializers.serialize("json", enrichgenes)
-        dictsample = {'LUAD_cancer': 512, 'LUSC_cancer':497, 'KIRC_cancer':512, 'PRAD_cancer':496, 'SKCM_cancer':451, 'STAD_cancer':419}
+        dictsample = {'LUAD_cancer': 512, 'LUSC_cancer':497, 'KIRC_cancer':520, 'PRAD_cancer':496, 'SKCM_cancer':451, 'STAD_cancer':419}
         if slug in ['LUAD_cancer','LUSC_cancer','KIRC_cancer', 'PRAD_cancer', 'SKCM_cancer', 'STAD_cancer']:
             nsamples = dictsample[slug]
             tool = 'lionessh5'

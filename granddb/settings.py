@@ -207,10 +207,11 @@ GRAND_VERSION = '1.8.4'
 GRAND_LAST_UPDATE = datetime.date(2026, 12, 27)
 
 # Optional notice shown above the navigation bar on every page; set to None to hide it.
+# Its date is shown as "Last update", like the one of the home page: the two are the same date.
 SITE_NOTICE = {
     'title': 'GRAND is active again:',
     'text': 'the data migration is complete.',
-    'date': datetime.date(2026, 12, 17),
+    'date': GRAND_LAST_UPDATE,
 }
 
 # Per-server settings that are not tracked by git: granddb/local_settings.py can override
