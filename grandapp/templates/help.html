@@ -98,6 +98,9 @@
       </div>
     </div>
     <h4>Use case: drug repurposing in Melanoma</h4>
+    <div class="alert alert-info py-2" role="note">
+      <strong>Note:</strong> this use case was done with a previous version of CLUEreg; results obtained with the current version may not exactly match.
+    </div>
     To illustrate specific use cases of GRAND, we will perform an integrated differential gene regulatory network analysis in Melanoma and predict small molecule drugs that reverse this condition.
     
     <div class="row">
@@ -319,7 +322,7 @@
 
 {% block scripts %}
 <script src="{% static 'js/highAnnoChart.js' %}"></script>
-<script> var dataurl = "{% static 'js/annoChart.csv' %}";</script>
+<script> var dataurl = "{% static 'js/annoChart.csv' %}?v=2";</script>
 
 <script>
   var data2=JSON.parse("{{data|escapejs}}");
