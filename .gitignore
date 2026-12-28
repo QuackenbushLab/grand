@@ -1,6 +1,7 @@
 *.DS_Store
 *.RData
 *.csv
+!static/js/publicationNetworks.csv
 *.sqlite3
 /granddb/local_settings.py
 *.pyc

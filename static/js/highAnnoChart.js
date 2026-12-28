@@ -1,16 +1,18 @@
+// Chart of the help page: the networks GRAND holds, publication by publication.
+// Its data (static/js/publicationNetworks.csv: date, publication, networks, data, url) is written
+// from the site's database by src/builddbDf/publicationChart.py.
+
 var TITLE = 'Contribution of individual publications to GRAND networks';
 
 // Caption underneath the chart
-var CAPTION = 'Zoom in to see more annotations and click to get a link of the publication.';
+var CAPTION = 'Each step is a publication: point at it to see the networks it added, click it to open ' +
+  'the publication. Zoom in to see more annotations.';
 
-// x-axis label and label in tooltip
+// x-axis label
 var X_AXIS = 'Year';
 
-// y-axis label and label in tooltip
+// y-axis label
 var Y_AXIS = 'Number of networks';
-
-// Should y-axis start from 0? `true` or `false`
-var BEGIN_AT_ZERO = false;
 
 // `true` to show the legend, `false` to hide
 var SHOW_LEGEND = false;
@@ -21,36 +23,41 @@ $(document).ready(function() {
   // Read data file and create a chart
   $.get(dataurl, function(csvString) {
 
-    var data = Papa.parse(csvString).data;
-    var nSeries = data[0].length - 2
+    var rows = Papa.parse(csvString, { header: true, skipEmptyLines: true }).data;
 
-    var annotationPoints = data
-      .filter(function(x) {return x[nSeries] !== ""})
-      .map(function(x) {
-        return {
-          point: {
-            xAxis: 0,
-            yAxis: 0,
-            x: parseFloat(x[0]),
-            y: parseFloat(x[1])
-          },
-          text: x[nSeries],
-          url: x[nSeries+1],
-        }
-      })
-      console.log(annotationPoints)
+    // One point per publication, at the total its networks bring GRAND to
+    var total = 0;
+    var publications = rows.map(function(row) {
+      var added = parseInt(row.networks, 10);
+      total += added;
+      return {
+        x: Date.parse(row.date),
+        y: total,
+        added: added,
+        publication: row.publication,
+        what: row.data,
+        url: row.url
+      };
+    });
 
-    var series = []
-    for (var i = 1; i <= nSeries; i++) {
-      series.push({
-        data: data.map(function(x) { return [parseFloat(x[0]), parseFloat(x[i])] }),
-        name: data[0][i],
-        marker: { enabled: false },
-      })
-    }
+    // The line starts from no network at the beginning of the first year and runs to today
+    var firstYear = new Date(publications[0].x).getUTCFullYear();
+    var line = [{ x: Date.UTC(firstYear, 0, 1), y: 0, marker: { enabled: false } }]
+      .concat(publications)
+      .concat([{ x: Math.max(Date.now(), publications[publications.length - 1].x), y: total,
+                 marker: { enabled: false } }]);
+
+    var annotationPoints = publications.map(function(point) {
+      return {
+        point: { xAxis: 0, yAxis: 0, x: point.x, y: point.y },
+        text: point.publication,
+        // where labels overlap, the publication with the most networks keeps its label
+        labelrank: point.added
+      };
+    });
 
     // Now create the chart
-    var myNewChart = Highcharts.chart('highcontainer', {
+    Highcharts.chart('highcontainer', {
 
       chart: {
         type: 'line',
@@ -71,27 +78,46 @@ $(document).ready(function() {
       annotations: [{
         labelOptions: {
           backgroundColor: 'rgba(255,255,255,0.8)',
-          verticalAlign: 'top',
-          y: 10
+          verticalAlign: 'bottom',
+          y: -10
         },
         labels: annotationPoints,
         visible: true,
       }],
 
       xAxis: {
+        type: 'datetime',
         title: { text: X_AXIS },
       },
 
       yAxis: {
-        startOnTick: true,
-        min: BEGIN_AT_ZERO ? 0 : null,
+        min: 0,
+        // room for the label of the last publication
+        maxPadding: 0.2,
+        endOnTick: false,
         title: { text: Y_AXIS },
-        labels: { formatter: function(x) {return x.value.toLocaleString()} }
+        labels: { formatter: function() { return this.value.toLocaleString('en-US'); } }
       },
 
       legend: { enabled: SHOW_LEGEND },
 
-      series: series,
+      tooltip: {
+        formatter: function() {
+          var point = this.point.options;
+          var sum = '<b>' + this.y.toLocaleString('en-US') + '</b> networks in GRAND';
+          if (!point.publication) { return sum; }
+          return '<b>' + point.publication + '</b>, ' + Highcharts.dateFormat('%B %Y', this.x) +
+            '<br>+' + point.added.toLocaleString('en-US') + ' networks. ' + point.what +
+            '<br>' + sum;
+        }
+      },
+
+      series: [{
+        name: Y_AXIS,
+        data: line,
+        step: 'left',
+        marker: { enabled: true, radius: 3 }
+      }],
 
       plotOptions: {
         series: {
@@ -99,7 +125,7 @@ $(document).ready(function() {
             point: {
                 events: {
                     click: function() {
-                      location.href = this.series.chart.annotations[0].options.labels[this.index-1].url;
+                      if (this.options.url) { window.open(this.options.url, '_blank', 'noopener'); }
                     }
                 }
             }

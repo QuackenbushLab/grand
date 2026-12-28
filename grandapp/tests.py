@@ -7,6 +7,9 @@ edges are drawn, how they are drawn and what the "send to" buttons carry.
 
     python manage.py test grandapp
 """
+import csv
+import datetime
+import importlib.util
 import io
 import json
 import os
@@ -16,6 +19,7 @@ from unittest import mock
 
 import numpy as np
 import pandas as pd
+from django.conf import settings
 from django.core.cache import cache
 from django.test import RequestFactory, SimpleTestCase
 
@@ -97,6 +101,60 @@ class Documentation(SimpleTestCase):
             entry = spec['paths'][path]
             self.assertEqual([p['name'] for p in entry['get']['parameters'] if p.get('required')], [required])
             self.assertEqual(sorted(entry['post']['responses']), ['200', '400', '413', '429', '503'])
+
+
+class PublicationChart(SimpleTestCase):
+    """The chart of the help page, and the script that counts its networks from the site's tables."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        path = os.path.join(settings.BASE_DIR, 'src', 'builddbDf', 'publicationChart.py')
+        spec = importlib.util.spec_from_file_location('publicationChart', path)
+        cls.script = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.script)
+
+    def publications(self, table, **entry):
+        labels = [publication[1] for publication in self.script.PUBLICATIONS]
+        return [labels[index] for index in self.script.owners(table, entry)]
+
+    def test_the_help_page_reads_a_file_of_publications_in_order_of_date(self):
+        with open(os.path.join(settings.BASE_DIR, 'static', 'js', 'publicationNetworks.csv'), newline='') as handle:
+            rows = list(csv.DictReader(handle))
+        self.assertEqual(list(rows[0]), list(self.script.COLUMNS))
+        dates = [datetime.date.fromisoformat(row['date']) for row in rows]
+        self.assertEqual(dates, sorted(dates))
+        for row in rows:
+            self.assertGreater(int(row['networks']), 0)
+            self.assertTrue(row['publication'] and row['data'])
+            self.assertTrue(row['url'].startswith('https://doi.org/10.'))
+        with open(os.path.join(settings.BASE_DIR, 'grandapp', 'templates', 'help.html')) as handle:
+            self.assertIn("{% static 'js/publicationNetworks.csv' %}", handle.read())
+
+    def test_an_aggregate_network_counts_once_and_sample_networks_once_per_sample(self):
+        count = self.script.networks_of
+        self.assertEqual(count({'tool': 'PANDA', 'network': 'https://x/Lung.csv', 'samples': 360}), 1)
+        self.assertEqual(count({'tool': 'PANDA-LIONESS', 'network': 'https://x/Lung_AllSamples.csv', 'samples': 360}), 360)
+        self.assertEqual(count({'tool': 'BONOBO', 'network': '#cardtissuegeo', 'samples': 101}), 101)
+        self.assertEqual(count({'tool': 'EGRET', 'network': '#cardtissue', 'samples': 119}), 119)
+        self.assertEqual(count({'tool': 'EGRET', 'network': 'https://x/EGRET_K562.csv', 'samples': 130}), 1)
+
+    def test_an_entry_goes_to_the_publication_of_its_reference(self):
+        tissues = 'https://www.cell.com/cell-reports/fulltext/S2211-1247(17)31418-3?_returnURL=x'
+        self.assertEqual(self.publications('tissue', tool='PANDA', tissue='Lung', refs=tissues),
+                         ['Sonawane et al (Tissues)'])
+        self.assertEqual(self.publications('tissue', tool='PANDA', tissue='Fibroblast cell line', refs=tissues),
+                         ['Lopes-Ramos et al (Cell lines)'])
+        # the same reference written as a DOI link
+        self.assertEqual(self.publications('cancer', tool='PANDA', refs='https://doi.org/10.1093/gigascience/giaf126'),
+                         self.publications('cancer', tool='PANDA', refs='https://www.biorxiv.org/content/10.1101/2024.11.05.622163v1'))
+        egret = 'https://genome.cshlp.org/content/32/3/524.short'
+        self.assertEqual(self.publications('cell', tool='EGRET', refs=egret), ['Weighill et al (Cell lines)'])
+        self.assertEqual(self.publications('cell', tool='DRAGON', refs=egret), ['Ben Guebila et al (Cell lines)'])
+
+    def test_an_entry_with_a_new_reference_has_no_publication(self):
+        self.assertEqual(self.publications('tissue', tool='PANDA', tissue='Lung', refs='https://doi.org/10.1000/new'), [])
+        self.assertEqual(self.publications('cell', tool='PANDA', refs='https://doi.org/10.1016/j.celrep.2017.10.001'), [])
 
 
 def network(text):

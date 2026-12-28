@@ -132,6 +132,12 @@ signature id with `-`, `.` and `:` replaced by `_`.
   `reproduceGrandNetwork.m`, the body of every such script.
 - `cleanGO.py`, `convertTissueExp.py`: the gene set tables of the enrichment tools and the tissue
   expression and targeting tables.
+- `publicationChart.py` writes `static/js/publicationNetworks.csv`, the data of the chart on the help
+  page: the networks of the site by publication, counted from the three landing tables of the site's
+  database (an aggregate network once, sample-specific networks once per sample). Run it after
+  networks are added, or with `--check` to see whether the chart still agrees with the database. An
+  entry whose reference fits none of its publications stops it. On the database of December 2026:
+  18,703 networks in 13 publications.
 
 ## drugs/lincs/
 
