@@ -191,6 +191,12 @@ GRAND_UPLOAD_MAX_GB = 20
 GRAND_NETWORK_CACHE = os.path.join(BASE_DIR, 'cache', 'networks')
 GRAND_NETWORK_CACHE_GB = 25
 
+# The gene symbols mygene.info gave for the genes of the drawings (grandapp/genenames.py): the file
+# they are kept in, and for how many days an answer stands before its name is asked again.  None
+# switches the file off, and every drawing asks mygene.info.
+GRAND_GENE_NAMES = os.path.join(BASE_DIR, 'cache', 'gene_symbols.npz')
+GRAND_GENE_NAMES_DAYS = 30
+
 # drf-yasg: schema renderers use format names without a leading dot (the site only uses
 # /swagger/ and /redoc/, which are unaffected).
 SWAGGER_USE_COMPAT_RENDERERS = False

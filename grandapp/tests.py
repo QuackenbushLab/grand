@@ -19,7 +19,7 @@ import pandas as pd
 from django.core.cache import cache
 from django.test import RequestFactory, SimpleTestCase
 
-from . import api_views, netcache, tables, uploads, views
+from . import api_views, genenames, netcache, tables, uploads, views
 
 
 class RequestParsing(SimpleTestCase):
@@ -273,6 +273,85 @@ class NetworkCopies(SimpleTestCase):
                 os.utime(os.path.join(folder, name), (time.time() - age, time.time() - age))
             netcache.write('tissues/networks/Liver.csv', 'first', self.table)
             self.assertEqual(sorted(os.listdir(folder)), ['new.part', 'tissues__networks__Liver.csv.npz'])
+
+
+class GeneNames(SimpleTestCase):
+    """The symbols mygene.info gives, kept on the server."""
+
+    def setUp(self):
+        self.asked = []
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.file = os.path.join(self.folder.name, 'cache', 'gene_symbols.npz')
+
+    def ask(self, names):
+        self.asked.append(list(names))
+        return [{'ENSG01': 'ABC1', 'ENSG02': 'DEF2', 'TF1': 'TF1'}.get(name) for name in names]
+
+    def test_a_name_is_asked_once(self):
+        with self.settings(GRAND_GENE_NAMES=self.file, GRAND_GENE_NAMES_DAYS=30):
+            self.assertEqual(genenames.symbols(['TF1', 'ENSG01', 'ENSG09'], self.ask), ['TF1', 'ABC1', None])
+            self.assertEqual(genenames.symbols(['ENSG09', 'ENSG02', 'ENSG01', 'ENSG02'], self.ask), [None, 'DEF2', 'ABC1', 'DEF2'])
+            self.assertEqual(self.asked, [['TF1', 'ENSG01', 'ENSG09'], ['ENSG02']])     # that a name has no symbol is kept too
+            self.assertEqual(genenames.count(), 4)
+            self.assertEqual(genenames.symbols([], self.ask), [])
+            genenames._kept.update(path=None, seen=None, answers={})                  # another process, or after a restart
+            self.assertEqual(genenames.symbols(['ENSG01', 'ENSG09', 'TF1'], self.ask), ['ABC1', None, 'TF1'])
+            self.assertEqual(len(self.asked), 2)
+            self.assertEqual(os.listdir(os.path.dirname(self.file)), ['gene_symbols.npz'])
+
+    def test_an_old_answer_is_asked_again(self):
+        with self.settings(GRAND_GENE_NAMES=self.file, GRAND_GENE_NAMES_DAYS=30):
+            with mock.patch.object(genenames.time, 'time', return_value=1000.0):
+                genenames.symbols(['ENSG01', 'ENSG02'], self.ask)
+            with mock.patch.object(genenames.time, 'time', return_value=1000.0 + 29 * 86400):
+                genenames.symbols(['ENSG01'], self.ask)
+                self.assertEqual(len(self.asked), 1)
+            with mock.patch.object(genenames.time, 'time', return_value=1000.0 + 31 * 86400):
+                self.assertEqual(genenames.symbols(['ENSG01'], self.ask), ['ABC1'])
+                self.assertEqual(self.asked[1:], [['ENSG01']])
+
+    def test_without_mygene_the_answers_kept_serve(self):
+        def down(names):
+            raise OSError('mygene.info cannot be reached')
+        with self.settings(GRAND_GENE_NAMES=self.file, GRAND_GENE_NAMES_DAYS=30):
+            with mock.patch.object(genenames.time, 'time', return_value=1000.0):
+                genenames.symbols(['ENSG01', 'ENSG09'], self.ask)
+            with mock.patch.object(genenames.time, 'time', return_value=1000.0 + 31 * 86400):
+                self.assertEqual(genenames.symbols(['ENSG01', 'ENSG09'], down), ['ABC1', None])    # old answers
+                with self.assertRaises(OSError):
+                    genenames.symbols(['ENSG01', 'ENSG02'], down)                                  # no answer for ENSG02
+
+    def test_the_file_can_be_switched_off(self):
+        with self.settings(GRAND_GENE_NAMES=None, GRAND_GENE_NAMES_DAYS=30):
+            self.assertEqual(genenames.symbols(['ENSG01'], self.ask), ['ABC1'])
+            self.assertEqual(genenames.symbols(['ENSG01'], self.ask), ['ABC1'])
+            self.assertEqual(len(self.asked), 2)
+            self.assertEqual(genenames.count(), 0)
+
+    def test_the_labels_of_a_drawing(self):
+        answer = pd.DataFrame({'symbol': ['TF1', 'ABC1', 'ABC1-alt', np.nan], 'notfound': [np.nan, np.nan, np.nan, True]},
+                              index=pd.Index(['TF1', 'ENSG01', 'ENSG01', 'ENSG09'], name='query'))
+        with self.settings(GRAND_GENE_NAMES=self.file, GRAND_GENE_NAMES_DAYS=30), \
+                mock.patch.object(views.mg, 'querymany', return_value={'out': answer}) as querymany:
+            self.assertEqual(views.geneSymbols(pd.Series(['TF1', 'ENSG01', 'ENSG09'])), ['TF1', 'ABC1', 'ENSG09'])
+            self.assertEqual(views.geneSymbols(['ENSG09', 'ENSG01']), ['ENSG09', 'ABC1'])
+            self.assertEqual(querymany.call_count, 1)
+        nothing = pd.DataFrame({'notfound': [True]}, index=pd.Index(['ENSG77'], name='query'))
+        with self.settings(GRAND_GENE_NAMES=None), mock.patch.object(views.mg, 'querymany', return_value={'out': nothing}):
+            self.assertEqual(views.geneSymbols(['ENSG77']), ['ENSG77'])      # mygene.info knows none of the names
+
+    def test_a_drawing_is_labelled_while_mygene_cannot_be_reached(self):
+        answer = pd.DataFrame({'symbol': ['ABC1']}, index=pd.Index(['ENSG01'], name='query'))
+        with self.settings(GRAND_GENE_NAMES=self.file, GRAND_GENE_NAMES_DAYS=30):
+            with mock.patch.object(views.mg, 'querymany', return_value={'out': answer}):
+                self.assertEqual(views.geneSymbols(['ENSG01']), ['ABC1'])
+            with mock.patch.object(views.mg, 'querymany', side_effect=OSError('no route')), mock.patch('sys.stderr'):
+                # the name the server has an answer for keeps its symbol, the other its own spelling
+                self.assertEqual(views.geneSymbols(['TF1', 'ENSG01', 'ENSG02']), ['TF1', 'ABC1', 'ENSG02'])
+            self.assertEqual(genenames.count(), 1)                           # nothing is kept of a failure
+        with self.settings(GRAND_GENE_NAMES=None), mock.patch.object(views.mg, 'querymany', side_effect=OSError('no route')), mock.patch('sys.stderr'):
+            self.assertEqual(views.geneSymbols(['ENSG01']), ['ENSG01'])
 
 
 class EdgeSelection(SimpleTestCase):

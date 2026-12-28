@@ -12,7 +12,7 @@ from .models import Gobpbygene, Gwascata, Gwascatabygene, Pandaac, Dragonac, Tis
 from .models import Enrichtfs, Enrichgenes, Otterac, Egret, Tissuesampleegret, Tissuesamplethy
 from django.core.mail import BadHeaderError, EmailMessage, send_mail
 from .forms import ContactForm, GeneForm, DiseaseForm, NetForm, BabelForm, TarForm, ClueForm, DocumentForm, CompForm, DiffTarForm
-from . import netcache, uploads, usage
+from . import genenames, netcache, uploads, usage
 from django.conf import settings
 from django.db import transaction
 import csv
@@ -224,13 +224,31 @@ def _drawing(df, nedges, topbottom, absval, brd, dt, sizes=None, motif=None, reg
     del edges['target']
     # convert genes
     if nodes['label'].iloc[-1][0:4] == 'ENSG':
-        convertedgenes = convertGenelist(nodes['label'], how='sym', mod='found')
-        indnan = np.argwhere(pd.isnull(convertedgenes)).ravel()
-        convertedgenes[indnan] = nodes['label'].iloc[indnan]
-        nodes['label'] = convertedgenes
+        nodes['label'] = geneSymbols(nodes['label'])
     nodes['title'] = _hoverTitles(list(nodes['label']), len(b1))
     _add_edge_labels(nodes, edges)
     return nodes, edges
+
+def _askSymbols(names):
+    """What mygene.info gives as the symbol of each name, an Ensembl id or a symbol itself: None
+    where it has none, and the first one where it has several."""
+    found = mg.querymany(names, scopes=["ensemblgene", "symbol"], fields='symbol', species='human', as_dataframe=True, returnall=True)['out']
+    found = found[~found.index.duplicated(keep='first')]
+    symbols = found['symbol'].to_dict() if 'symbol' in found.columns else {}
+    return [symbols[name] if isinstance(symbols.get(name), str) else None for name in names]
+
+def geneSymbols(labels):
+    """The names of the nodes of a drawing, or of the genes of a list of scores, with the symbol of
+    each one mygene.info has a symbol for.  The server keeps the answers (genenames.py), and asks
+    mygene.info only for the names it has none for yet.  While mygene.info cannot be reached, a
+    name without an answer on the server stays as the network spells it."""
+    labels = [str(label) for label in labels]
+    try:
+        symbols = genenames.symbols(labels, _askSymbols)
+    except Exception as problem:                 # a drawing must not fail because mygene.info is down
+        print('GRAND: could not ask mygene.info for gene symbols: ' + str(problem)[:300], file=sys.stderr)
+        symbols = genenames.kept(labels)
+    return [symbol or label for label, symbol in zip(labels, symbols)]
 
 def _sendto(tftarscore, genetarscore):
     """The names the "TFs" and "CLUEreg" buttons of a targeting page hand to the enrichment analysis
@@ -782,10 +800,7 @@ def taragg(request,slug):
         page['sendto'] = _sendto(tftarscore, genetarscore)
         # convert genes
         if len(genetarscore) and genetarscore['index'].iloc[0][0:4] == 'ENSG':
-            convertedgenes=convertGenelist(genetarscore['index'],how='sym',mod='found')
-            indnan=np.argwhere(pd.isnull(convertedgenes)).ravel()
-            convertedgenes[indnan] = genetarscore['index'].iloc[indnan]
-            genetarscore['index'] = convertedgenes
+            genetarscore['index'] = geneSymbols(genetarscore['index'])
         page.update(tftarscore=tftarscore.to_json(orient='records'), genetarscore=genetarscore.to_json(orient='records'),
                     tfgeneseltar=tfgeneseltar, found=found, ngenesfound=ngenesfound, ngwas=ngwas)
     return render(request, 'networksagg.html', _networkPage(slug, where, **page))
@@ -820,10 +835,7 @@ def difftaragg(request,slug):
         page['sendto'] = _sendto(tftarscore, genetarscore)
         # convert genes
         if len(genetarscore) and genetarscore['index'].iloc[0][0:4] == 'ENSG':
-            convertedgenes=convertGenelist(genetarscore['index'],how='sym',mod='found')
-            indnan=np.argwhere(pd.isnull(convertedgenes)).ravel()
-            convertedgenes[indnan] = genetarscore['index'].iloc[indnan]
-            genetarscore['index'] = convertedgenes
+            genetarscore['index'] = geneSymbols(genetarscore['index'])
         page.update(tftarscore=tftarscore.to_json(orient='records'), genetarscore=genetarscore.to_json(orient='records'),
                     tfgeneseltar=tfgeneseltar, found=found, ngenesfound=ngenesfound, ngwas=ngwas)
     return render(request, 'netcomp.html', _netcompPage(slug, **page))
