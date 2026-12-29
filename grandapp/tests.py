@@ -772,6 +772,54 @@ class CellPages(SimpleTestCase):
             self.assertEqual(self.scripts(page), {'exptfs': 0, 'scatterChartcell': 1}, slug)
 
 
+class CellPageSamples(SimpleTestCase):
+    """A cell line page turns four variables of its samples into numbers for its scatter charts, 'NA' where there
+    is none.  On the objects in memory, from which the page is made: a page view saves no sample."""
+
+    class Sample:
+        def __init__(self, **values):
+            self.__dict__.update(values)
+            self.saved = 0
+
+        def save(self, *args, **kwargs):
+            self.saved += 1
+
+    class Rows(list):
+        """What a query of the view returns: a list that answers filter() with itself."""
+        def filter(self, *args, **kwargs):
+            return self
+
+    def page(self, slug, samples):
+        """What the view hands to the template, its queries answered by `samples`."""
+        table = mock.Mock(**{'objects.filter.return_value': self.Rows(samples)})
+        landings = mock.Mock(**{'objects.filter.return_value': self.Rows()})
+        landing = mock.Mock(samples=len(samples), cancer='Lung Cancer')
+        with mock.patch.object(views, 'Cellsample', table), mock.patch.object(views, 'Egret', table), \
+                mock.patch.object(views, 'Celllanding', landings), mock.patch.object(views, 'get_object_or_404', return_value=landing), \
+                mock.patch.object(views, 'serialize_samples', side_effect=list), \
+                mock.patch.object(views, 'render', side_effect=lambda request, template, context: context), \
+                mock.patch('builtins.print'):
+            return views.celllanding(RequestFactory().get('/cell/%s/' % slug), slug)
+
+    def test_a_page_view_converts_in_memory_and_saves_no_sample(self):
+        for slug in ('Lung_Cancer', 'mirna'):
+            samples = [self.Sample(age='63', cas9act='NA', mutrate='259.732', doublt=''),
+                       self.Sample(age=None, cas9act='0.5', mutrate='-', doublt='979')]
+            page = self.page(slug, samples)
+            self.assertEqual([(s.age, s.cas9act, s.mutrate, s.doublt) for s in samples],
+                             [(63.0, 'NA', 259.732, 'NA'), ('NA', 0.5, 'NA', 979.0)], slug)
+            self.assertEqual(sum(s.saved for s in samples), 0, slug)
+            self.assertEqual(page['data'], samples, slug)                       # what the charts get: these very objects
+            self.assertIs(page['cellsample'][0], samples[0], slug)              # and the tables
+
+    def test_samples_without_the_four_variables_are_not_saved_either(self):
+        for slug in ('ipsc', 'cm'):
+            samples = [self.Sample(sample='S1'), self.Sample(sample='S2')]      # the rows of these two pages have none of the four
+            self.page(slug, samples)
+            self.assertEqual({(s.age, s.cas9act, s.mutrate, s.doublt) for s in samples}, {('NA', 'NA', 'NA', 'NA')}, slug)
+            self.assertEqual(sum(s.saved for s in samples), 0, slug)
+
+
 class NamedSelection(SimpleTestCase):
     table = pd.DataFrame(np.arange(12.0).reshape(3, 4), index=['MYC', 'TP53', 'hsa-miR-21-5p'], columns=['G1', 'G2', 'G3', 'G4'])
 
