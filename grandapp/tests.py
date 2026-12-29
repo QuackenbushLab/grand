@@ -586,6 +586,42 @@ class ExpressionSizes(SimpleTestCase):
         self.assertEqual(everywhere, 4.0)
 
 
+class NetworkPageScript(SimpleTestCase):
+    """The script at the end of the network page changes fields of its forms: it greys some out
+    where the regulators are miRNAs or where there is no motif, and ties "Absolute value" to
+    "Weighted edges".  It must find them in every state of the page: a form that was just submitted
+    names its fields without the "id_" that the fields of the other forms have."""
+    network   = {'dt': 'no', 'topbottom': 'Largest', 'nedges': 100, 'tfgenesel': 'nosel'}
+    targeting = {'topbottomtar': 'Largest', 'nedgestar': 100, 'topbottomtartf': 'Largest', 'nedgestartf': 100, 'tfgeneseltar': 'nosel'}
+
+    def states(self, slug):
+        where = views.mapObjectkey(slug)
+        yield 'as first shown', views._networkPage(slug, where)
+        yield 'a network asked for', views._networkPage(slug, where, netform=views.NetForm(self.network, auto_id=True))
+        yield 'targeting scores asked for', views._networkPage(slug, where, tarform=views.TarForm(self.targeting, auto_id=True), activetab='tar')
+
+    def test_the_script_finds_every_field_it_changes(self):
+        for slug in ('mirnadragon', 'ACC'):
+            for state, page in self.states(slug):
+                html = loader.render_to_string('networksagg.html', page)
+                ids = set(re.findall(r'\bid="([^"]+)"', html))
+                fields = set(re.findall(r"formField\('(\w+)'\)", html))
+                self.assertEqual(fields, {'edgetargeting', 'tfgeneselclue_1', 'absval', 'brd'})
+                for name in fields:                  # under its bare name or with "id_" before it, not both
+                    self.assertEqual(len({name, 'id_' + name} & ids), 1, '%s, %s: %s' % (slug, state, name))
+                for name in set(re.findall(r"""getElementById\(["'](\w+)["']\)""", html)):
+                    self.assertIn(name, ids, '%s, %s: %s' % (slug, state, name))
+
+    def test_the_fields_of_a_submitted_form_have_their_bare_names(self):
+        states = dict(self.states('mirnadragon'))
+        shown = loader.render_to_string('networksagg.html', states['as first shown'])
+        asked = loader.render_to_string('networksagg.html', states['a network asked for'])
+        self.assertIn('id="id_absval"', shown)
+        self.assertIn('id="absval"', asked)
+        self.assertNotIn('id="id_absval"', asked)
+        self.assertIn('id="id_tfgeneselclue_1"', asked)      # the CLUEreg choice is never part of the submitted form
+
+
 class NetworkPages(SimpleTestCase):
     """Which files of the bucket a network page draws from."""
 
