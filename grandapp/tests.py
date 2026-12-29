@@ -306,7 +306,7 @@ class ReproduceScripts(SimpleTestCase):
     def test_the_script_can_run_over_the_samples_of_several_expression_files(self):
         # the GTEx sample networks: the files of the other tissues are an argument of their own, and their columns come
         # after those of the entry, whose samples keep their position
-        self.assertTrue(self.body.split('\n%%')[0].endswith('firstSample, lastSample, workDir, poolLinks)'))
+        self.assertTrue(self.body.split('\n%%')[0].endswith('firstSample, lastSample, workDir, poolLinks, expScale)'))
         self.assertIn('if nargin < 12, poolLinks = {}; end\n', self.body)
         self.assertIn("tables = {expClean};\n", self.body)
         self.assertIn("expClean = poolExpression(tables, fullfile(workDir, 'expression_all.txt'));\n", self.body)
@@ -314,6 +314,43 @@ class ReproduceScripts(SimpleTestCase):
         # a gene that holds one value for all regulators in the served network is left out of the comparison, and said
         self.assertIn('one = size(served, 1) > 1 & max(served, [], 1) == min(served, [], 1);\n', self.body)
         self.assertIn("genes hold one value for all regulators in the served network and are left out. ', sum(one));\n", self.body)
+
+    def test_the_colon_geo_scripts_take_the_log_of_the_served_expression_back(self):
+        # the served GEO expression is log2(x + 1) of the table its networks were computed from: the two scripts of
+        # that data set say so and tell the script, the scripts of the TCGA data set do not
+        colon = self.bucket + 'cancer/colon_cancer/'
+
+        def entry(id, dataset, tool, script):
+            network = colon + 'networks/panda/Colon_cancer_%s.csv' % dataset if tool == 'PANDA' else '#cardtissue' + dataset.lower()
+            return (id, 'Colon cancer', dataset, tool, 'netZooM', '0.1', colon + 'cancer_colon_ppi.txt', colon + 'cancer_colon_motif.txt',
+                    colon + 'cancer_colon_expression_%s.txt' % dataset.lower(), network, self.bucket + 'cancer/scripts/reproducecancer%dNetwork.m' % script)
+
+        with tempfile.TemporaryDirectory() as folder:
+            db = self.database(folder, cancers=[entry(1, 'TCGA', 'PANDA', 1), entry(2, 'GEO', 'PANDA', 2),
+                                                entry(5, 'TCGA', 'PANDA-LIONESS', 3), entry(6, 'GEO', 'PANDA-LIONESS', 4)])
+            import sqlite3
+            con = sqlite3.connect(db)
+            for table, sample in (('tcgasample', 'TCGA-1'), ('geosample', 'GSM1')):
+                con.execute('insert into grandapp_%s values (?, ?)' % table, (sample, colon + 'networks/lioness/Colon_cancer_sample_%s.csv' % sample))
+            con.commit()
+            con.close()
+            written = self.script.scripts(db)
+        named = {number: written['cancer/scripts/reproducecancer%dNetwork.m' % number][:-len(self.body)] for number in (1, 2, 3, 4)}
+        for number in (2, 4):
+            self.assertIn('\n% The served expression table is log2(x + 1) of the table these networks were computed from (the\n', named[number])
+            self.assertIn("\nexpScale    = 'log2(x+1)';\n", named[number])
+            self.assertIn('lastSample, workDir, {}, expScale);\n', named[number])
+        for number in (1, 3):
+            self.assertNotIn('expScale', named[number])
+            self.assertNotIn('log2', named[number])
+            self.assertIn('lastSample, workDir);\n', named[number])
+        # the script: the scale is its last argument, known for the recipes of release 0.1; the run reads 2.^x - 1
+        self.assertIn("if nargin < 13, expScale = ''; end\n", self.body)
+        self.assertIn("'expScale is known for PANDA and LIONESS of netZooM 0.1 only.'", self.body)
+        self.assertIn("expClean = rescaleExpression(expClean, fullfile(workDir, 'expression_rescaled.txt'), expScale);\n", self.body)
+        self.assertIn('X = 2 .^ cat(2, c{2:end}) - 1;\n', self.body)
+        self.assertEqual(self.script.EXPRESSION_SCALE['cancer_colon_expression_geo.txt'][0], 'log2(x+1)')
+        self.assertIn("if ~strcmp(expScale, 'log2(x+1)')\n", self.body)
 
     def test_the_drug_page_and_the_old_drug_script_point_at_the_code_of_the_drug_files(self):
         code = self.script.DRUG_CODE

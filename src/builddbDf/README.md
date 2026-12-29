@@ -196,8 +196,8 @@ name the 38 expression files of their run. The recipes, and whether each gives t
 | GTEx PANDA, 38 tissues (netZooM 0.1) | `panda_run.m` | Kidney cortex: yes, to the 5 digits the served file keeps (largest difference 0.0005) |
 | GTEx PANDA-LIONESS, 29 tissues (0.1) | `panda_run.m` on the 9,435 samples of the 38 tissues together, then `lioness_run.m`: one PANDA run for each sample, on all the others | Terminal ileum, first sample, single precision: correlation 0.999997 with the served file, median difference 0.001, largest 0.15. That is the error of single precision, which a run over 9,435 samples multiplies by 9,435 (the same computation on 1,500 genes, single against double precision: 0.999996, 0.001, 0.08) |
 | GTEx PUMA, 76 networks (0.3) | `RunPUMA.m` with the prior of the entry, every regulator of that prior given as a microRNA, no PPI | Kidney cortex: the miRanda and the TargetScan network, yes, to the 5 digits of the served files (0.0005) |
-| Colon cancer PANDA, TCGA and GEO (0.1) | `panda_run.m` | TCGA: yes, to the 6 decimals of the served file (5e-07); GEO not checked |
-| Colon cancer PANDA-LIONESS, TCGA and GEO (0.1) | `panda_run.m` on the samples of the data set, then `lioness_run.m`: one PANDA run for each sample | TCGA, first sample: yes, to the 5 digits of the served file (0.0005); GEO not checked |
+| Colon cancer PANDA, TCGA and GEO (0.1) | `panda_run.m`; for GEO on 2^x - 1 of the served expression (see "The colon cancer GEO expression" below) | TCGA and GEO: yes, to the 6 decimals of the served files (5e-07) |
+| Colon cancer PANDA-LIONESS, TCGA and GEO (0.1) | `panda_run.m` on the samples of the data set, then `lioness_run.m`: one PANDA run for each sample; for GEO on 2^x - 1 of the served expression | TCGA and GEO, first sample of each: yes, to the 5 digits of the served files (0.0005) |
 | Glioblastoma PANDA, 3 networks (0.1) | `panda_run.m` | yes, the three: MATLAB R2024b, 1.6e-11 |
 | Glioblastoma PANDA-LIONESS, 3 data sets (0.1) | as for colon cancer | TCGA, first data set, first sample: yes, to the 5 digits of the served file (0.0005); the two others not checked |
 | OTTER: breast, cervix, liver (0.5.2) | `otter.m` on the motif, the PPI and the correlation matrix of the expression | MATLAB R2024b: liver and breast yes, to rounding; cervix for 29,732 of its 30,119 genes (said at the top of its script) |
@@ -241,6 +241,20 @@ regulators: the smallest edge weight of a Y gene in the table of the tissue, wri
 36,064 edges after the run, as the publication describes. No run gives that value back, so the scripts
 leave out of the comparison every gene that holds one value for all regulators in the served
 network, and say how many.
+
+**The colon cancer GEO expression.** The served table, `cancer_colon_expression_geo.txt`, is
+log2(x + 1) of the table the GEO networks were computed from. Computed from the served table as it
+is, the network of all samples has a correlation of 0.99996 with the served one (largest difference
+0.56) and the network of the first sample 0.998 (largest difference 10); computed from 2^x - 1,
+both come out to the rounding of the served files. The files of the study show the two tables (lab
+storage, not public): its data object holds the microarray values after the correction of the
+batches, which run from 1.3 to 15.6, and their log2(x + 1), which runs from 1.2 to 4.1; the
+expression file of the folder of the LIONESS run, the one GRAND serves, is the second, and the
+networks are those of the first. The two scripts of the GEO entries therefore take the log back
+before the run (`expScale` of `reproduceGrandNetwork.m`), and say so at their top. The served
+expression file was left as it is. The TCGA table needs no such step. In Octave, on the GEO files
+cut down to 1,200 genes and 30 samples: 2e-13 for the network of all samples and 6e-13 for two
+samples with the step, 0.11 without it.
 
 ### The BONOBO and EGRET scripts
 

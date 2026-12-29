@@ -71,6 +71,17 @@ GTEX_RUN_TEXT = (
     'regulators, given after the run: the comparison leaves these genes out and says so.')
 CELL_SAMPLE = 'https://granddb.s3.us-east-2.amazonaws.com/cells/networks/ccle/%s.csv'
 
+# An expression table that is served on another scale than the one its networks were computed on,
+# by the name of the file: what reproduceGrandNetwork is told (expScale), and what the top of the
+# script says (README.md, "The scripts behind the Code buttons").
+EXPRESSION_SCALE = {
+    'cancer_colon_expression_geo.txt': ('log2(x+1)', (
+        'The served expression table is log2(x + 1) of the table these networks were computed from (the',
+        'microarray values after the correction of the batches). The script takes the log back before the',
+        'run: computed from the served table as it is, the networks differ from the served ones',
+        '(correlation 0.99996 for the network of all samples, 0.998 for the network of a sample).')),
+}
+
 # What is known of a served network that its recipe does not give back in full, by the address of
 # the network: said at the top of its script (README.md, "The scripts behind the Code buttons").
 KNOWN = {
@@ -193,11 +204,16 @@ def header(name, entry, link, pool=()):
             lines += ['    %s};' % quote(pool[-1])]
     else:
         lines += ["firstSample = 1;", "lastSample  = -1;", "sampleLink  = '';"]
+    scale, scale_text = EXPRESSION_SCALE.get(entry['expression'].rsplit('/', 1)[-1], ('', ()))
+    if scale:
+        lines += ['%% %s' % line for line in scale_text] + ["expScale    = %s;" % quote(scale)]
+    more = ', poolLinks' if pool else ''
+    if scale:
+        more = (more or ', {}') + ', expScale'
     lines += [
         "workDir     = fullfile(pwd, '%s_files');" % name,
         '[netRes, repPres, netTFs, netGenes] = reproduceGrandNetwork(netZoo, netZooVer, netZooTool, ...',
-        '    ppiLink, motifLink, expLink, networkLink, sampleLink, firstSample, lastSample, workDir%s);' % (
-            ', poolLinks' if pool else ''),
+        '    ppiLink, motifLink, expLink, networkLink, sampleLink, firstSample, lastSample, workDir%s);' % more,
         'if nargout > 0, varargout = {netRes, repPres, netTFs, netGenes}; end',
         'end',
         '',

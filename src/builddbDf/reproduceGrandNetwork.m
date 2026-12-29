@@ -1,5 +1,5 @@
 function [netRes, repPres, netTFs, netGenes] = reproduceGrandNetwork(netZoo, netZooVer, netZooTool, ...
-    ppiLink, motifLink, expLink, networkLink, sampleLink, firstSample, lastSample, workDir, poolLinks)
+    ppiLink, motifLink, expLink, networkLink, sampleLink, firstSample, lastSample, workDir, poolLinks, expScale)
 %% Description:
 %%               reproduceGrandNetwork computes a network of the GRAND database
 %%               (https://grand.networkmedicine.org) again from the inputs GRAND serves, with the
@@ -28,6 +28,9 @@ function [netRes, repPres, netTFs, netGenes] = reproduceGrandNetwork(netZoo, net
 %%               poolLinks  : sample-specific networks computed in one run together with the
 %%                            samples of other expression files (the GTEx tissues): the
 %%                            addresses of those files, same genes in the same order (optional)
+%%               expScale   : 'log2(x+1)' when the served expression is log2(x + 1) of the table
+%%                            the network was computed from (the colon cancer data of GEO): the
+%%                            log is taken back before the run (optional)
 %%
 %% Outputs:
 %%               netRes     : the computed network, regulators by genes. For sample-specific
@@ -63,12 +66,16 @@ function [netRes, repPres, netTFs, netGenes] = reproduceGrandNetwork(netZoo, net
     if nargin < 10, lastSample  = -1; end
     if nargin < 11 || isempty(workDir), workDir = fullfile(pwd, 'grand_reproduce'); end
     if nargin < 12, poolLinks = {}; end
+    if nargin < 13, expScale = ''; end
     if strcmp(netZooTool, 'PANDA-LIONESS'), netZooTool = 'LIONESS'; end
     recipe = [netZoo ' ' netZooVer ' ' netZooTool];
     known  = {'netZooM 0.1 PANDA', 'netZooM 0.1 LIONESS', 'netZooM 0.3 PUMA', ...
               'netZooM 0.5.2 OTTER', 'netZooM 0.5.3 LIONESS'};
     if ~any(strcmp(recipe, known))
         error('reproduceGrandNetwork:recipe', 'No recipe for %s. Known: %s.', recipe, strjoin(known, '; '));
+    end
+    if ~isempty(expScale) && ~any(strcmp(recipe, {'netZooM 0.1 PANDA', 'netZooM 0.1 LIONESS'}))
+        error('reproduceGrandNetwork:scale', 'expScale is known for PANDA and LIONESS of netZooM 0.1 only.');
     end
     if ~exist(workDir, 'dir'), mkdir(workDir); end
     here = cd(workDir); workDir = pwd; cd(here);     % its full path: the scripts of release 0.1 run from their own folder
@@ -98,6 +105,9 @@ function [netRes, repPres, netTFs, netGenes] = reproduceGrandNetwork(netZoo, net
             % The readers of this release take the expression as text separated by tabs with
             % no header line, and the two priors as three columns without quotation marks.
             [expClean, netGenes, sampleNames] = cleanExpression(expFile, fullfile(workDir, 'expression.txt'));
+            if ~isempty(expScale)
+                expClean = rescaleExpression(expClean, fullfile(workDir, 'expression_rescaled.txt'), expScale);
+            end
             if ~isempty(poolLinks)
                 % One run over the samples of several expression files: their columns are put
                 % after those of the entry, so that the samples of the entry keep their position
@@ -263,6 +273,25 @@ function [outFile, genes, samples] = cleanExpression(inFile, outFile)
     genes = regexp(txt, '^[^\t\n]+', 'match', 'lineanchors');
     fid = fopen(outFile, 'w'); fwrite(fid, txt); fclose(fid);
     fprintf('Expression: %d genes, %d samples\n', numel(genes), numel(samples));
+end
+
+function outFile = rescaleExpression(inFile, outFile, expScale)
+    % Writes an expression table written by cleanExpression on the scale its network was
+    % computed on. 'log2(x+1)': the table is log2(x + 1) of that scale, so 2.^table - 1 is written.
+    if ~strcmp(expScale, 'log2(x+1)')
+        error('reproduceGrandNetwork:scale', 'Unknown expScale %s. Known: log2(x+1).', expScale);
+    end
+    tab = sprintf('\t');
+    fid = fopen(inFile, 'r'); first = fgetl(fid); frewind(fid);
+    n = sum(first == tab);
+    c = textscan(fid, ['%s' repmat('%f', 1, n)], 'Delimiter', tab);
+    fclose(fid);
+    X = 2 .^ cat(2, c{2:end}) - 1;
+    form = ['%s' repmat('\t%.17g', 1, n) '\n'];
+    fid = fopen(outFile, 'w');
+    for k = 1:size(X, 1), fprintf(fid, form, c{1}{k}, X(k, :)); end
+    fclose(fid);
+    fprintf('The served expression is log2(x + 1) of the table of the run: 2.^x - 1 written for the run.\n');
 end
 
 function outFile = poolExpression(tables, outFile)
