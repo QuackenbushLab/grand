@@ -745,6 +745,33 @@ class CancerPages(SimpleTestCase):
                 self.assertNotIn('data5', page, code)
 
 
+class CellPages(SimpleTestCase):
+    """The two charts at the top of a cell line page: two bar charts, or on five pages two scatter charts.
+    Each pair has its own script, which fails on a page without its canvases."""
+
+    scatter = ('mirna', 'lcl', 'fibroblast_gtex', 'k562', 'gm12878')
+    bars = ('Lung_Cancer', 'Fibroblast', 'Engineered', 'ipsc', 'cm')
+
+    def scripts(self, page):
+        return {name: len(re.findall(r'<script src="[^"]*js/%s\.js[^"]*"></script>' % name, page))
+                for name in ('exptfs', 'scatterChartcell')}
+
+    def canvases(self, page):
+        return sorted(re.findall(r'<canvas id="(cellbar\w+|scatterChart\w*)"', page))
+
+    def test_a_page_with_the_bar_charts_gets_their_script_alone(self):
+        for slug in self.bars:
+            page = loader.render_to_string('celllanding.html', {'slug': slug})
+            self.assertEqual(self.canvases(page), ['cellbargenes', 'cellbartf'], slug)
+            self.assertEqual(self.scripts(page), {'exptfs': 1, 'scatterChartcell': 0}, slug)
+
+    def test_a_page_with_the_scatter_charts_gets_their_script_alone(self):
+        for slug in self.scatter:
+            page = loader.render_to_string('celllanding.html', {'slug': slug})
+            self.assertEqual(self.canvases(page), ['scatterChart', 'scatterChart2'], slug)
+            self.assertEqual(self.scripts(page), {'exptfs': 0, 'scatterChartcell': 1}, slug)
+
+
 class NamedSelection(SimpleTestCase):
     table = pd.DataFrame(np.arange(12.0).reshape(3, 4), index=['MYC', 'TP53', 'hsa-miR-21-5p'], columns=['G1', 'G2', 'G3', 'G4'])
 
