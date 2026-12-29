@@ -62,5 +62,15 @@
         if (popover) { popover.hide(); }
       });
     });
+    // Font Awesome copies an icon's title into a <title> of the <svg>, which browsers show as
+    // a tooltip of their own. The popover has that title as its heading, so when it opens the
+    // <title> goes, and the icon keeps its name in aria-label.
+    $(document).on('show.bs.popover', function (event) {
+      var title = $(event.target).children('title');
+      if (title.length) {
+        $(event.target).attr('aria-label', title.text()).removeAttr('aria-labelledby');
+        title.remove();
+      }
+    });
   });
 </script>
