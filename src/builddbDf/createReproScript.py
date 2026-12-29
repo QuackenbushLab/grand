@@ -56,6 +56,19 @@ CANCER_SAMPLES = {
         'https://granddb.s3.us-east-2.amazonaws.com/cancer/glioblastoma_cancer/networks/lioness/%s.csv'),
 }
 TISSUE_SAMPLE = 'https://granddb.s3.amazonaws.com/tissues/networks/lioness/singleSample/{page}_sample_%s.csv'
+# The networks of the GTEx samples were computed in one LIONESS run over the samples of all the
+# tissues: one expression table of 9,435 samples, which the tissue page serves cut by tissue, as
+# the expression files of its PANDA entries. A script of GTEx sample-specific networks names the
+# files of the other tissues as well (README.md, "The scripts behind the Code buttons").
+GTEX_RUN = ('netZooM', '0.1', 'PANDA')
+GTEX_RUN_FILES = 38
+GTEX_RUN_TEXT = (
+    'The networks of the GTEx samples were computed in one LIONESS run over the 9,435 samples of the',
+    '%d tissues. The expression files of the other tissues are therefore downloaded too (4.9 GB with' % GTEX_RUN_FILES,
+    'the one of this tissue; leave 20 GB for the folder, and 0.5 GB more for each sample computed),',
+    'and every PANDA run is on all the samples.',
+    'In the served networks of female donors the genes of the Y chromosome hold one value for all',
+    'regulators, given after the run: the comparison leaves these genes out and says so.')
 CELL_SAMPLE = 'https://granddb.s3.us-east-2.amazonaws.com/cells/networks/ccle/%s.csv'
 
 # What is known of a served network that its recipe does not give back in full, by the address of
@@ -139,8 +152,9 @@ def quote(text):
     return "'" + (text or '').replace("'", "''") + "'"
 
 
-def header(name, entry, link):
-    """The first function of a script: what the entry names, then the call."""
+def header(name, entry, link, pool=()):
+    """The first function of a script: what the entry names, then the call.
+    pool: the other expression files of the run the sample-specific networks were computed in."""
     per_sample = entry['tool'] in PER_SAMPLE_TOOLS
     network = '' if per_sample else entry['network']
     subject = {'tissue': lambda e: '%s, GTEx' % e['tissue'].strip(),
@@ -173,12 +187,17 @@ def header(name, entry, link):
             'lastSample  = -1;',
             "sampleLink  = %s;" % quote(link),
         ]
+        if pool:
+            lines += ['%% %s' % line for line in GTEX_RUN_TEXT]
+            lines += ['poolLinks   = { ...'] + ['    %s, ...' % quote(other) for other in pool[:-1]]
+            lines += ['    %s};' % quote(pool[-1])]
     else:
         lines += ["firstSample = 1;", "lastSample  = -1;", "sampleLink  = '';"]
     lines += [
         "workDir     = fullfile(pwd, '%s_files');" % name,
         '[netRes, repPres, netTFs, netGenes] = reproduceGrandNetwork(netZoo, netZooVer, netZooTool, ...',
-        '    ppiLink, motifLink, expLink, networkLink, sampleLink, firstSample, lastSample, workDir);',
+        '    ppiLink, motifLink, expLink, networkLink, sampleLink, firstSample, lastSample, workDir%s);' % (
+            ', poolLinks' if pool else ''),
         'if nargout > 0, varargout = {netRes, repPres, netTFs, netGenes}; end',
         'end',
         '',
@@ -193,6 +212,11 @@ def scripts(db):
         body = handle.read()
     rows, con = entries(db)
     out, owner = {}, {}
+    gtex = []                             # the expression files of the run of the GTEx sample networks
+    for entry in rows:
+        if entry['table'] == 'tissue' and (entry['netzoo'], entry['netzooRel'], entry['tool']) == GTEX_RUN \
+                and entry['expression'] not in gtex:
+            gtex.append(entry['expression'])
     for entry in rows:
         match = BUCKET.match(entry['script'] or '')
         if not match:
@@ -214,7 +238,15 @@ def scripts(db):
         link = sample_link(entry, con) if entry['tool'] in PER_SAMPLE_TOOLS else ''
         if entry['tool'] not in PER_SAMPLE_TOOLS and not (entry['network'] or '').startswith('https://'):
             raise Stop('entry %s of the %s page has no address for its network' % (entry['id'], entry['table']))
-        text = header(match.group('name'), entry, link) + body
+        pool = []
+        if entry['table'] == 'tissue' and entry['tool'] in PER_SAMPLE_TOOLS:
+            if len(gtex) != GTEX_RUN_FILES or entry['expression'] not in gtex:
+                raise Stop('entry %s of the tissue page: the GTEx sample networks were computed over the %d expression '
+                           'files of the PANDA entries; the page names %d of them, the file of this entry %s'
+                           % (entry['id'], GTEX_RUN_FILES, len(gtex),
+                              'among them' if entry['expression'] in gtex else 'not among them'))
+            pool = [other for other in gtex if other != entry['expression']]
+        text = header(match.group('name'), entry, link, pool) + body
         key = match.group('key')
         if key in out and out[key] != text:
             raise Stop('entries %s and %s of the %s page share %s and do not name the same files'

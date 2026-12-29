@@ -178,23 +178,26 @@ it downloads the release of netZooM from GitHub and the inputs from the bucket (
 account, no git), writes the inputs the way that release reads them, runs the tool, and prints the
 largest difference with the served network. For an entry of sample networks it computes the
 samples asked for (all by default: one PANDA run each) and compares each with its served file.
+A script of GTEx sample networks also names the expression files of the 37 other tissues (see
+"The GTEx sample networks" below).
 
     python3 src/builddbDf/createReproScript.py --out scripts      # write the 158 scripts
     python3 src/builddbDf/createReproScript.py --check scripts    # do they still agree with the database?
 
 It stops on an entry whose script is in the bucket and whose release and tool it has no recipe for,
-on a sample that is served somewhere else than the script would look, and on entries that share a
-script without naming the same files. The recipes, and whether each gives the served network:
+on a sample that is served somewhere else than the script would look, on entries that share a
+script without naming the same files, and on GTEx sample networks when the tissue page does not
+name the 38 expression files of their run. The recipes, and whether each gives the served network:
 
 | Entries | What the script runs | Does it give the served network? |
 |---|---|---|
 | GTEx PANDA, 38 tissues (netZooM 0.1) | `panda_run.m` | Kidney cortex: yes, to the 5 digits the served file keeps (largest difference 0.0005) |
-| GTEx PANDA-LIONESS, 29 tissues (0.1) | `panda_run.m` on all samples, then `lioness_run.m`: one PANDA run for each sample | not checked |
-| GTEx PUMA, 76 networks (0.3) | `RunPUMA.m` with the prior of the entry, every regulator of that prior given as a microRNA, no PPI | Kidney cortex: the miRanda network yes, to the 5 digits of the served file (0.0005); the TargetScan network not checked |
+| GTEx PANDA-LIONESS, 29 tissues (0.1) | `panda_run.m` on the 9,435 samples of the 38 tissues together, then `lioness_run.m`: one PANDA run for each sample, on all the others | Terminal ileum, first sample, single precision: correlation 0.999997 with the served file, median difference 0.001, largest 0.15. That is the error of single precision, which a run over 9,435 samples multiplies by 9,435 (the same computation on 1,500 genes, single against double precision: 0.999996, 0.001, 0.08) |
+| GTEx PUMA, 76 networks (0.3) | `RunPUMA.m` with the prior of the entry, every regulator of that prior given as a microRNA, no PPI | Kidney cortex: the miRanda and the TargetScan network, yes, to the 5 digits of the served files (0.0005) |
 | Colon cancer PANDA, TCGA and GEO (0.1) | `panda_run.m` | TCGA: yes, to the 6 decimals of the served file (5e-07); GEO not checked |
-| Colon cancer PANDA-LIONESS, TCGA and GEO (0.1) | as for GTEx | TCGA, first sample: yes, to the 5 digits of the served file (0.0005); GEO not checked |
+| Colon cancer PANDA-LIONESS, TCGA and GEO (0.1) | `panda_run.m` on the samples of the data set, then `lioness_run.m`: one PANDA run for each sample | TCGA, first sample: yes, to the 5 digits of the served file (0.0005); GEO not checked |
 | Glioblastoma PANDA, 3 networks (0.1) | `panda_run.m` | yes, the three: MATLAB R2024b, 1.6e-11 |
-| Glioblastoma PANDA-LIONESS, 3 data sets (0.1) | as for GTEx | not checked |
+| Glioblastoma PANDA-LIONESS, 3 data sets (0.1) | as for colon cancer | TCGA, first data set, first sample: yes, to the 5 digits of the served file (0.0005); the two others not checked |
 | OTTER: breast, cervix, liver (0.5.2) | `otter.m` on the motif, the PPI and the correlation matrix of the expression | MATLAB R2024b: liver and breast yes, to rounding; cervix for 29,732 of its 30,119 genes (said at the top of its script) |
 | CCLE, 33 entries with one script (0.5.3) | `panda_run.m`, then `lioness_run.m` | MATLAB R2024b: the first two cell lines, 3.7e-10 |
 
@@ -207,12 +210,33 @@ The scripts themselves were run from end to end in GNU Octave 10.3, on inputs cu
 2,000 genes, for the four recipes of releases 0.1, 0.3 and 0.5.2: download of the release, cleaning
 of the inputs, the run, the comparison. Their results equal those of the Python code on the same
 inputs (PANDA and PUMA to the rounding of the reference file, LIONESS to 1e-12, OTTER to 1e-18),
-and a sample without a served network was reported and skipped. The recipe of release 0.5.3 uses
+and a sample without a served network was reported and skipped. The run over several expression
+files was tried the same way on three tissue tables (36 samples): 7e-13, with three genes that had
+been given one value reported and left out. The recipe of release 0.5.3 uses
 MATLAB tables, which Octave does not have: its two calls are the ones run in MATLAB R2024b.
 **No generated script has been run in MATLAB itself yet.**
 
 Known gaps, which the scripts report when they meet them: 27 samples of the Lung expression table
 and the cell line `ACH-001316` have no served network.
+
+**The GTEx sample networks.** They were computed in one LIONESS run over all the GTEx samples, not
+tissue by tissue. The publication says so (Lopes-Ramos et al. 2020, STAR Methods: one aggregate
+network for the complete data set of 9,435 samples, then one PANDA network without each sample);
+`panda_config.m` and `lioness_config.m` of netZooM 0.1 name one expression file; and the notebook
+that then sorted the networks by tissue reads them as `lioness.1.mat` to `lioness.9435.mat` (lab
+storage, not public). The tissue page serves that expression table cut by
+tissue, as the expression files of its 38 PANDA entries: the 38 files hold the same 30,243 genes in
+the same order and 9,435 samples in all. A script of sample networks therefore reads the 38 files,
+puts the samples of its own tissue first, and has every PANDA run go over all the samples.
+Computed within its tissue alone, the network of a sample is another one: for the first sample of
+the terminal ileum, its correlation with the served network is 0.69, against 0.999997 over all the
+samples.
+
+In the served networks of female donors, the 56 genes of the Y chromosome hold one value for all
+regulators: the smallest edge weight of a Y gene in the table of the tissue, written over these
+36,064 edges after the run, as the publication describes. No run gives that value back, so the scripts
+leave out of the comparison every gene that holds one value for all regulators in the served
+network, and say how many.
 
 ### The BONOBO and EGRET scripts
 

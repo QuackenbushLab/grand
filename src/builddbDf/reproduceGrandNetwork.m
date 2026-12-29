@@ -1,5 +1,5 @@
 function [netRes, repPres, netTFs, netGenes] = reproduceGrandNetwork(netZoo, netZooVer, netZooTool, ...
-    ppiLink, motifLink, expLink, networkLink, sampleLink, firstSample, lastSample, workDir)
+    ppiLink, motifLink, expLink, networkLink, sampleLink, firstSample, lastSample, workDir, poolLinks)
 %% Description:
 %%               reproduceGrandNetwork computes a network of the GRAND database
 %%               (https://grand.networkmedicine.org) again from the inputs GRAND serves, with the
@@ -25,16 +25,21 @@ function [netRes, repPres, netTFs, netGenes] = reproduceGrandNetwork(netZoo, net
 %%               firstSample, lastSample: sample-specific networks: the samples to compute, by
 %%                            their position in the expression file (lastSample = -1: to the last)
 %%               workDir    : folder for the downloads and the results (optional)
+%%               poolLinks  : sample-specific networks computed in one run together with the
+%%                            samples of other expression files (the GTEx tissues): the
+%%                            addresses of those files, same genes in the same order (optional)
 %%
 %% Outputs:
 %%               netRes     : the computed network, regulators by genes. For sample-specific
-%%                            networks: the network of all samples; the network of each sample is
-%%                            written into the folder 'lioness' of workDir
+%%                            networks: the network of all samples (those of poolLinks included);
+%%                            the network of each sample is written into the folder 'lioness' of
+%%                            workDir
 %%               repPres    : largest absolute difference with the network GRAND serves; one
 %%                            value per computed sample for sample-specific networks; NaN where
 %%                            no comparison was made. The served files are rounded (the GTEx
 %%                            networks to 5 significant digits, the colon ones to 6 decimals):
-%%                            a difference of that size is the rounding
+%%                            a difference of that size is the rounding. A gene that holds one
+%%                            value for all regulators in the served network is left out
 %%               netTFs     : names of the rows of netRes
 %%               netGenes   : names of the columns of netRes
 %%
@@ -57,6 +62,7 @@ function [netRes, repPres, netTFs, netGenes] = reproduceGrandNetwork(netZoo, net
     if nargin < 9,  firstSample = 1;  end
     if nargin < 10, lastSample  = -1; end
     if nargin < 11 || isempty(workDir), workDir = fullfile(pwd, 'grand_reproduce'); end
+    if nargin < 12, poolLinks = {}; end
     if strcmp(netZooTool, 'PANDA-LIONESS'), netZooTool = 'LIONESS'; end
     recipe = [netZoo ' ' netZooVer ' ' netZooTool];
     known  = {'netZooM 0.1 PANDA', 'netZooM 0.1 LIONESS', 'netZooM 0.3 PUMA', ...
@@ -92,6 +98,17 @@ function [netRes, repPres, netTFs, netGenes] = reproduceGrandNetwork(netZoo, net
             % The readers of this release take the expression as text separated by tabs with
             % no header line, and the two priors as three columns without quotation marks.
             [expClean, netGenes, sampleNames] = cleanExpression(expFile, fullfile(workDir, 'expression.txt'));
+            if ~isempty(poolLinks)
+                % One run over the samples of several expression files: their columns are put
+                % after those of the entry, so that the samples of the entry keep their position
+                tables = {expClean};
+                for k = 1:numel(poolLinks)
+                    tableFile = fetchFile(poolLinks{k}, fullfile(workDir, ['expression_' linkName(poolLinks{k})]));
+                    tables{end + 1} = cleanExpression(tableFile, fullfile(workDir, sprintf('expression_%d.txt', k))); %#ok<AGROW>
+                end
+                expClean = poolExpression(tables, fullfile(workDir, 'expression_all.txt'));
+                for k = 2:numel(tables), delete(tables{k}); end
+            end
             motifClean = cleanEdges(motifFile, fullfile(workDir, 'motif.txt'));
             ppiClean   = '';
             if ~isempty(ppiFile), ppiClean = cleanEdges(ppiFile, fullfile(workDir, 'ppi.txt')); end
@@ -248,6 +265,44 @@ function [outFile, genes, samples] = cleanExpression(inFile, outFile)
     fprintf('Expression: %d genes, %d samples\n', numel(genes), numel(samples));
 end
 
+function outFile = poolExpression(tables, outFile)
+    % Puts the columns of expression tables written by cleanExpression side by side, line by
+    % line. The tables must list the same genes in the same order.
+    tab = sprintf('\t'); nl = sprintf('\n');
+    fids = zeros(1, numel(tables));
+    for k = 1:numel(tables), fids(k) = fopen(tables{k}, 'r'); end
+    out = fopen(outFile, 'w');
+    nGenes = 0; nSamples = 0; problem = '';
+    line = fgetl(fids(1));
+    while ischar(line) && isempty(problem)
+        cut = find(line == tab, 1);
+        fwrite(out, line);
+        if nGenes == 0, nSamples = sum(line == tab); end
+        for k = 2:numel(fids)
+            row = fgetl(fids(k));
+            if ~ischar(row) || ~strncmp(row, line, cut)
+                problem = sprintf('The expression files do not list the same genes in the same order (line %d of %s).', ...
+                    nGenes + 1, tables{k});
+                break
+            end
+            fwrite(out, row(cut:end));
+            if nGenes == 0, nSamples = nSamples + sum(row == tab); end
+        end
+        fwrite(out, nl);
+        nGenes = nGenes + 1;
+        line = fgetl(fids(1));
+    end
+    for k = 2:numel(fids)
+        if isempty(problem) && ischar(fgetl(fids(k)))
+            problem = sprintf('%s lists more genes than the expression file of the entry.', tables{k});
+        end
+    end
+    for k = 1:numel(fids), fclose(fids(k)); end
+    fclose(out);
+    if ~isempty(problem), error('reproduceGrandNetwork:genes', '%s', problem); end
+    fprintf('Expression of the %d files together: %d genes, %d samples\n', numel(tables), nGenes, nSamples);
+end
+
 function outFile = cleanEdges(inFile, outFile)
     % A prior written with quotation marks around its names is written again without them
     fid = fopen(inFile, 'r'); head = fread(fid, 10000, '*char')'; fclose(fid);
@@ -288,6 +343,11 @@ function repPres = compareNetworks(net, tfs, genes, servedFile)
     end
     served = served(okT, okG);
     net    = net(atT(okT), atG(okG));
+    one = size(served, 1) > 1 & max(served, [], 1) == min(served, [], 1);
+    if any(one)
+        fprintf('%d genes hold one value for all regulators in the served network and are left out. ', sum(one));
+        served = served(:, ~one); net = net(:, ~one);
+    end
     d = abs(served(:) - net(:));
     repPres = max(d);
     c = corrcoef(served(:), net(:));

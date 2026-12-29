@@ -197,10 +197,15 @@ class ReproduceScripts(SimpleTestCase):
         con.close()
         return path
 
-    def tissue(self, id, tool='PANDA', release='0.1', network='tissues/networks/Lung.csv', script=None, netzoo='netZooM'):
+    def tissue(self, id, tool='PANDA', release='0.1', network='tissues/networks/Lung.csv', script=None, netzoo='netZooM',
+               expression='tissues/expression/Lung.csv'):
         script = self.bucket + 'tissues/scripts/reproducetissue%dNetwork.m' % id if script is None else script
         return (id, 'Lung', tool, netzoo, release, self.bucket + 'tissues/ppi/tissues_ppi.txt', self.bucket + 'tissues/motif/tissues_motif.txt',
-                self.bucket + 'tissues/expression/Lung.csv', self.bucket + network, script)
+                self.bucket + expression, self.bucket + network, script)
+
+    def other_tissues(self):
+        """The PANDA entries of the 37 tissues that are not the lung: with entry 20, the 38 expression files of GTEx."""
+        return [self.tissue(id, expression='tissues/expression/Tissue%d.csv' % id) for id in range(1, 39) if id != 20]
 
     def cell(self, id, expression='cells/expression/CCLE_expression_withinSample.csv'):
         return (id, 'Lung cancer', 'CCLE', 'LIONESS', 'netZooM', '0.5.3', self.bucket + 'optPANDA/ppi/ppi_complete.txt',
@@ -220,12 +225,14 @@ class ReproduceScripts(SimpleTestCase):
                  self.bucket + 'cancer/cervix_cancer/cancer_cervix_otter_network.csv', self.bucket + 'cancer/scripts/reproducecancer5Network.m')
         notebook = self.tissue(144, tool='BONOBO-PANDA', release='0.10.0', netzoo='netZooPy', script='https://github.com/netZoo/netbooks/blob/main/x.ipynb')
         with tempfile.TemporaryDirectory() as folder:
-            db = self.database(folder, tissues=[self.tissue(20), self.tissue(57, tool='PANDA-LIONESS', network='tissues/networks/lioness/Lung_AllSamples.csv'), notebook],
+            db = self.database(folder, tissues=self.other_tissues() + [self.tissue(20), self.tissue(57, tool='PANDA-LIONESS', network='tissues/networks/lioness/Lung_AllSamples.csv'), notebook],
                                cancers=[otter], cells=[self.cell(1), self.cell(2)], samples=self.lung_samples())
             written = self.script.scripts(db)
-            self.assertEqual(sorted(written), ['cancer/scripts/reproducecancer5Network.m', 'cells/scripts/reproduceccleNetwork.m',
-                                               'drugs/scripts/reproducedrug1Network.m', 'tissues/scripts/reproducetissue20Network.m',
-                                               'tissues/scripts/reproducetissue57Network.m'])
+            self.assertEqual(sorted(key for key in written if not re.search(r'reproducetissue(?!20|57)\d+Network', key)),
+                             ['cancer/scripts/reproducecancer5Network.m', 'cells/scripts/reproduceccleNetwork.m',
+                              'drugs/scripts/reproducedrug1Network.m', 'tissues/scripts/reproducetissue20Network.m',
+                              'tissues/scripts/reproducetissue57Network.m'])
+            self.assertEqual(len(written), 5 + 37)
             panda = written['tissues/scripts/reproducetissue20Network.m']
             # one file: the function of the entry, named as the file, then the script that is the same for all
             self.assertTrue(panda.startswith('function varargout = reproducetissue20Network()\n% GRAND database (https://grand.networkmedicine.org): Lung, GTEx, PANDA, netZooM 0.1.\n'))
@@ -237,6 +244,16 @@ class ReproduceScripts(SimpleTestCase):
             lioness = written['tissues/scripts/reproducetissue57Network.m']
             self.assertIn("\nnetworkLink = '';\n", lioness)
             self.assertIn("\nsampleLink  = '%stissues/networks/lioness/singleSample/Lung_tissue_sample_%%s.csv';\n" % self.bucket, lioness)
+            # the GTEx sample networks were computed in one run over the samples of all tissues: the script of a tissue
+            # names the expression files of the 37 others, and no other script names any
+            named = lioness[:-len(self.body)]
+            self.assertIn('\n% The networks of the GTEx samples were computed in one LIONESS run over the 9,435 samples of the\n% 38 tissues.', named)
+            pool = re.search(r"\npoolLinks   = \{ \.\.\.\n(.*?)\};\n", named, re.S).group(1)
+            self.assertEqual(re.findall(r"'([^']+)'", pool), ['%stissues/expression/Tissue%d.csv' % (self.bucket, id) for id in range(1, 39) if id != 20])
+            self.assertIn('lastSample, workDir, poolLinks);\n', named)
+            for other in ('tissues/scripts/reproducetissue20Network.m', 'cells/scripts/reproduceccleNetwork.m', 'cancer/scripts/reproducecancer5Network.m'):
+                self.assertNotIn('poolLinks', written[other][:-len(self.body)])
+                self.assertIn('lastSample, workDir);\n', written[other][:-len(self.body)])
             self.assertIn("\nsampleLink  = 'https://granddb.s3.us-east-2.amazonaws.com/cells/networks/ccle/%s.csv';\n", written['cells/scripts/reproduceccleNetwork.m'])
             self.assertIn("\nnetZooVer   = '0.5.2';\n", written['cancer/scripts/reproducecancer5Network.m'])
             self.assertIn("cancer_cervix_otter_network.csv';\n", written['cancer/scripts/reproducecancer5Network.m'])
@@ -251,7 +268,7 @@ class ReproduceScripts(SimpleTestCase):
                 with open(os.path.join(folder, 'tissues', 'scripts', 'reproducetissue20Network.m'), 'a') as handle:
                     handle.write('% changed by hand\n')
                 self.assertEqual(self.script.main(['--db', db, '--check', folder]), 1)
-            self.assertIn('5 scripts, 4 as the database and reproduceGrandNetwork.m give them\n  tissues/scripts/reproducetissue20Network.m: differs', said.getvalue())
+            self.assertIn('42 scripts, 41 as the database and reproduceGrandNetwork.m give them\n  tissues/scripts/reproducetissue20Network.m: differs', said.getvalue())
 
     def test_an_entry_the_script_has_no_recipe_for_stops_the_run(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -266,6 +283,10 @@ class ReproduceScripts(SimpleTestCase):
             # two entries that share a script and do not name the same files
             with self.assertRaisesRegex(self.script.Stop, 'share cells/scripts/reproduceccleNetwork.m'):
                 self.script.scripts(self.database(tempfile.mkdtemp(dir=folder), cells=[self.cell(1), self.cell(2, expression='cells/expression/other.csv')]))
+            # sample networks of GTEx when the page does not name the 38 expression files of their run
+            with self.assertRaisesRegex(self.script.Stop, 'entry 57 of the tissue page: the GTEx sample networks were computed over the 38 expression files of the PANDA entries; the page names 1 of them'):
+                self.script.scripts(self.database(tempfile.mkdtemp(dir=folder), tissues=[self.tissue(20), self.tissue(57, tool='PANDA-LIONESS', network='tissues/networks/lioness/Lung_AllSamples.csv')],
+                                                  samples=self.lung_samples()))
             # a sample whose network is served somewhere else than the script would look for it
             with self.assertRaisesRegex(self.script.Stop, 'sample GTEX-1 of entry 57'):
                 self.script.scripts(self.database(tempfile.mkdtemp(dir=folder), tissues=[self.tissue(57, tool='PANDA-LIONESS', network='tissues/networks/lioness/Lung_AllSamples.csv')],
@@ -281,6 +302,18 @@ class ReproduceScripts(SimpleTestCase):
         # the script is one file of functions that all end with "end", so that it can follow the function of an entry
         self.assertTrue(self.body.startswith('function [netRes, repPres, netTFs, netGenes] = reproduceGrandNetwork('))
         self.assertEqual(len(re.findall(r'^function ', self.body, re.M)), len(re.findall(r'^end$', self.body, re.M)))
+
+    def test_the_script_can_run_over_the_samples_of_several_expression_files(self):
+        # the GTEx sample networks: the files of the other tissues are an argument of their own, and their columns come
+        # after those of the entry, whose samples keep their position
+        self.assertTrue(self.body.split('\n%%')[0].endswith('firstSample, lastSample, workDir, poolLinks)'))
+        self.assertIn('if nargin < 12, poolLinks = {}; end\n', self.body)
+        self.assertIn("tables = {expClean};\n", self.body)
+        self.assertIn("expClean = poolExpression(tables, fullfile(workDir, 'expression_all.txt'));\n", self.body)
+        self.assertIn("'The expression files do not list the same genes in the same order", self.body)
+        # a gene that holds one value for all regulators in the served network is left out of the comparison, and said
+        self.assertIn('one = size(served, 1) > 1 & max(served, [], 1) == min(served, [], 1);\n', self.body)
+        self.assertIn("genes hold one value for all regulators in the served network and are left out. ', sum(one));\n", self.body)
 
     def test_the_drug_page_and_the_old_drug_script_point_at_the_code_of_the_drug_files(self):
         code = self.script.DRUG_CODE
