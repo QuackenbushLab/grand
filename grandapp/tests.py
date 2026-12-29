@@ -419,6 +419,22 @@ class ReproduceScripts(SimpleTestCase):
         # the network GRAND serves is kept under another name than the network computed
         self.assertIn('input(address, paste0("served_", output))', code)
 
+    def test_the_cell_line_egret_script_reads_each_genotype_file_the_way_its_network_was_computed(self):
+        with open(os.path.join(self.folder, 'cells', 'reproduceEgretCellLines.R')) as handle:
+            code = '\n'.join(line for line in handle.read().split('\n') if not line.lstrip().startswith('#'))
+        # GM12878: the two alleles of the phased genotype are added; K562: the count is a column of its own
+        self.assertIn('alleles <- tstrsplit(vcf$GENO, "|", fixed = TRUE)', code)
+        self.assertIn('as.numeric(alleles[[1]]) + as.numeric(alleles[[2]])', code)
+        self.assertIn('select = c(1, 2, 11)', code)
+        # the same steps as for the cell types of Banovich et al.
+        self.assertIn('colnames(qbic) <- c("snpID", "tf", "gene", "qbicEffectSize", "qbicEffect")', code)
+        self.assertIn('$alt_allele_count * QTL_tf_gene_pairs$qbicEffect\n', code)
+        self.assertIn('unique(panda_prior[gene %in% rownames(expr_df)])', code)
+        self.assertIn('input(address, paste0("served_", output))', code)
+        # the three networks and where GRAND serves them
+        self.assertIn('outputs <- c("GM12878" = "EGRET_GM12878.csv", "K562" = "EGRET_K562.csv", "PANDA" = "PANDA_LCL_GTEx.csv")', code)
+        self.assertIn('address <- paste0(grand, "data/", output)', code)
+
 
 def network(text):
     """A file's content as "Upload your network" reads it."""
