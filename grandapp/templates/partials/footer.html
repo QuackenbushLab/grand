@@ -54,6 +54,8 @@
     [].slice.call(document.querySelectorAll(toggles + ':not([data-bs-trigger="hover"])')).map(function (el) {
       return new bootstrap.Popover(el);
     });
+    // Those links point to "#": the click must not also move the page to its top.
+    $(document).on('click', 'a[href="#"][data-bs-toggle="popover"]', function (event) { event.preventDefault(); });
     // A table that DataTables draws again can move or take away the row under the pointer
     // without the pointer leaving the icon it is on: the popover of such an icon is closed.
     $(document).on('draw.dt', function (event, settings) {
