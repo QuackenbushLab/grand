@@ -1136,6 +1136,38 @@ class CellPageSamples(SimpleTestCase):
             self.assertEqual(sum(s.saved for s in samples), 0, slug)
 
 
+class DrugPageSamples(SimpleTestCase):
+    """A drug page rounds the value `infl` of its samples; its table and the data of its charts are made from them.
+    On the objects in memory: a page view saves neither the samples nor the description of the drug."""
+
+    STORED = (('All', '-'), ('A375', '0.123456'), ('MCF7', '1'), ('PC3', ''))       # cell line and `infl` of each row
+
+    def page(self, drug):
+        """What the view hands to the template, and how many times it saved a row."""
+        def query(**kwargs):        # as a table does, new objects with the stored values for every query
+            return [models.Drugsample(pk=i, pert_iname=drug, cell_id=cell, infl=infl) for i, (cell, infl) in enumerate(self.STORED, 1)]
+        with mock.patch.object(views, 'Drugsample', mock.Mock(**{'objects.all.return_value.filter.side_effect': query})), \
+                mock.patch.object(views, 'Druglanding', mock.Mock(**{'objects.all.return_value.filter.return_value': []})), \
+                mock.patch.object(views, 'get_object_or_404', return_value=models.Drugdesc(pert_iname=drug)), \
+                mock.patch.object(models.Drugsample, 'save') as sample, mock.patch.object(models.Drugdesc, 'save') as description, \
+                mock.patch.object(views, 'render', side_effect=lambda request, template, context: context), \
+                mock.patch('builtins.print'):
+            page = views.druglanding(RequestFactory().get('/drugs/%s_drug/' % drug))
+        return page, sample.call_count + description.call_count
+
+    def test_a_page_view_rounds_in_memory_and_saves_nothing(self):
+        page, saves = self.page('vorinostat')
+        self.assertEqual(saves, 0)
+        self.assertEqual([s.infl for s in page['drugsample']], ['-', '0.1235', '1.0', ''])
+        self.assertEqual([(row['fields']['cell_id'], row['fields']['infl']) for row in json.loads(page['data'])],
+                         [('A375', '0.1235'), ('MCF7', '1.0'), ('PC3', '')])        # the charts: the same values, without 'All'
+
+    def test_the_name_of_the_drawing_is_set_without_saving_the_description(self):
+        for drug, drawing in (('vorinostat', 'vorinostat'), ('atenolol-(+/-)', 'atenolol-(+-)')):
+            page, saves = self.page(drug)
+            self.assertEqual((page['drugdesc'].image_name, saves), (drawing, 0))
+
+
 class NamedSelection(SimpleTestCase):
     table = pd.DataFrame(np.arange(12.0).reshape(3, 4), index=['MYC', 'TP53', 'hsa-miR-21-5p'], columns=['G1', 'G2', 'G3', 'G4'])
 
