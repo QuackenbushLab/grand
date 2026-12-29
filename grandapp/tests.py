@@ -525,6 +525,67 @@ class Drawings(SimpleTestCase):
         self.assertEqual(list(nodes['value']), [7.0, 20.0, 10.0, 7.0])       # A and G2 are not in the expression table
 
 
+class ExpressionSizes(SimpleTestCase):
+    """What the nodes of a network page are sized by under "expression": one mean for each gene of
+    the page's expression table.  Every table has a gene in each row but the one of the DRAGON
+    miRNA network, which has a cell line in each row."""
+    genes = pd.DataFrame([[1.0, 3.0], [8.0, 4.0]], index=['G1', 'G2'], columns=['S1', 'S2'])
+    lines = pd.DataFrame([[2.0, 6.0, 7.0], [4.0, 8.0, 2039.0]], index=['ACH-000001', 'ACH-000002'], columns=['G1', 'G2', 'mir-1'])
+
+    def bucket(self, table):
+        described = {'ETag': '"first"', 'ContentLength': 1, 'LastModified': datetime.datetime(2026, 12, 29)}
+        client = mock.Mock(head_object=mock.Mock(return_value=described))
+        return (mock.patch.object(views, 'bucketOf', return_value=(client, 'granddb')),
+                mock.patch.object(views, 'fetchNetwork', return_value=table))
+
+    def test_a_table_with_a_gene_in_each_row(self):
+        asked, read = self.bucket(self.genes)
+        with self.settings(GRAND_NETWORK_CACHE=None), asked, read as fetch:
+            means, everywhere = views.expressionMeans('tissues/expression/Liver.csv')
+            fetch.assert_called_once_with('tissues/expression/Liver.csv', sexind=())
+        self.assertEqual(means.to_dict(), {'G1': 2.0, 'G2': 6.0})
+        self.assertEqual(everywhere, 4.0)
+
+    def test_a_table_with_a_cell_line_in_each_row(self):
+        asked, read = self.bucket(self.lines)
+        with self.settings(GRAND_NETWORK_CACHE=None), asked, read:
+            means, everywhere = views.expressionMeans(views.CELL_LINES_IN_ROWS, samplesInRows=True)
+        self.assertEqual(means.to_dict(), {'G1': 3.0, 'G2': 7.0, 'mir-1': 1023.0})      # not one mean for each cell line
+        self.assertEqual(everywhere, 2066.0 / 6)
+
+    def test_the_means_of_the_columns_are_not_taken_from_a_copy_of_the_means_of_the_rows(self):
+        asked, read = self.bucket(self.lines)
+        with tempfile.TemporaryDirectory() as folder, self.settings(GRAND_NETWORK_CACHE=folder, GRAND_NETWORK_CACHE_GB=25), asked, read as fetch:
+            rows = views.expressionMeans(views.CELL_LINES_IN_ROWS)[0]                   # what a server may hold of this very file
+            self.assertEqual(list(rows.index), ['ACH-000001', 'ACH-000002'])
+            columns = views.expressionMeans(views.CELL_LINES_IN_ROWS, samplesInRows=True)[0]
+            self.assertEqual(list(columns.index), ['G1', 'G2', 'mir-1'])
+            self.assertEqual(fetch.call_count, 2)
+            again = views.expressionMeans(views.CELL_LINES_IN_ROWS, samplesInRows=True)[0]
+            self.assertEqual(fetch.call_count, 2)                                       # from the copy the server kept
+            pd.testing.assert_series_equal(again, columns, check_exact=True)
+
+    def test_the_dragon_mirna_network(self):
+        self.assertEqual(views.mapObjectkey('mirnadragon', modality='expression')[0], views.CELL_LINES_IN_ROWS)
+        asked, read = self.bucket(self.lines)
+        with self.settings(GRAND_NETWORK_CACHE=None), asked, read:
+            means, everywhere = views.pageExpression('mirnadragon', regulators=['mir-1'])
+        self.assertEqual(means.to_dict(), {'G1': 3.0, 'G2': 7.0, 'mir-1': 10.0})        # the miRNA: log2(1023 + 1)
+        self.assertEqual(everywhere, 20.0 / 3)
+        network = pd.DataFrame([[0.5, 0.25]], index=['mir-1'], columns=['G1', 'G2'])
+        with mock.patch.object(views, '_hoverTitles', lambda labels, regulators: list(labels)):
+            nodes, edges = views._drawing(network, 100, 'Largest', False, False, 'dee', sizes=(means, everywhere), regulators='mir')
+        self.assertEqual(dict(zip(nodes['label'], nodes['value'])), {'mir-1': 10.0, 'G1': 3.0, 'G2': 7.0})      # three sizes, not one
+
+    def test_the_other_networks_are_sized_as_before(self):
+        asked, read = self.bucket(self.genes)
+        with self.settings(GRAND_NETWORK_CACHE=None), asked, read as fetch:
+            means, everywhere = views.pageExpression('ACC', regulators=['G1'])
+            fetch.assert_called_once_with('cancer/aggnets/expression/expression_tcga_ACC.txt', sexind=[])
+        self.assertEqual(means.to_dict(), {'G1': 2.0, 'G2': 6.0})                       # a regulator's mean stays as it is
+        self.assertEqual(everywhere, 4.0)
+
+
 class NetworkPages(SimpleTestCase):
     """Which files of the bucket a network page draws from."""
 
