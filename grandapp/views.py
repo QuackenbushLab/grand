@@ -918,17 +918,16 @@ def druglanding(request):
         drugdesc.image_name=query2
     else:
         drugdesc.image_name=query
-    drugdesc.save()
     drugslanding = drugslanding.filter(drug=query)
-    drugsample2   = drugsample.filter(pert_iname=query)[1:] # remove 'All' from display
-    drugsample   = drugsample.filter(pert_iname=query)
+    drugsample   = list(drugsample.filter(pert_iname=query))
+    # infl rounded on the objects in memory, from which the table and the data of the charts are both made.
+    # Nothing is saved, so a page view writes nothing to the database.
     for dd in drugsample:
         try:
             dd.infl = str(round(float(dd.infl),4))
-            dd.save()
         except:
             print('conversion failed')
-    data = serializers.serialize("json", drugsample2)
+    data = serializers.serialize("json", drugsample[1:]) # remove 'All' from display
     return render(request, 'drugslanding.html', {'drugslanding': drugslanding,'drugsample':drugsample,'drugdesc':drugdesc,'data':data})
 
 def disease(request):
