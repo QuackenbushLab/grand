@@ -912,6 +912,10 @@ $(document).ready(function() {
 </script>
 
 
+{# One of the two scripts, by the two canvases the page has (the same test as at the top): bar charts or scatter charts. #}
+{% if slug != 'mirna' and slug != 'lcl' and slug != 'fibroblast_gtex' and slug != 'k562' and slug != 'gm12878' %}
 <script src="{% static 'js/exptfs.js' %}"></script>
+{% else %}
 <script src="{% static 'js/scatterChartcell.js' %}"></script>
+{% endif %}
 {% endblock scripts %}
