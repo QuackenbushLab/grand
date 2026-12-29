@@ -65,6 +65,7 @@ function [netRes, repPres, netTFs, netGenes] = reproduceGrandNetwork(netZoo, net
         error('reproduceGrandNetwork:recipe', 'No recipe for %s. Known: %s.', recipe, strjoin(known, '; '));
     end
     if ~exist(workDir, 'dir'), mkdir(workDir); end
+    here = cd(workDir); workDir = pwd; cd(here);     % its full path: the scripts of release 0.1 run from their own folder
     fprintf('%s; files in %s\n', recipe, workDir);
 
     %% 1. The release of netZoo
