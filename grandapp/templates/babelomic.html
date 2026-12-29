@@ -54,7 +54,7 @@
                             data-bs-animation="false"
                             data-bs-placement="top"
                             data-bs-html="true"
-                            data-bs-content="Selects largest/smallest partial correlations">
+                            data-bs-content="Selects largest/smallest partial correlations. Edges of different pairs of layers are compared by their score.">
                           edges</a></label>
                           {{ netform.nedges }}
                           <p>Value: <span id="demo2"></span></p>
@@ -179,6 +179,7 @@
                           <th scope="col">Target layer</th>
                           <th scope="col">Target</th>
                           <th scope="col">Partial correlation</th>
+                          {% if rows.0.score is not None %}<th scope="col">Score</th>{% endif %}
                         </tr>
                       </thead>
                       <tbody>
@@ -189,6 +190,7 @@
                           <td>{{ row.targetlayer }}</td>
                           <td>{{ row.target }}</td>
                           <td data-order="{{ row.value|stringformat:'.6e' }}">{{ row.value|stringformat:'.6g' }}</td>
+                          {% if row.score is not None %}<td data-order="{{ row.score|stringformat:'.6e' }}">{{ row.score|stringformat:'.3g' }}</td>{% endif %}
                         </tr>
                         {% endfor %}
                       </tbody>
@@ -204,7 +206,9 @@
                     to find direct regulatory interactions by conditioning the associations on all other variables of the system. In particular, computing partial correlations between two omic layers that have different structure can bias the estimation towards one or the other.
                     Therefore, we built a multi-tiered genotype to phenotype map as a hypothesis generation tool using a novel method called DRAGON, that estimates partial correlations using a <a href="https://www.sciencedirect.com/science/article/abs/pii/S187493991930224X" style="text-decoration: none" target="_blank">covariance shrinkage approach</a> that allows to take into account disparate data structures in multi-omic data. 
                     CCLE map provides a data-driven resource that connects genotype to cellular phenotypes to mine biological associations in cancer cell lines.
-                    For each pair of layers that it connects, the map keeps the 2,000 largest and the 2,000 smallest partial correlations. </p>
+                    For each pair of layers that it connects, the map keeps the 2,000 largest and the 2,000 smallest partial correlations.
+                    In the six pairs that involve methylation, miRNA or protein levels, a measurement is left out when it is missing in more than half of the cell lines or has the same value in more than 95% of them.
+                    Partial correlations of two pairs of layers are not on the same scale, so each edge also has a score: its partial correlation divided by the standard deviation of all the partial correlations between its two layers. Edges are compared, and drawn, by this score. </p>
                     </div>
             </div>
 
@@ -224,7 +228,7 @@
       <div class="modal-body">
         <p style="text-align:left">After submitting network preferences, a configuration panel will appear at the bottom to allow to modify a large set of
           network properties dynamically. To export the network, you can right-click the canvas and save as png.</p>
-          <p style="text-align:left">Edge weights are partial correlation between two species. Positive edge weights are colored in green, negative edge weights are colored in red.</p>
+          <p style="text-align:left">Edge weights are partial correlation between two species, and the width of an edge follows its score. Positive edge weights are colored in green, negative edge weights are colored in red.</p>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>

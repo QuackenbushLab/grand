@@ -3,16 +3,18 @@ The CCLE map (/cclemap/): a network that links nine kinds of measurements of the
 lines (its "layers"), drawn from partial correlations computed with DRAGON.
 
 The map is one table of edges, data/finalMatEdges.csv, which is on the server only (data/ is
-not in git).  Its columns are source, target, value, sourcegroup and targetgroup.  It links
-eight pairs of layers,
+not in git).  Its columns are source, target, value, sourcegroup, targetgroup and score.  It
+links eight pairs of layers,
 
     copy number, methylation, histone marks, miRNA  ->  expression  ->  protein  ->
     metabolite, drug, dependency
 
 and holds, for each pair, the 2,000 largest and the 2,000 smallest partial correlations
-(32,000 edges between 15,819 nodes).
+(32,000 edges between 20,093 nodes).  Two edges are compared by their score: the partial
+correlation divided by the standard deviation of all the partial correlations between the two
+layers of the edge, because the eight pairs of layers are not on one scale.
 
-A node is a name in a layer.  A name alone does not tell two nodes apart: 590 genes are in the
+A node is a name in a layer.  A name alone does not tell two nodes apart: 1,038 genes are in the
 map as an expression node and as a dependency node of the same name.
 
 In five layers a node stands for a gene and its name holds the gene's symbol:
@@ -36,9 +38,9 @@ from django.conf import settings
 
 FILE = os.path.join(settings.BASE_DIR, 'data', 'finalMatEdges.csv')
 
-# What the page says about the map.  The table has not changed since it was built.
-BUILT = 'March 2021'
-TOOL = 'DRAGON (netZooPy 0.8)'
+# What the page says about the map: when its table was built, and with what.
+BUILT = 'December 2026'
+TOOL = 'DRAGON (netZooPy 0.11.0)'
 TOOL_LINK = 'https://github.com/netZoo/netZooPy/releases'
 
 # The layers, from genotype to phenotype, and how the page names them.
@@ -80,7 +82,10 @@ class Map:
 
     def __init__(self, edges):
         edges = edges.copy()
-        edges['absvalue'] = np.abs(edges['value'])
+        # What two edges are compared by: their score, which is on one scale for the eight pairs
+        # of layers.  A table made before the scores is compared by value.
+        edges['strength'] = edges['score'] if 'score' in edges.columns else edges['value']
+        edges['absvalue'] = np.abs(edges['strength'])
         edges['sourcenode'] = _key(edges['source'], edges['sourcegroup'])
         edges['targetnode'] = _key(edges['target'], edges['targetgroup'])
         self.edges = edges
@@ -154,7 +159,9 @@ def load(path=None):
     path = path or FILE
     stamp = (path, os.path.getmtime(path), os.path.getsize(path))
     if _kept.get('stamp') != stamp:
-        _kept['map'] = Map(pd.read_csv(path, index_col=0))
+        # the names are read as they are written: one that reads like a missing value ("NA") stays a name
+        _kept['map'] = Map(pd.read_csv(path, index_col=0, keep_default_na=False,
+                                       na_values={'value': [''], 'score': ['']}))
         _kept['stamp'] = stamp
     return _kept['map']
 
@@ -171,8 +178,8 @@ def about():
 # Choosing the edges to draw
 # ---------------------------------------------------------------------------------------------
 def strongest(edges, nedges, largest=True, absolute=False):
-    """The largest or the smallest edges of a table, by value or by absolute value."""
-    edges = edges.sort_values(by=['absvalue' if absolute else 'value'])
+    """The largest or the smallest edges of a table, by score or by absolute score."""
+    edges = edges.sort_values(by=['absvalue' if absolute else 'strength'])
     return edges.iloc[max(0, len(edges) - nedges):] if largest else edges.iloc[:nedges]
 
 
@@ -235,7 +242,7 @@ def drawing(edges, marked=()):
                                             edges['targetnode'].to_numpy(dtype=str))), return_inverse=True)
     nodes = pd.DataFrame({'label': [key.split('\t')[0] for key in keys], 'id': range(len(keys)),
                           'group': [key.split('\t')[1] for key in keys]})
-    drawn = pd.DataFrame({'value': np.abs(edges['value'].to_numpy()),
+    drawn = pd.DataFrame({'value': np.abs(edges['strength'].to_numpy()),
                           'sourcegroup': edges['sourcegroup'].to_numpy(),
                           'targetgroup': edges['targetgroup'].to_numpy(),
                           'from': place[:len(edges)], 'to': place[len(edges):], 'arrows': 'to',
@@ -251,7 +258,9 @@ def drawing(edges, marked=()):
 def rows(edges):
     """The edges drawn as the rows of the table under the drawing, the strongest first."""
     edges = edges.sort_values(by=['absvalue'], ascending=False)
+    scores = edges['score'] if 'score' in edges.columns else [None] * len(edges)
     return [{'sourcelayer': LAYERS.get(sourcegroup, sourcegroup), 'source': source,
-             'targetlayer': LAYERS.get(targetgroup, targetgroup), 'target': target, 'value': value}
-            for source, target, value, sourcegroup, targetgroup
-            in zip(edges['source'], edges['target'], edges['value'], edges['sourcegroup'], edges['targetgroup'])]
+             'targetlayer': LAYERS.get(targetgroup, targetgroup), 'target': target, 'value': value,
+             'score': score}
+            for source, target, value, sourcegroup, targetgroup, score
+            in zip(edges['source'], edges['target'], edges['value'], edges['sourcegroup'], edges['targetgroup'], scores)]

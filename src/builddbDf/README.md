@@ -32,7 +32,7 @@ download where the ETag could not be recomputed. The tables of the next section 
 | `cancer/aggnets/`, 27 aggregate networks of 2021 | not recorded | not here | no |
 | CCLE, 1,376 cell lines | expression, motif and PPI, in the bucket (`cells/expression/CCLE_expression_withinSample.csv`, `cells/motif/regMatCont2ProcessedEdges.csv`, `optPANDA/ppi/ppi_complete.txt`) | MATLAB: netZooM `panda_run`, `lioness_run`; the calls are in `cells/scripts/reproduceccleNetwork.m` of the bucket | in MATLAB R2024b, netZooM 0.5.3: the first two cell lines come out the same to 9 decimals |
 | EGRET: LCL, iPSC, cardiomyocytes | genotypes, eQTL, motif, PPI and expression, in the bucket | not here (netZooR EGRET, by the authors of the method) | no |
-| DRAGON miRNA of CCLE | `cells/expression/` | Python, `cells/generatemirnadragon.py`; does not run as it is | no |
+| DRAGON miRNA of CCLE | `cells/expression/CCLE_miRNA_20181103.gct` and `CCLE_expression.csv` of the bucket; DepMap's `sample_info.csv` (not in the bucket) | Python, `cells/generatemirnadragon.py` with netZooPy 0.11.0 `dragon` | the script wrote the two files served (December 2026) |
 | Small molecules: 173,013 samples | GEO GSE92742 and GSE70138, Level 4; two sample tables of 2020, in `drugs/lincs/` of the bucket | Python, `drugs/lincs/` (one step on a GPU) | every step but the GPU one: the expression table, the writer of the two targeting tables and the numbers of the site's tables identical (`infl` could not be checked) |
 | CLUEreg, 19,812 compounds | GEO GSE92742, Level 3; priors, in the bucket | Python, `drugs/lincs/` (one step on a GPU) | every step but the GPU one: the six files of the database and the four null tables identical |
 
@@ -91,13 +91,18 @@ cancer pages (samples, clinical variables, enrichment, benchmark accuracy).
 
 ### cells/
 
-No script here writes the network files:
+Of the network files, only the DRAGON miRNA network is written by a script here (`generatemirnadragon.py`):
 
 | Files in `s3://granddb/cells/networks/` | How they were made | Input |
 |---|---|---|
 | `ccle/ACH-*.csv`, 1,376 cell lines | netZooM `panda_run` and `lioness_run` in MATLAB, with the settings of `cells/scripts/reproduceccleNetwork.m` in the bucket. `lioness_run` names each file after its sample (`ascii_out = 2` writes `<cell line>.csv`). Run again in MATLAB R2024b with netZooM 0.5.3 for the first two cell lines (ACH-001113, ACH-001289): 1,132 TFs by 18,560 genes, names equal, largest difference 3.7e-10 | `cells/expression/CCLE_expression_withinSample.csv`, `cells/motif/regMatCont2ProcessedEdges.csv`, `optPANDA/ppi/ppi_complete.txt` |
 | `LCL/`, `iPSC/`, `CM/`: 119 EGRET networks and one PANDA network each | netZooR EGRET, by the authors of the method | `cells/genotype/`, `cells/eqtl/`, `cells/qbic/`, `cells/motif/EGRET_motif_prior.txt`, `cells/ppi/EGRET_ppi.txt`, `cells/expression/` |
-| `mirna/dragon_mirna_CCLE.csv` | `generatemirnadragon.py` (uses functions of another repository) | `cells/expression/merged_gene_mirna.csv` |
+| `mirna/dragon_mirna_CCLE.csv` | `generatemirnadragon.py`, which also writes `cells/expression/merged_gene_mirna.csv` (the expression of the genes and miRNAs of the network, read by the network page) | `cells/expression/CCLE_miRNA_20181103.gct`, `cells/expression/CCLE_expression.csv`, DepMap's `sample_info.csv` |
+
+The table of the CCLE map (`data/finalMatEdges.csv` on the server, read by `grandapp/cclemap.py`) is
+not written by a script of this folder. It comes from the map's own repository
+(`src/dragonNet/dragonNet.py` there, with netZooPy `dragon`), last run in December 2026 with
+netZooPy 0.11.0.
 
 The scripts build what the cell line pages show: `processCellinfo.py` and `processEgretInfo.py` the
 cell line tables, `buildDiffReg.py` and `buildDiffRegEgret.py` the differential targeting plots,
@@ -207,7 +212,7 @@ To write new files, use pandas 3, or `float_precision='round_trip'` before it.
 ## Scripts that do not run as they are
 
 - `drugs/buildDrugDf.py`: builds links the site no longer has.
-- `cells/processCellinfo.py`, `cells/generatemirnadragon.py`: use functions of another repository.
+- `cells/processCellinfo.py`: uses functions of another repository.
 - `cancer/glioblastoma.r`: its last block needs `clin`, a clinical table that is in none of its
   inputs; it is skipped when `clin` is not there.
 - `cancer/otter/`: the three scripts read files under `~/Downloads/` that are in no bucket.

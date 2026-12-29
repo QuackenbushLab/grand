@@ -14,7 +14,7 @@ from django.test import RequestFactory, SimpleTestCase
 from . import cclemap, forms, views
 
 # A small map with the eight pairs of layers of the real one.  AAA and BBB are an expression node
-# and a dependency node under the same name, as 590 genes of the real map are.
+# and a dependency node under the same name, as 1,038 genes of the real map are.
 EDGES = pd.DataFrame(
     [('cnv_AAA (1)',   'AAA (1)',  0.90, 'cnv',    'exp'),
      ('cnv_AAA (1)',   'BBB (2)', -0.20, 'cnv',    'exp'),
@@ -31,6 +31,10 @@ EDGES = pd.DataFrame(
      ('AAA',           'AAA (1)',  0.01, 'prot',   'dep'),
      ('DDD',           'BBB (2)', -0.04, 'prot',   'dep')],
     columns=['source', 'target', 'value', 'sourcegroup', 'targetgroup'], index=range(100, 114))
+
+# The same map with scores.  The values of the pairs below protein are on a much smaller scale
+# than the others, as in the real map; the scores are on one scale.
+SCORED = EDGES.assign(score=[9.0, -2.0, -8.0, 3.0, 4.0, -5.0, 1.0, 7.0, -6.0, 0.5, 20.0, -30.0, 10.0, -40.0])
 
 
 def pairs(edges):
@@ -237,8 +241,45 @@ class Drawing(SimpleTestCase):
     def test_the_rows_of_the_table(self):
         rows = cclemap.rows(self.map.edges.loc[[112, 102, 111]])
         self.assertEqual(rows[0], {'sourcelayer': 'methylation', 'source': 'AAA_1_100_200', 'targetlayer': 'expression',
-                                   'target': 'AAA (1)', 'value': -0.8})
+                                   'target': 'AAA (1)', 'value': -0.8, 'score': None})
         self.assertEqual([row['value'] for row in rows], [-0.8, -0.03, 0.01])
+
+
+class Scores(SimpleTestCase):
+    """A table with scores: edges are compared, drawn and listed by score, not by value."""
+
+    def setUp(self):
+        self.map = cclemap.Map(SCORED)
+
+    def test_the_strongest_edges_are_those_of_the_largest_scores(self):
+        self.assertEqual(list(cclemap.strongest(self.map.edges, 2).index), [112, 110])
+        self.assertEqual(list(cclemap.strongest(self.map.edges, 2, largest=False).index), [113, 111])
+        self.assertEqual(list(cclemap.strongest(self.map.edges, 2, absolute=True).index), [111, 113])
+        # by value these would be the copy number and the expression edge
+        self.assertEqual(list(cclemap.strongest(cclemap.Map(EDGES).edges, 2).index), [107, 100])
+
+    def test_all_layers_together_are_compared_by_score(self):
+        self.assertEqual(pairs(cclemap.choose(self.map.edges, 3, absolute=True)),
+                         [('AAA', 'C32:1 PC'), ('DDD', 'BBB (2)'), ('DDD', 'aspirin')])
+
+    def test_an_edge_is_drawn_by_its_score_and_coloured_by_its_sign(self):
+        nodes, edges = cclemap.drawing(self.map.edges.loc[[100, 111]])
+        self.assertEqual([(edge['value'], edge['color']) for edge in json.loads(edges)], [(9.0, 'green'), (30.0, 'red')])
+
+    def test_the_rows_give_the_value_and_the_score(self):
+        rows = cclemap.rows(self.map.edges.loc[[100, 111]])
+        self.assertEqual([(row['value'], row['score']) for row in rows], [(-0.03, -30.0), (0.9, 9.0)])
+
+    def test_the_page_shows_the_scores_of_a_table_that_has_them(self):
+        ask = lambda: views.babelomic(RequestFactory().post('/cclemap/', {'topbottom': 'Largest', 'nedges': '70', 'connex': 'Histone',
+                                                                          'agg': 'on', 'genes': 'DDD'})).content.decode()
+        with mock.patch.object(forms.BabelForm, 'save', lambda self, *args, **kwargs: None):
+            with mock.patch.object(cclemap, 'load', lambda path=None: self.map):
+                html = ask()
+                self.assertIn('<th scope="col">Score</th>', html)
+                self.assertIn('>-40</td>', html)
+            with mock.patch.object(cclemap, 'load', lambda path=None: cclemap.Map(EDGES)):
+                self.assertNotIn('<th scope="col">Score</th>', ask())
 
 
 class TheTable(SimpleTestCase):
@@ -253,6 +294,17 @@ class TheTable(SimpleTestCase):
             EDGES.iloc[:5].to_csv(path)
             os.utime(path, (1, 1))
             self.assertEqual(len(cclemap.load(path).edges), 5)
+        cclemap._kept.clear()
+
+    def test_a_name_that_reads_like_a_missing_value_stays_a_name(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, 'map.csv')
+            named = SCORED.copy()
+            named.loc[111, 'target'], named.loc[110, 'target'] = 'NA', 'nan'
+            named.to_csv(path)
+            edges = cclemap.load(path).edges
+            self.assertEqual(list(edges.loc[[110, 111], 'target']), ['nan', 'NA'])
+            self.assertEqual(str(edges['score'].dtype), 'float64')
         cclemap._kept.clear()
 
     def test_the_page_opens_without_the_table(self):
