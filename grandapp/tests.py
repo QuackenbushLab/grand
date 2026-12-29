@@ -296,6 +296,63 @@ class ReproduceScripts(SimpleTestCase):
         self.assertTrue(pointer.startswith('function reproducedrug1Network()\n'))
         self.assertEqual(pointer.count(code), 2)
 
+    def migration(self):
+        path = os.path.join(settings.BASE_DIR, 'grandapp', 'migrations', '0279_reproduce_scripts.py')
+        spec = importlib.util.spec_from_file_location('reproduce_scripts_migration', path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    def test_the_entries_without_a_netzoom_script_lead_to_a_script_of_the_repository(self):
+        migration = self.migration()
+        scripts = {after for table, entries, field, before, after in migration.CHANGES if field == 'script'}
+        self.assertEqual(len(scripts), 3)
+        for address in scripts:
+            # a commit, not a branch: the address keeps the script as it was checked
+            found = re.match(r'^https://github\.com/QuackenbushLab/grand/blob/[0-9a-f]{40}/src/builddbDf/(.+)$', address)
+            self.assertTrue(found, address)
+            self.assertTrue(os.path.isfile(os.path.join(self.folder, found.group(1))), address)
+            self.assertIn(filelabels.fileFormat(address), ('Python script', 'R script'))
+
+        class Rows:
+            def __init__(self, rows):
+                self.rows = rows
+
+            def filter(self, id__in, **value):
+                (field, wanted), = value.items()
+                return Rows([row for row in self.rows if row['id'] in id__in and row[field] == wanted])
+
+            def update(self, **value):
+                for row in self.rows:
+                    row.update(value)
+
+        class Apps:
+            tables = {'Tissuelanding': [{'id': 144, 'script': migration.BONOBO}, {'id': 20, 'script': 'reproducetissue20Network.m'}],
+                      'Cancerlanding': [{'id': 11, 'script': migration.BONOBO}],
+                      'Celllanding': [{'id': 37, 'script': migration.EGRET, 'expression': migration.EXPRESSION % 'LCL'},
+                                      {'id': 39, 'script': migration.EGRET, 'expression': migration.EXPRESSION % 'LCL'},
+                                      {'id': 41, 'script': migration.EGRET, 'expression': 'LCL_expression.csv'},
+                                      {'id': 36, 'script': 'changed by hand', 'expression': 'x'}]}
+
+            def get_model(self, app, table):
+                return type('Model', (), {'objects': Rows(self.tables[table])})
+
+        apps = Apps()
+        before = json.dumps(apps.tables, sort_keys=True)
+        migration.change(0, 1)(apps, None)
+        tissues, cancers, cells = (apps.tables[table] for table in ('Tissuelanding', 'Cancerlanding', 'Celllanding'))
+        self.assertTrue(tissues[0]['script'].endswith('/src/builddbDf/tissues/reproduceBonoboThyroid.py'))
+        self.assertEqual(tissues[1]['script'], 'reproducetissue20Network.m')
+        self.assertTrue(cancers[0]['script'].endswith('/src/builddbDf/cancer/bonobo/reproduceBonoboBreast.py'))
+        self.assertTrue(cells[0]['script'].endswith('/src/builddbDf/cells/reproduceEgretBanovich.R'))
+        # iPSC-CM gets its own expression table; LCL keeps the table of LCL
+        self.assertEqual([cell['expression'].rsplit('/', 1)[-1] for cell in cells[:2]],
+                         ['banovich_iPSC-CM_expression.csv', 'banovich_LCL_expression.csv'])
+        # GM12878 and K562 have no script, and a value that is not the one the migration expects is left alone
+        self.assertEqual((cells[2]['script'], cells[3]['script']), (migration.EGRET, 'changed by hand'))
+        migration.change(1, 0)(apps, None)
+        self.assertEqual(json.dumps(apps.tables, sort_keys=True), before)
+
     def test_the_breast_bonobo_script_asks_for_the_settings_of_the_served_networks_and_cuts_their_block(self):
         spec = importlib.util.spec_from_file_location('reproduceBonoboBreast', os.path.join(self.folder, 'cancer', 'bonobo', 'reproduceBonoboBreast.py'))
         script = importlib.util.module_from_spec(spec)
