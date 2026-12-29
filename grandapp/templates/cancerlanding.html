@@ -1110,11 +1110,14 @@ $(document).ready(function() {
 <script src="https://cdn.datatables.net/buttons/1.5.6/js/buttons.html5.min.js"></script>
 <script src="https://cdn.datatables.net/buttons/1.5.6/js/buttons.print.min.js"></script>
 
+{# The two GO bar charts: their data and their script only where the page has the two canvases (the same test as at the top). #}
+{% if slug != 'COAD' and slug != 'BRCA' and slug != 'LIHC' and slug != 'CESC' and slug != 'GBM' and slug != 'PAAD' %}
 <script> 
   var data5tfs = JSON.parse("{{data4tfs|escapejs}}");  
   var data5genes = JSON.parse("{{data4genes|escapejs}}");  
 </script>
 <script src="{% static 'js/barChartgo.js' %}"></script>
+{% endif %}
 
 
 <script>var slug = "{{ slug }}";</script>

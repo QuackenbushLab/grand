@@ -24,7 +24,7 @@ import pandas as pd
 from django.conf import settings
 from django.core.cache import cache
 from django.test import RequestFactory, SimpleTestCase
-from django.template import Context, Template
+from django.template import Context, Template, loader
 
 from . import api_views, filelabels, genenames, models, netcache, serializers, tables, uploads, views
 
@@ -621,6 +621,31 @@ class NetworkPages(SimpleTestCase):
         with mock.patch.object(views.boto3, 'client', return_value=bucket):
             edges = views.fetchNetwork('tissues/motif/tissues_motif.txt', how='motif')
         self.assertEqual(edges.to_dict('list'), {'source': ['TF1', 'TF1', 'TF2'], 'target': ['G1', 'G2', 'G2'], 'value': [1, 0, 1]})
+
+
+class CancerPages(SimpleTestCase):
+    """The two bar charts of GO terms of a cancer page, which the pages of six cancers do not have."""
+
+    def test_a_page_with_the_charts_gets_their_data_and_their_script(self):
+        rows = json.dumps([{'model': 'grandapp.enrichtfs', 'pk': 1, 'fields': {'term': 'response to "stress"', 'go': 'GO:0006950', 'logpval': 3.5}}])
+        page = loader.render_to_string('cancerlanding.html', {'slug': 'ACC', 'data4tfs': rows, 'data4genes': '[]', 'data': '[]'})
+        for canvas in ('cancerbubble2', 'cancerbubble3'):
+            self.assertEqual(page.count('<canvas id="%s"' % canvas), 1)
+        self.assertEqual(len(re.findall(r'<script src="[^"]*js/barChartgo\.js[^"]*"></script>', page)), 1)
+        given = re.search(r'var data5tfs = JSON\.parse\("(.*)"\);', page).group(1)
+        self.assertEqual(json.loads(given.encode().decode('unicode_escape')), json.loads(rows))
+        self.assertIn('var data5genes = JSON.parse("[]");', page)
+
+    def test_a_page_without_the_charts_gets_neither(self):
+        # views.cancerlanding has no rows for these six: a page that asks for them all the same parses an empty string,
+        # and the script of the charts then fails on the rows that are not there
+        for code in ('COAD', 'GBM', 'PAAD', 'BRCA', 'LIHC', 'CESC'):
+            for given in ({}, {'data4tfs': '', 'data4genes': ''}):
+                page = loader.render_to_string('cancerlanding.html', dict(given, slug=code))
+                self.assertNotIn('cancerbubble', page, code)
+                self.assertNotIn('barChartgo.js', page, code)
+                self.assertNotIn('JSON.parse("")', page, code)
+                self.assertNotIn('data5', page, code)
 
 
 class NamedSelection(SimpleTestCase):
