@@ -2,6 +2,7 @@ import code
 from posixpath import supports_unicode_filenames
 from unicodedata import name
 from django.db import models
+from django.utils import timezone
 
 class Gse197sample(models.Model):
     sample    = models.CharField(max_length=200)
@@ -154,7 +155,6 @@ class DrugResultUp(models.Model):
     drug      = models.CharField(max_length=400)
     overlap   = models.FloatField()
     cosine    = models.FloatField()
-    druglink  = models.URLField()
     query     = models.IntegerField(default=0)
     nuser     = models.IntegerField(default=0)
     altid           = models.CharField(max_length=400)
@@ -172,7 +172,6 @@ class DrugResultDown(models.Model):
     drug      = models.CharField(max_length=400)
     overlap   = models.FloatField()
     cosine    = models.FloatField()
-    druglink  = models.URLField()
     query     = models.IntegerField(default=0)
     nuser     = models.IntegerField(default=0)
     altid           = models.CharField(max_length=400)
@@ -211,6 +210,8 @@ class Params(models.Model):
     genesdown  = models.IntegerField(default=0)
     query      = models.IntegerField(default=0)
     combin     = models.CharField(max_length=400)
+    # What CLUEreg found for the visitor's own compound, as JSON; empty if the query had none.
+    own        = models.TextField(blank=True, default='')
 
 class Disease(models.Model):
     idd          = models.IntegerField(default=0)
@@ -677,12 +678,6 @@ class Gwascata(models.Model):
     genelist  = models.CharField(max_length=3000)
     idd       = models.IntegerField()
 
-class Sendto(models.Model):
-    preload       = models.IntegerField(default=0)
-    idd           = models.IntegerField(default=0)
-    genelistup    = models.CharField(max_length=10000)
-    genelistdown  = models.CharField(max_length=10000)
-
 class Gobpbygene(models.Model):
     gene      = models.CharField(max_length=400)
     termlist  = models.CharField(max_length=3000)
@@ -710,6 +705,7 @@ class Lala(models.Model):
     nedges    = models.IntegerField()
     gp        = models.BooleanField()
     allay     = models.BooleanField()
+    genes     = models.CharField(max_length=1000, blank=True, default='')
 
     def __str__(self):
        return self.name
@@ -717,6 +713,11 @@ class Lala(models.Model):
     def natural_key(self):
        return self.my_natural_key
 
+
+# The longest list of genes or of regulators the forms of the network pages take, in characters:
+# room for 10,000 names.  It was 200 for most of these fields, which is 25 gene symbols or 11
+# Ensembl IDs; a longer list made the form invalid.
+LONGEST_LIST = 200000
 
 class netmod(models.Model):
     CHOICES   = [('Largest','Largest'),('Smallest','Smallest')]
@@ -729,8 +730,8 @@ class netmod(models.Model):
     absval    = models.BooleanField()
     edgetargeting= models.BooleanField()
     tfgenesel = models.CharField(choices=CHOICES3, max_length=200)
-    geneform  = models.CharField(max_length=1000)
-    tfform    = models.CharField(max_length=200)
+    geneform  = models.CharField(max_length=LONGEST_LIST)
+    tfform    = models.CharField(max_length=LONGEST_LIST)
     goform    = models.CharField(max_length=200)
     gwasform    = models.CharField(max_length=200)
 
@@ -750,7 +751,7 @@ class tarmod(models.Model):
     topbottomtartf= models.CharField(choices=CHOICES, max_length=200)
     nedgestartf   = models.IntegerField()
     absvaltartf   = models.BooleanField()
-    geneformtar   = models.CharField(max_length=200)
+    geneformtar   = models.CharField(max_length=LONGEST_LIST)
     goformtar     = models.CharField(max_length=200)
     gwasformtar   = models.CharField(max_length=200)
 
@@ -774,7 +775,7 @@ class difftarmod(models.Model):
     topbottomtartf= models.CharField(choices=CHOICES, max_length=200)
     nedgestartf   = models.IntegerField()
     absvaltartf   = models.BooleanField()
-    geneformtar   = models.CharField(max_length=200)
+    geneformtar   = models.CharField(max_length=LONGEST_LIST)
     goformtar     = models.CharField(max_length=200)
     gwasformtar   = models.CharField(max_length=200)
 
@@ -796,9 +797,13 @@ class cluemod(models.Model):
        return self.my_natural_key
 
 class Document(models.Model):
-    #docfile = models.FileField(upload_to='documents/%Y/%m/%d')
-    docfile = models.FileField()
-    idd=models.IntegerField()
+    """A network a visitor uploaded (see uploads.py)."""
+    docfile  = models.FileField()                        # where the network is, inside MEDIA_ROOT
+    idd      = models.BigIntegerField(db_index=True)     # the number in the upload's address
+    name     = models.CharField(max_length=255, default='')    # the visitor's name for the file
+    uploaded = models.DateTimeField(default=timezone.now)
+    rows     = models.IntegerField(default=0)            # regulators
+    cols     = models.IntegerField(default=0)            # genes
 
 
 class compmod(models.Model):
@@ -816,8 +821,8 @@ class compmod(models.Model):
     absval    = models.BooleanField()
     edgetargeting= models.BooleanField()
     tfgenesel = models.CharField(choices=CHOICES3, max_length=200)
-    geneform  = models.CharField(max_length=200)
-    tfform    = models.CharField(max_length=200)
+    geneform  = models.CharField(max_length=LONGEST_LIST)
+    tfform    = models.CharField(max_length=LONGEST_LIST)
     goform    = models.CharField(max_length=200)
     gwasform    = models.CharField(max_length=200)
 

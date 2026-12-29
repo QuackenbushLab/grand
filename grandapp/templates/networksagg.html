@@ -4,6 +4,7 @@
 {% block title %}Network | GRAND{% endblock %}
 
 {% block content %}
+{% include 'partials/problem.html' %}
 {% if tfgeneseltar != 'nosel' %}
 <div class="container alert alert-warning alert-dismissible fade show" role="alert">
   <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close">
@@ -190,7 +191,7 @@ Please click on the submit button after selecting the parameters to retrieve the
                             data-bs-animation="false"
                             data-bs-placement="top"
                             data-bs-html="true"
-                            data-bs-content="Scale node size by average expression across samples for aggregate networks; for single-sample networks, node size is also the average across all samples as well; for sex-specific networks, node size is the average across males if patient is male and across females if patient is female.">
+                            data-bs-content="Scale node size by average expression across samples for aggregate networks; for single-sample networks, node size is also the average across all samples as well; for sex-specific networks, node size is the average across males if patient is male and across females if patient is female.{% if slug == 'mirnadragon' %} In this network, a gene is sized by its average log2(TPM + 1) across the cell lines and a miRNA by log2(average level + 1).{% endif %}">
                           expression</a></small>
                         </div>
                         <div style="float: left;">
@@ -483,12 +484,14 @@ Please click on the submit button after selecting the parameters to retrieve the
                       Info
                     </button>
                     <a class="btn btn-outline-primary disabled" role="button">Enrich</a>
-                    <a id="btnenrich" class="btn btn-outline-primary" href="{% url 'disease' %}" role="button">TFs</a>
+                    <button type="submit" form="sendtfs" id="btnenrich" class="btn btn-outline-primary">TFs</button>
                   </div>
+                  {% include 'partials/sendto_enrichment.html' %}
                   <br><br>
                   <small>2. Drug repurposing</small>
                   <form action="{% url 'cluesubmit' 'redirect' %}" role="form" method="post">
                     {% csrf_token %}
+                    {% include 'partials/sendto_cluereg.html' %}
                     {{ clueform.tfgeneselclue.0 }}<small id="step12" >
                      By gene</small>
                     {{ clueform.tfgeneselclue.1 }}<small id="step13" >
@@ -767,37 +770,26 @@ $("#btnFetchTar").click(function() {
       })
   });
   </script>
-<script src="{% static 'js/networksagg.js' %}"></script>
+<script src="{% static 'js/networksagg.js' %}?v=2"></script>
 
 <script>
-
-  if(document.getElementById('absval')==null){
-    if(slug.substr(0,3)=='ACH' || slug == 'mirnadragon' || slug.substr(0,10) == 'BRCA_mirna'){
-      document.getElementById('id_edgetargeting').disabled = true; 
-    }
-    if(slug == 'mirnadragon' || slug.substr(0,10) == 'BRCA_mirna'){
-      document.getElementById('id_tfgeneselclue_1').disabled = true; 
-      var element = document.getElementById("btnenrich");
-      element.classList.add("disabled");
-    }
-    document.getElementById('id_absval').onchange = function() {
-        document.getElementById('id_brd').checked = this.checked;
-
-    };
-  }else if(document.getElementById('id_absval')==null){
-    if(slug.substr(0,3)=='ACH' || slug == 'mirnadragon' || slug.substr(0,10) == 'BRCA_mirna'){
-      document.getElementById('edgetargeting').disabled = true; 
-      document.getElementById('tfgeneselclue_1').disabled = true; 
-    }
-    if(slug == 'mirnadragon' || slug.substr(0,10) == 'BRCA_mirna'){
-      document.getElementById('tfgeneselclue_1').disabled = true; 
-      var element = document.getElementById("btnenrich");
-      element.classList.add("disabled");
-    }
-    document.getElementById('absval').onchange = function() {
-        document.getElementById('brd').checked = this.checked;
-    };
+  // A field of the form that was just submitted has its bare name as its id ("absval"); a field of
+  // a form as the page first shows it has "id_" before the name ("id_absval").
+  function formField(name){
+    return document.getElementById(name) || document.getElementById('id_' + name);
   }
+  var mirnaPage = slug == 'mirnadragon' || slug.substr(0,10) == 'BRCA_mirna';
+  if(slug.substr(0,3)=='ACH' || mirnaPage){
+    formField('edgetargeting').disabled = true;
+  }
+  if(mirnaPage){
+    // the regulators are miRNAs: no CLUEreg query by TF and no TF enrichment
+    formField('tfgeneselclue_1').disabled = true;
+    document.getElementById("btnenrich").classList.add("disabled");
+  }
+  formField('absval').onchange = function() {
+    formField('brd').checked = this.checked;
+  };
 </script>
 
 <script>

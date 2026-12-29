@@ -1,0 +1,6 @@
+{# The form the "TFs" button of a targeting page submits: it opens the enrichment analysis with the page's TFs filled in (views._sendto). #}
+<form id="sendtfs" action="{% url 'disease' %}" method="post" hidden>
+  {% csrf_token %}
+  <input type="hidden" name="sent" value="tfs">
+  <textarea name="tfs">{{ sendto.tfs }}</textarea>
+</form>

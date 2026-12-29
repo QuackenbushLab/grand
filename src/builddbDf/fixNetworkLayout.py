@@ -1,7 +1,7 @@
 """Move the values of a network CSV written with byrow = TRUE back into the right cells.
 
-Until December 2026, buildTissueDf.r, cancer/glioblastoma.r, cancer/pancreas_cancer.r and
-convertLionessRdata.r wrote each network with matrix(d, nrow = nReg, byrow = TRUE), where d
+Until December 2026, tissues/buildTissueDf.r, cancer/glioblastoma.r, cancer/pancreas_cancer.r and
+tissues/convertLionessRdata.r wrote each network with matrix(d, nrow = nReg, byrow = TRUE), where d
 lists the edges with the regulator (TF or miRNA) changing fastest. The labels were right but
 the values were in the wrong cells. On 2026-12-18 this script repaired the published files:
   tissues/networks/<Tissue>.csv                          38 PANDA networks

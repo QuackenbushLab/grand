@@ -11,6 +11,16 @@
 
 <div class="container my-5">
   <h2 class="h5 text-uppercase text-muted mb-3">Networks</h2>
+  {% comment %}
+    The numbers on the four cards, counted on 2026-12-28 from the pages they link to and from the files behind them:
+      drugs    173,013 samples (one TF and one gene targeting profile each) of 2,858 drugs;
+      cancer   29 cancer types on the cancer page; single-sample networks: colon 1,638, glioblastoma 1,023, pancreas 150,
+               breast (BONOBO) 101, and 4,967 in the ten TCGA cancers added in 1.7.0 (the cancer pages show the same
+               counts, set in views.cancerlanding);
+      tissues  36 tissues on the tissue page; single-sample networks: 8,279 LIONESS and 653 BONOBO (thyroid);
+      cells    1,375 CCLE cell lines in the 33 groups of the cell line page, the GTEx fibroblast and lymphoblastoid cell lines;
+               genotype-specific networks: 119 individuals in three cell types (357), K562 and GM12878.
+  {% endcomment %}
   <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-4">
     <!-- Drugs -->
     <div class="col">
@@ -28,7 +38,7 @@
         <img class="card-img-top" src="{% static 'images/cancer.svg' %}" alt="">
         <div class="card-body d-flex flex-column">
           <h3 class="h5 card-title"><a href="/cancers/" class="stretched-link text-reset text-decoration-none">Cancer</a></h3>
-          <p class="card-text small mb-0">29 cancer-specific TF regulatory networks and 7,871 patient-specific networks using data from <a href="https://www.cancer.gov/about-nci/organization/ccg/research/structural-genomics/tcga" target="_blank" rel="noopener" class="text-decoration-none">TCGA</a> and <a href="https://www.ncbi.nlm.nih.gov/geo/" target="_blank" rel="noopener" class="text-decoration-none">GEO</a>.</p>
+          <p class="card-text small mb-0">TF regulatory networks for 29 cancer types and 7,879 single-sample networks using data from <a href="https://www.cancer.gov/about-nci/organization/ccg/research/structural-genomics/tcga" target="_blank" rel="noopener" class="text-decoration-none">TCGA</a> and <a href="https://www.ncbi.nlm.nih.gov/geo/" target="_blank" rel="noopener" class="text-decoration-none">GEO</a>.</p>
         </div>
       </div>
     </div>
@@ -38,7 +48,7 @@
         <img class="card-img-top" src="{% static 'images/tissues.svg' %}" alt="">
         <div class="card-body d-flex flex-column">
           <h3 class="h5 card-title"><a href="/tissues/" class="stretched-link text-reset text-decoration-none">Tissues</a></h3>
-          <p class="card-text small mb-0">36 tissue-specific TF and miRNA regulatory networks and 8,932 single-sample networks using data from <a href="https://gtexportal.org/" target="_blank" rel="noopener" class="text-decoration-none">GTEx</a>.</p>
+          <p class="card-text small mb-0">TF and miRNA regulatory networks for 36 tissues and 8,932 single-sample networks using data from <a href="https://gtexportal.org/" target="_blank" rel="noopener" class="text-decoration-none">GTEx</a>.</p>
         </div>
       </div>
     </div>
@@ -48,7 +58,7 @@
         <img class="card-img-top" src="{% static 'images/cells.svg' %}" alt="">
         <div class="card-body d-flex flex-column">
           <h3 class="h5 card-title"><a href="/cell/" class="stretched-link text-reset text-decoration-none">Cell lines</a></h3>
-          <p class="card-text small mb-0">TF and miRNA regulatory networks for 1,378 normal and cancer cell lines across 37 tissues of origin using data from <a href="https://portals.broadinstitute.org/ccle" target="_blank" rel="noopener" class="text-decoration-none">CCLE</a> and <a href="https://gtexportal.org/" target="_blank" rel="noopener" class="text-decoration-none">GTEx</a>, and 359 genotype-specific networks.</p>
+          <p class="card-text small mb-0">TF and miRNA regulatory networks for 1,375 cancer cell lines of 33 types and 2 normal cell lines using data from <a href="https://sites.broadinstitute.org/ccle" target="_blank" rel="noopener" class="text-decoration-none">CCLE</a> and <a href="https://gtexportal.org/" target="_blank" rel="noopener" class="text-decoration-none">GTEx</a>, and 359 genotype-specific networks.</p>
         </div>
       </div>
     </div>

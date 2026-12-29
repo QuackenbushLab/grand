@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static filelabels %}
 
 {% block title %}{{ slug2|capfirst }} | Tissue networks | GRAND{% endblock %}
 
@@ -129,19 +129,19 @@
                           <td>{{ tissue.tool }}</td>
                           <td>{{ tissue.netzoo }} <a href="{{ tissue.netzooLink }}" class="text-decoration-none" target="_blank">{{ tissue.netzooRel }}</a></td>
                           {% if tissue.tool == 'PANDA-LIONESS' or tissue.tool == 'BONOBO-PANDA'%}
-                              <td><div class="btn-group-sm" role="group" aria-label="Basic example">
-                                  <a class="btn btn-outline-primary position-relative" role="button"  href="{{ tissue.cardtissue }}" role="button">Adj<span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-primary"><i class="fas fa-download"></i></span></a><a href="{{ tissue.script }}" class="btn btn-outline-danger" role="button">Code</a><a href="{{ tissue.cardtissue }}" class="btn btn-outline-success position-relative" role="button">Vis</a></div></td>
+                              <td><div class="btn-group-sm" role="group" aria-label="{% entrylabel tissue %}">
+                                  <a class="btn btn-outline-primary position-relative" role="button"  href="{{ tissue.cardtissue }}" title="{% filelabel tissue 'cardtissue' %}" role="button">Adj<span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-primary"><i class="fas fa-download"></i></span></a><a href="{{ tissue.script }}" title="{% filelabel tissue 'script' %}" class="btn btn-outline-danger" role="button">Code</a><a href="{{ tissue.cardtissue }}" class="btn btn-outline-success position-relative" role="button">Vis</a></div></td>
                           {% else %}
-                              <td><div class="btn-group-sm" role="group" aria-label="Basic example">
-                                  <a href="{{ tissue.network }}" class="btn btn-outline-primary position-relative" role="button">Adj<span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-primary"><i class="fas fa-download"></i></span></a><a href="{{ tissue.script }}" class="btn btn-outline-danger" role="button">Code</a><a href="/networks/aggregate/{{ tissue.awsname }}/" class="btn btn-outline-success" role="button">Vis</a></div></td>
+                              <td><div class="btn-group-sm" role="group" aria-label="{% entrylabel tissue %}">
+                                  <a href="{{ tissue.network }}" title="{% filelabel tissue 'network' %}" class="btn btn-outline-primary position-relative" role="button">Adj<span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-primary"><i class="fas fa-download"></i></span></a><a href="{{ tissue.script }}" title="{% filelabel tissue 'script' %}" class="btn btn-outline-danger" role="button">Code</a><a href="/networks/aggregate/{{ tissue.awsname }}/" class="btn btn-outline-success" role="button">Vis</a></div></td>
                           {% endif %}
                           {% if tissue.tool == 'PUMA' %}
                               <td>{{ tissue.ppi }}</td>
                           {% else %} 
-                              <td><a href="{{ tissue.ppi }}"><i class="fas fa-download"></i></a> <a href="{{ tissue.ppiLink }}" target="_blank"><i class="fas fa-link"></i></a></td>
+                              <td><a href="{{ tissue.ppi }}" title="{% filelabel tissue 'ppi' %}"><i class="fas fa-download"></i></a> <a href="{{ tissue.ppiLink }}" title="{% filelabel tissue 'ppiLink' %}" target="_blank"><i class="fas fa-link"></i></a></td>
                           {% endif %}
-                          <td><a href="{{ tissue.motif }}" class="text-decoration-none">{{ tissue.motifDesc }}</a>{% if tissue.tool == 'BONOBO-PANDA' %}, <a href="{{ tissue.motif2 }}" class="text-decoration-none">{{ tissue.motifDesc2 }}</a>{% endif %}</td>
-                          <td><a href="{{ tissue.expression }}"><i class="fas fa-download"></i></a> <a href="{{ tissue.expLink }}" target="_blank"><i class="fas fa-link"></i></a></td>
+                          <td><a href="{{ tissue.motif }}" title="{% filelabel tissue 'motif' %}" class="text-decoration-none">{{ tissue.motifDesc }}</a>{% if tissue.tool == 'BONOBO-PANDA' %}, <a href="{{ tissue.motif2 }}" title="{% filelabel tissue 'motif2' %}" class="text-decoration-none">{{ tissue.motifDesc2 }}</a>{% endif %}</td>
+                          <td><a href="{{ tissue.expression }}" title="{% filelabel tissue 'expression' %}"><i class="fas fa-download"></i></a> <a href="{{ tissue.expLink }}" title="{% filelabel tissue 'expLink' %}" target="_blank"><i class="fas fa-link"></i></a></td>
                           <td>{{ tissue.reg }}</td>
                           <td>{{ tissue.tfs }}</td>
                           <td>{{ tissue.genes }}</td>
@@ -378,10 +378,10 @@
                     {% if tissue.link in unavailable_downloads %}
                         <td><span class="badge bg-light text-muted" title="This file is temporarily unavailable; single-sample networks can still be downloaded below.">Unavailable</span></td>
                     {% else %}
-                        <td><div class="btn-group-vertical"><a href="{{ tissue.link }}" class="btn btn-outline-primary position-relative" role="button">Edg<span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-primary"><i class="fas fa-download"></i></span></a><span class="badge bg-secondary rounded-pill"><small>{{ tissue.size }}</small></span></div></td>
+                        <td><div class="btn-group-vertical"><a href="{{ tissue.link }}" title="{% samplelabel 'All' tissue.link %}" class="btn btn-outline-primary position-relative" role="button">Edg<span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-primary"><i class="fas fa-download"></i></span></a><span class="badge bg-secondary rounded-pill"><small>{{ tissue.size }}</small></span></div></td>
                     {% endif %}
                     {% else %}
-                        <td><div class="btn-group-vertical"><a href="{{ tissue.link }}" class="btn btn-outline-primary position-relative" role="button">Adj<span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-primary"><i class="fas fa-download"></i></span></a><span class="badge bg-light text-dark rounded-pill"><small>{{ tissue.size }}</small></span><a href="/networks/aggregate/{{ tissue.cleanname }}/" class="btn btn-outline-success" role="button">Vis</a></div></td>
+                        <td><div class="btn-group-vertical"><a href="{{ tissue.link }}" title="{% samplelabel tissue.sampleid tissue.link %}" class="btn btn-outline-primary position-relative" role="button">Adj<span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-primary"><i class="fas fa-download"></i></span></a><span class="badge bg-light text-dark rounded-pill"><small>{{ tissue.size }}</small></span><a href="/networks/aggregate/{{ tissue.cleanname }}/" class="btn btn-outline-success" role="button">Vis</a></div></td>
                     {% endif %}
                     {% endif %}
                  {% endfor %}

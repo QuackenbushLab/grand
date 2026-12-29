@@ -40,7 +40,9 @@ urlpatterns = [
     re_path(r'^tissues/phenotypes\.csv$', view=views.tissue_phenotypes_csv, name='tissue_phenotypes_all'),
     re_path(r'^tissues/(\w+)/phenotypes\.csv$', view=views.tissue_phenotypes_csv, name='tissue_phenotypes'),
     re_path(r'^tissues/(\w+)/', view=views.tissuelanding, name='tissuelanding'),
-    re_path(r'_drug/$', view=views.druglanding, name='druglanding'),
+    # Django >= 4 matches a pattern ending in '$' against the whole path, so anchor it
+    # (drug names may contain '/', ',' and other characters).
+    re_path(r'^drugs/.+_drug/$', view=views.druglanding, name='druglanding'),
     re_path(r'^thanks/', views.thanks, name='thanks'),
     re_path(r'^cclemap/', views.babelomic, name='babelomic'),
     re_path(r'^upload/', views.upload, name='upload'),
@@ -60,6 +62,11 @@ urlpatterns = [
     re_path('api/v1/geneapi/', api_views.GenelandingList.as_view()),
     re_path('api/v1/pathwayapi/', api_views.GobplandingList.as_view()),
     re_path('api/v1/gwasapi/', api_views.GwaslandingList.as_view()),
+    # The two analysis tools; with or without the last '/', so that a POST is never redirected.
+    re_path(r'^api/v1/cluereg/?$', api_views.ClueregAPI.as_view(), name='api-cluereg'),
+    re_path(r'^api/v1/tfenrichment/?$', api_views.TfEnrichmentAPI.as_view(), name='api-tfenrichment'),
+    # The script of the help page that makes a compound's targeting profile from one's own networks.
+    re_path(r'^cluereg/signature\.py$', view=views.clueregSignature, name='cluereg-signature'),
     re_path('analysis/', view=views.analysis, name='analysis'),
     re_path('disease/',view=views.disease, name='disease'),
     re_path('help/',view=views.help, name='help'),

@@ -5,10 +5,13 @@
 
 {% block content %}
 <div class="container col-9 pb-5 mb-5 mt-4 hidden">
-  <center>  <h3><span class="badge bg-secondary">Small molecule drugs</span></h3> The small molecule resource includes 173,013 TF and gene <a target="_blank" style="text-decoration: none" href="https://grand.networkmedicine.org/help/#wiki">targeting</a> scores for 2,858 drugs tested in different doses, cell lines, and sampling times inferred using data from <a href="https://clue.io" target="_blank" class="text-decoration-none">CLUE</a> and <a target="_blank" href='https://clue.io/repurposing' class="text-decoration-none">DRH</a>. <br><br></center>
-<canvas id="cancerbubble" style="width:100%; height:400px;"></canvas>
-<p style="font-family: Helvetica; color: #333; padding: 1em 2em; font-size: 12px">
-  Differentially targeted TFs and genes per drug on a logarithm scale with bubble size equal to the logarithm of the number of samples per drug. Click on the bubble plot to filter the table below.
+  <center>  <h3><span class="badge bg-secondary">Small molecule drugs</span></h3> The small molecule resource includes 173,013 TF and gene <a target="_blank" style="text-decoration: none" href="https://grand.networkmedicine.org/help/#wiki">targeting</a> scores for 2,858 drugs tested in different doses, cell lines, and sampling times inferred using data from <a href="https://clue.io" target="_blank" class="text-decoration-none">CLUE</a> and <a target="_blank" href='https://clue.io/repurposing' class="text-decoration-none">DRH</a>.</center>
+{# The plot keeps a fixed height, whatever the width of the page, so that the table below it starts on the first screen. #}
+<div class="drug-plot">
+  <canvas id="cancerbubble"></canvas>
+</div>
+<p class="drug-plot-note">
+  Average number of differentially targeted TFs and genes per drug (log scale); bubble size is the log of the number of samples. Click on a bubble to filter the table.
 </p>
 <div class="accordion" id="accordionExample">
   <div class="accordion-item">
@@ -25,27 +28,27 @@
                   <tr>
                     <th scope="col">#</th>
                     <th scope="col">Drug</th>
-                    <th scope="col">Number of samples<br><i class="far fa-question-circle"
+                    <th scope="col" class="text-nowrap">Number of<br>samples <i class="far fa-question-circle"
                       data-bs-toggle="popover"
                       data-bs-trigger="hover"
                       data-bs-placement="top"
                       data-bs-animation="false"
-                      data-bs-content="Number of samples that assayed this compund in different cell lines, doses, and sampling times.">
+                      data-bs-content="Number of samples that assayed this compound in different cell lines, doses, and sampling times.">
                     </i></th>
-                    <th scope="col">Average TF targeting<br><i class="far fa-question-circle"
+                    <th scope="col" class="text-nowrap">Average TF<br>targeting <i class="far fa-question-circle"
                       data-bs-toggle="popover"
                       data-bs-trigger="hover"
                       data-bs-placement="top"
                       data-bs-animation="false"
                       data-bs-content="Average number of differentially targeted TFs across samples.">
-                    </i></th></th>
-                    <th scope="col">Average gene targeting<br><i class="far fa-question-circle"
+                    </i></th>
+                    <th scope="col" class="text-nowrap">Average gene<br>targeting <i class="far fa-question-circle"
                       data-bs-toggle="popover"
                       data-bs-trigger="hover"
                       data-bs-placement="top"
                       data-bs-animation="false"
                       data-bs-content="Average number of differentially targeted genes across samples.">
-                    </i></th></th>
+                    </i></th>
                     <th scope="col">Mechanism of action</th>
                     <th scope="col">Indication</th>
                   </tr>
@@ -66,7 +69,7 @@
   var data2 = JSON.parse("{{data|escapejs}}");  
 </script>
 
-<script src="{% static 'js/bubbleChartdrugs.js' %}"></script>
+<script src="{% static 'js/bubbleChartdrugs.js' %}?v=2"></script>
 
 <script>
   $(document).ready(function () {

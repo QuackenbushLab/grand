@@ -1,3 +1,5 @@
+import os
+import numpy as np
 import pandas as pd
 
 os.chdir('/Users/mab8354/')
@@ -6,7 +8,7 @@ os.chdir('/Users/mab8354/')
 indexNames=['COR','PARTIAL-COR','ARACNE','GENIE3','TIGRESS','OTTER-SPECTRAL','GRAMPA-GRAD','QAP-GRAD','OTTER-GRAD','PANDA',\
             'OTTER-SPECTRAL*','GRAMPA-GRAD*','QAP-GRAD*','OTTER-GRAD*','PANDA*']
 
- a=[[0.5857, 0.5692, 0.5785, 0.2774, 0.2219, 0.3094],
+a=[[0.5857, 0.5692, 0.5785, 0.2774, 0.2219, 0.3094],
  [0.5366, 0.5209, 0.5175, 0.2361, 0.1952, 0.2525],
  [0.6150, 0.5234, 0.5636, 0.2858, 0.2027, 0.2986],
  [0.4818, 0.4832, 0.4846, 0.2064, 0.1836, 0.2437],

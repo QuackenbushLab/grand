@@ -11,6 +11,7 @@
         <li class="breadcrumb-item"><a href="#networks" class="text-decoration-none">Networks</a></li>
         <li class="breadcrumb-item"><a href="#navigation" class="text-decoration-none">Navigation</a></li>
         <li class="breadcrumb-item"><a href="#analysis" class="text-decoration-none">Analysis</a></li>
+        <li class="breadcrumb-item"><a href="#visualization" class="text-decoration-none">Visualization</a></li>
         <li class="breadcrumb-item"><a href="#wiki" class="text-decoration-none">Wiki</a></li>
         <li class="breadcrumb-item"><a href="#api" class="text-decoration-none">API</a></li>
         <li class="breadcrumb-item"><a href="#credit" class="text-decoration-none">Image credit</a></li>
@@ -26,14 +27,14 @@
     </div>
     <br>
     <p><h3 id="citation" class="text-primary">How to cite</h3>
-      If you find GRAND useful, please cite the following publication:<br> <a class="text-decoration-none" target="_blank" href="https://academic.oup.com/nar/advance-article/doi/10.1093/nar/gkab778/6368528">Ben Guebila, Lopes-Ramos et al. GRAND: A database of gene regulatory network models across human conditions, NAR, 2022. doi:10.1093/nar/gkab778</a>.
+      If you find GRAND useful, please cite the following publication:<br> <a class="text-decoration-none" target="_blank" href="https://doi.org/10.1093/nar/gkab778">Ben Guebila, Lopes-Ramos et al. GRAND: A database of gene regulatory network models across human conditions, NAR, 2022. doi:10.1093/nar/gkab778</a>.
       <br>In addition, to cite a particular network model, the reference is available under the Reference section of each model.</p>
       <p><h3 id="troubleshooting" class="text-primary">Troubleshooting</h3>
         <ul>
           <li>Supported browsers</li>
           GRAND has been tested on <a class="text-decoration-none" target="_blank" href="https://www.google.com/chrome/">Google Chrome</a> (V92.0.4515.107), the <a class="text-decoration-none" target="_blank" href="https://brave.com/">Brave browser</a> (V1.27.108), <a class="text-decoration-none" target="_blank" href="https://www.mozilla.org/en-US/firefox/new/">Firefox</a> (V90.0.2), and <a class="text-decoration-none" target="_blank" href="https://www.apple.com/safari/">Safari</a> (V14.1.2). However, we do recommend Google Chrome for optimal user experience.
           <li>Network graph does not display after clicking submit.</li>
-          GRAND uses thrid party libraries that are accessed remotly. Therefore, please make sure that browser security settings and firewall allow inbound channels. 
+          GRAND uses third party libraries that are accessed remotely. Therefore, please make sure that browser security settings and firewall allow inbound channels. 
           <li>Network graph does not display in Brave browser</li>
           Brave browser blocks GRAND by default and the security setting is set to 'shields up' by default. Set security settings to 'shields down' in the top right corner of the browser to allow network visualization.
           <li>Exporting the network to png downloads a low resolution file</li>
@@ -75,7 +76,7 @@
     <br><br>
 
     <p><h3 id="navigation" class="text-primary">2. Navigation</h3>
-      The following brief animated guide show to how to access a specific network and browse the phenotypic variables. Clicking the <button id="MSL-initialize-tour" type="button" class="btn btn-primary btn-sm">Guided tour</button> button in each page, takes you on step-by-step guide of the interface of the specific page or tool.
+      The following brief animated guides show how to access a specific network and browse the phenotypic variables. Clicking the <button id="MSL-initialize-tour" type="button" class="btn btn-primary btn-sm">Guided tour</button> button in each page takes you on a step-by-step guide of the interface of the specific page or tool.
       <div class="row">
         <div class="col">
           <h4 class="text-primary">Small molecule drugs</h4>
@@ -97,7 +98,10 @@
       </div>
     </div>
     <h4>Use case: drug repurposing in Melanoma</h4>
-    To illustrate specific use cases of GRAND, we will perform an integrated differential gene regulatory network analysis in Melanoma and predict small molecule drug that reverse this condition.
+    <div class="alert alert-info py-2" role="note">
+      <strong>Note:</strong> this use case was done with a previous version of CLUEreg; results obtained with the current version may not exactly match.
+    </div>
+    To illustrate specific use cases of GRAND, we will perform an integrated differential gene regulatory network analysis in Melanoma and predict small molecule drugs that reverse this condition.
     
     <div class="row">
       <div class="col-5">
@@ -112,7 +116,7 @@
         <img src="{% static 'images/melanoma/melanoma2_1.png' %}" style="width: 500px;">
       </div>
       <div class="col-7">
-        Then, we need to select normal skin as our first control network and skin cutaneous melanoma (SKCM) as our second network. The number of genes is set 250, the options 'largest' and 'absolute value' are checked to compute the 250 largest targeting scores by absolute values. We can do the same for TFs. Finally, we can click on the 'submit' button.
+        Then, we need to select normal skin as our first control network and skin cutaneous melanoma (SKCM) as our second network. The number of genes is set to 250, the options 'largest' and 'absolute value' are checked to compute the 250 largest targeting scores by absolute values. We can do the same for TFs. Finally, we can click on the 'submit' button.
     </div>
     </div>
     <div class="row">
@@ -120,7 +124,7 @@
         <img src="{% static 'images/melanoma/melanoma3_1.png' %}" style="width: 150px;">
       </div>
       <div class="col-7">
-        Once the targeting scores are computed and displayed on the browser, we can export these results for drug repurposing. The drug repurposing tool (CLUEreg) works on both TFs and genes to reverse the targeting pattern. We can select the 'by gene' option and the click 'CLUEreg' to export the results.
+        Once the targeting scores are computed and displayed on the browser, we can export these results for drug repurposing. The drug repurposing tool (CLUEreg) works on both TFs and genes to reverse the targeting pattern. We can select the 'by gene' option and then click 'CLUEreg' to export the results.
     </div>
     </div>
     <div class="row">
@@ -136,7 +140,7 @@
         <img src="{% static 'images/melanoma/melanoma5_1.png' %}" style="width: 500px;">
       </div>
       <div class="col-7">
-        The top 100 small molecules among nearly 20,000 possible compounds are displayed on the browser. We can see that Melatonin ranks among those 100 compounds. Melatonin is a naturally occuring compound, that controls the circadian rythm and is taken as a supplement to improve sleep quality. In addition, it has been suggested that melatonin plays an important role in <a class="text-decoration-none" target="_blank" href="https://pubmed.ncbi.nlm.nih.gov/1823632/">Melanoma control</a>.
+        The top 100 small molecules among nearly 20,000 possible compounds are displayed on the browser. We can see that Melatonin ranks among those 100 compounds. Melatonin is a naturally occurring compound that controls the circadian rhythm and is taken as a supplement to improve sleep quality. In addition, it has been suggested that melatonin plays an important role in <a class="text-decoration-none" target="_blank" href="https://pubmed.ncbi.nlm.nih.gov/1823632/">Melanoma control</a>.
     </div>
     </div>
       
@@ -148,9 +152,35 @@
     <div class="ml-3"><p align="justify"> The analysis section allows to analyse a set of TFs or genes in disease or small molecule category. It exploits the duality between TFs and genes
     in bipartite gene regulatory networks.</p>
     <p align="justify">The small molecule analysis section allows to find compounds that optimally reverse the gene targeting or the transcription factor activity patterns in the query set.</p>
-    <p align="justify">Gene targeting refers the to the weighted in-degree of a given gene. Since PANDA is usually validated against ChIP-seq data, targeting can be interpreted as the binding profile of TFs for a given gene in a particular experiment. Transcription targeting activity refers to the weighted out-degree of a given transcription factor. This tool serves for hypothesis generation wheras compounds that reverse/aggravate the gene/TF targeting patterns of a given experiment are hypothetical candidates for experimental validation. </p>
+    <p align="justify">Gene targeting refers to the weighted in-degree of a given gene. Since PANDA is usually validated against ChIP-seq data, targeting can be interpreted as the binding profile of TFs for a given gene in a particular experiment. Transcription targeting activity refers to the weighted out-degree of a given transcription factor. This tool serves for hypothesis generation whereas compounds that reverse/aggravate the gene/TF targeting patterns of a given experiment are hypothetical candidates for experimental validation. </p>
     <p align="justify">The overlap score is equal to card(intersect(Input_Genes_Up,Drug_Genes_down)) + card(intersect(Input_Genes_Down,Drug_Genes_Up))
      - card(intersect(Input_Genes_Up,Drugs_Genes_Up)) - card(intersect(Input_Genes_Down,Drugs_Genes_Down)). The cosine similarity compares the input vector to all the drugs. It is a signed measure that computes the direction of the vectors rather than their amplitude. In our case, we are interested in measuring the vectors of opposite directions, thus having negative cosine similarity.</p>
+
+    <h4 id="owncompound">Scoring a compound of your own</h4>
+    <p align="justify">CLUEreg can also score a compound that is not in its database. On the <a class="text-decoration-none" href="/analysis/">CLUEreg page</a>, open <i>Score a compound of your own</i> and enter the targeting profile of your compound, its high-targeted and its low-targeted TFs or genes, under the profile that you want to reverse (that of a disease, for example). Your compound is compared with that profile exactly as the compounds of the database are, and the two result pages show, above their table:</p>
+    <ul>
+      <li>its <b>overlap</b> and its <b>cosine</b>, computed as for a row of the table;</li>
+      <li>its <b>P-value</b>: the share of 10,000 random lists that score a cosine at least as extreme against it. These are the same lists that the compounds of the database are tested with;</li>
+      <li>its <b>Tau</b>: the same share among the 19,812 compounds of the database taken as queries;</li>
+      <li>its <b>Q-value</b>: its P-value corrected for multiple testing together with the P-values of the compounds searched;</li>
+      <li>its <b>rank</b>: the place that its overlap gives it in the table, among the compounds searched.</li>
+    </ul>
+    <p align="justify">A compound of the database entered this way gets the overlap, the cosine, the P-value and the Tau of its row in the table. Only the scores of your compound are stored with the result, not its lists. The same can be done through the <a class="text-decoration-none" href="#api">API</a>, with <code>own_up</code> and <code>own_down</code> (see Tutorial 3).</p>
+
+    <h4>Making the targeting profile of a compound</h4>
+    <p align="justify">The profiles of the database were made as follows. For each compound, one PANDA network was built from all its expression profiles in <a class="text-decoration-none" href="https://clue.io" target="_blank">CLUE</a>, across cell lines, doses and time points. The targeting of each TF (the sum of the weights of its edges) and of each gene (the sum of the weights of the edges that reach it) was taken from that network, and standardised across the 19,812 compounds. The TFs and genes more than 2 standard deviations above the mean are the high-targeted ones of a compound; the ones more than 2 below the mean are its low-targeted ones.</p>
+    <p align="justify">For a compound of your own, with the expression profiles of treated samples and of control samples:</p>
+    <ol>
+      <li>Build a PANDA network from the treated samples and another one from the control samples, with the same motif and protein-protein interaction data and the same genes, for example with <a class="text-decoration-none" href="https://netzoo.github.io" target="_blank">netZooPy, netZooR or netZooM</a>.</li>
+      <li>In each network, compute the targeting of each TF and of each gene.</li>
+      <li>Subtract the control from the treated, and standardise the differences across the TFs, and across the genes.</li>
+      <li>The names above 2 are the high-targeted list of the compound, the names below -2 its low-targeted list.</li>
+    </ol>
+    <p align="justify">The script <a class="text-decoration-none" href="/cluereg/signature.py">signature.py</a> does steps 2 to 4 from the two network files, which can be adjacency matrices or lists of edges as the netZoo tools save them:</p>
+    <pre><code>
+    python signature.py --treated treated_panda.txt --control control_panda.txt --out mycompound
+    </code></pre>
+    <p align="justify">It writes <code>mycompound_TF_up.txt</code> and <code>mycompound_TF_down.txt</code>, to enter with <i>TF targeting</i>, and <code>mycompound_gene_up.txt</code> and <code>mycompound_gene_down.txt</code>, to enter with <i>Gene targeting</i>. Several networks can be given on each side (single-sample networks, for example); their targeting is averaged. The profile that you want to reverse is made the same way, from the networks of the disease and of its control. CLUEreg knows 644 TFs and 12,282 genes; other names are left out, and the result page tells how many names were recognized.</p>
     </div>
 
     <br><br>
@@ -175,36 +205,38 @@
     <p><h3 id="wiki" class="text-primary">5. Wiki</h3>
     <h4>PANDA</h4>
     PANDA is a method that allows the inference of a TF to gene bipartite gene regulatory network by integrating three data sources: 1) gene coexpression, 2) TF PPI network, and 3) TF motif network. Details and examples can be found <a href="https://netzoo.github.io/zooanimals/panda/" class="text-decoration-none" target="_blank">here</a>.
-    PANDA was compared to <a href='https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0064832' class="text-decoration-none" target="_blank">four other inference methods<a> using ChIP-ChIP data in yeast in three conditions: TF knockout (KO), cell cycle (CC), and stress response (SR).
+    PANDA was compared to <a href='https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0064832' class="text-decoration-none" target="_blank">four other inference methods</a> using ChIP-ChIP data in yeast in three conditions: TF knockout (KO), cell cycle (CC), and stress response (SR).
     <div class=" col-12">
       <canvas id="cellbar" style="width:100%; height:400px;"></canvas>
     </div>
     <h4>OTTER</h4>
-    OTTER is an implementation of PANDA that uses convex optimization to infer the gene regulatory network. OTTER assumes that PPI and coexpression networks are projections of the regulatory network on the TF and Gene space and infers the network by optimzing graph matching between the three input networks. Details and examples can be found <a href="https://netzoo.github.io/zooanimals/otter/" class="text-decoration-none" target="_blank">here</a>.
+    OTTER is an implementation of PANDA that uses convex optimization to infer the gene regulatory network. OTTER assumes that PPI and coexpression networks are projections of the regulatory network on the TF and Gene space and infers the network by optimizing graph matching between the three input networks. Details and examples can be found <a href="https://netzoo.github.io/zooanimals/otter/" class="text-decoration-none" target="_blank">here</a>.
     The accuracy of OTTER networks has been benchmarked against ChIP-seq data in <a href="https://grand.networkmedicine.org/cancers/Breast_cancer/" class="text-decoration-none" target="_blank">breast</a> cancer, <a href="https://grand.networkmedicine.org/cancers/Liver_cancer/" class="text-decoration-none" target="_blank">liver</a> cancer, and <a href="https://grand.networkmedicine.org/cancers/Cervix_cancer/" class="text-decoration-none" target="_blank">cervix</a> cancer.
     <h4>PUMA</h4>
     PUMA is an implementation of PANDA that infers miRNA to gene bipartite networks by integrating two data sources: 1) gene coexpression and 2) miRNA target networks. Details and examples can be found <a href="https://netzoo.github.io/zooanimals/puma/" class="text-decoration-none" target="_blank">here</a>.
     <h4>LIONESS</h4>
     LIONESS allows to estimate single-sample gene regulatory networks from one aggregate network such as PANDA, PUMA, or coexpression networks. Details and examples can be found <a href="https://netzoo.github.io/zooanimals/lioness/" class="text-decoration-none" target="_blank">here</a>.
+    <h4>BONOBO</h4>
+    BONOBO estimates a coexpression network for each sample of a dataset. These single-sample coexpression networks can then be given to PANDA to build single-sample gene regulatory networks (BONOBO-PANDA). Details and examples can be found <a href="https://netzoo.github.io/zooanimals/ss/bonobo/" class="text-decoration-none" target="_blank">here</a>.
     <h4>DRAGON</h4>
     DRAGON allows the simultaneous inference of multi-layer Gaussian Graphical Model (GGM) omic networks. DRAGON allows the estimation of partial correlations using a low number of sample by implementing covariance shrinkage. Details and examples can be found <a href="https://netzoo.github.io/zooanimals/dragon/" class="text-decoration-none" target="_blank">here</a>.
-    DRAGON was compared to GGM for the accuracy to identify edges in single-cell multiomic dataset of simultaneously measured transcitptome and epitope (<a href="https://www.nature.com/articles/nmeth.4380" class="text-decoration-none" target="_blank">CITE-seq</a>) for 6 diffrent sample sizes.
-    <h4>EGRET</h4>
-    EGRET builds genotype-specific gene regualtory networks by integrating genomic variant information such as eQTLs and their effects on TF binding. EGRET seeds the PANDA algorithm with additional data that allows to reconstruct a network that is specific for a given genotype; these additional inputs are genotype data (vcf files), <a href="http://qbic.genome.duke.edu/" class="text-decoration-none" target="_blank">Qbic-pred</a> prediction of TF biding alteration for each genotype, and eQTL data. Additional details and examples can be found <a href="https://netzoo.github.io/zooanimals/egret/" target="_blank" class="text-decoration-none">here</a>.
+    DRAGON was compared to GGM for the accuracy to identify edges in single-cell multiomic dataset of simultaneously measured transcriptome and epitope (<a href="https://www.nature.com/articles/nmeth.4380" class="text-decoration-none" target="_blank">CITE-seq</a>) for 6 different sample sizes.
     <div class=" col-12">
       <canvas id="dragonbar" style="width:100%; height:400px;"></canvas>
     </div>
+    <h4>EGRET</h4>
+    EGRET builds genotype-specific gene regulatory networks by integrating genomic variant information such as eQTLs and their effects on TF binding. EGRET seeds the PANDA algorithm with additional data that allows to reconstruct a network that is specific for a given genotype; these additional inputs are genotype data (vcf files), <a href="https://doi.org/10.1093/nar/gkz363" class="text-decoration-none" target="_blank">QBiC-Pred</a> prediction of TF binding alteration for each genotype, and eQTL data. Additional details and examples can be found <a href="https://netzoo.github.io/zooanimals/egret/" target="_blank" class="text-decoration-none">here</a>.
     <h4>Gene/TF/miRNA targeting</h4>
-    Targeting is a score for dircted bipartite networks. For source nodes (TFs/miRNA), targeting is the weighted outdegree, i.e., the sum of edge weights originating from the node. For target nodes (Genes), targeting is the weighted indegree, i.e., the sum of edge weights reaching the node. 
+    Targeting is a score for directed bipartite networks. For source nodes (TFs/miRNA), targeting is the weighted outdegree, i.e., the sum of edge weights originating from the node. For target nodes (Genes), targeting is the weighted indegree, i.e., the sum of edge weights reaching the node. 
     This score has been detailed in <a href="https://arxiv.org/abs/2101.03985" class="text-decoration-none" target="_blank">Weighill et al. 2021</a>.
     <h4>GTEx</h4>
-    GTEx is a project that collected samples from 38 normal, non-disased tissues in humans and measured gene expression across each tissues. More details can be found <a href="https://www.gtexportal.org/home/" class="text-decoration-none" target="_blank">here</a>.
+    GTEx is a project that collected samples from 38 normal, non-diseased tissues in humans and measured gene expression across each tissue. More details can be found <a href="https://www.gtexportal.org/home/" class="text-decoration-none" target="_blank">here</a>.
     <h4>TCGA</h4>
     TCGA hosts gene expression data as well as other genomic information such as mutations, copy number variation and methylation for several cancer types in different tissues. More details can be found <a href="https://portal.gdc.cancer.gov/" class="text-decoration-none" target="_blank">here</a>.
     <h4>CCLE</h4>
-    CCLE datasets characterize more than 1500 human cell lines that model several cancer types across a large array of omic layers including copy number variation, mutations, methylation, protein and metabolite levels, alternative splicing, and chromatin marks quantification. More details can be found <a href="https://portals.broadinstitute.org/ccle" class="text-decoration-none" target="_blank">here</a>.
+    CCLE datasets characterize more than 1500 human cell lines that model several cancer types across a large array of omic layers including copy number variation, mutations, methylation, protein and metabolite levels, alternative splicing, and chromatin marks quantification. More details can be found <a href="https://sites.broadinstitute.org/ccle" class="text-decoration-none" target="_blank">here</a>.
     <h4>Connectivity Map</h4>
-    The connectivity map measured the activity of more than 20,000 approved and experimental small molecule compounds in normal and cancerous cell lines. The expression of 987 genes was measured using the L1000 assay and the expression of close to 11,000 genes were inferred from the 1000 genes set. More details can be found <a href="https://clue.io" class="text-decoration-none" target="_blank">here</a>.
+    The connectivity map measured the activity of more than 20,000 approved and experimental small molecule compounds in normal and cancerous cell lines. The expression of 978 genes was measured using the L1000 assay and the expression of close to 11,000 genes was inferred from these 978 genes. More details can be found <a href="https://clue.io" class="text-decoration-none" target="_blank">here</a>.
     
     <br><br>
 
@@ -212,14 +244,15 @@
     <h4>A. Documentation</h4>
     <div class="ml-3">GRAND has an API that allows accessing and filtering the data programmatically to perform large-scale downloads. The full API documentation is available at <a class="text-decoration-none" target="_blank" href="https://grand.networkmedicine.org/redoc/">https://grand.networkmedicine.org/redoc/</a>.
     A web view of the API is also available for <a class="text-decoration-none" target="_blank" href="https://grand.networkmedicine.org/api/v1/cancerapi/">cancer type</a>, <a class="text-decoration-none" target="_blank" href="https://grand.networkmedicine.org/api/v1/geneapi/">genes</a>, <a class="text-decoration-none" target="_blank" href="https://grand.networkmedicine.org/api/v1/tissueapi/">tissues</a>, and <a class="text-decoration-none" target="_blank" href="https://grand.networkmedicine.org/api/v1/drugapi/">drug networks</a>.
+    The two analysis tools can be run through the API as well: <a class="text-decoration-none" href="/analysis/">CLUEreg</a> at <code>/api/v1/cluereg/</code> and the <a class="text-decoration-none" href="/disease/">enrichment analysis</a> at <code>/api/v1/tfenrichment/</code> (see Tutorial 3 below).
     </div><br>
     <h4>B. Tutorial 1</h4>
-    <div class="ml-3">You can access the database programmatically through the API, here we provide an example using the <a target="_blank" style="text-decoration:none" href="https://requests.kennethreitz.org/en/master/">requests</a> library of Python3. Additionally, you need to install the library <a target="_blank" style="text-decoration:none" href="https://docs.aws.amazon.com/cli/latest/userguide/cli-chap-install.html">awscli</a> to download networks through the command line.
+    <div class="ml-3">You can access the database programmatically through the API, here we provide an example using the <a target="_blank" style="text-decoration:none" href="https://requests.readthedocs.io/en/latest/">requests</a> library of Python3.
     <pre><code>
     import requests
     import os      
     </code></pre>
-    We perform a GET operation to access the drugs database but we can also query cancer type, genes, cells, and tissues. We need to make sure the returned status code is 200.
+    We perform a GET operation to access the drugs database but we can also query cancer types, tissues, genes, pathways, and GWAS traits. We need to make sure the returned status code is 200.
     <pre><code>
     response=requests.get('https://grand.networkmedicine.org/api/v1/drugapi/')
     </code>
@@ -230,7 +263,7 @@
     responseFiltered=requests.get('https://grand.networkmedicine.org/api/v1/drugapi/?drug=1-phenylbiguanide')
     </code>
     </pre>
-    To check that the data was collected correclty, we can do the following test.
+    To check that the data was collected correctly, we can do the following test.
     <pre>
     <code>
     if response.status_code == 200:
@@ -238,23 +271,29 @@
     elif response.status_code == 404:
     	print('Not Found.')
     </code></pre>
-    Since the API results are paginated for faster access, the previous command returns the first page with the first 50 drugs. To get the address of the next page, please use the following command:
-    <pre><code>
-    data['next']
-    </code></pre>
     Then, we transform the result data into JSON strings for easier parsing.
     <pre><code>
     data=response.json()
     drugs=data['results']
+    </code></pre>
+    Since the API results are paginated for faster access, the previous command returns the first page with the first 50 drugs. To get the address of the next page, please use the following command:
+    <pre><code>
+    data['next']
     </code></pre>
     We can print the name of the first 50 drugs in the database among other attributes.
     <pre><code>
     for drug in drugs:
     	print(drug['drug'])
     </code></pre>
-    We can also serially download the drug-induced gene regulatory network through awscli library. You can wrap this command into a for loop:
+    Each entry also holds the addresses of the files that can be downloaded: the data the network was built from (<code>expression</code>, <code>motif</code>, and <code>ppi</code>) and, for tissues and cancer types, the network itself (<code>network</code>). For example, we can download the network of the first tissue, a file of about 160 MB, with curl. You can wrap this command into a for loop to download several networks:
     <pre><code>
-    os.system('curl -O ' + drug['network'] + ' .')
+    tissues=requests.get('https://grand.networkmedicine.org/api/v1/tissueapi/').json()['results']
+    os.system('curl -O ' + tissues[0]['network'])
+    </code></pre>
+    Each tissue, cancer type and drug entry also has a <code>label</code> that says what it is, always in the same order: what the network is about, the source of the data, and the tool, for example <code>Colon cancer · TCGA · PANDA (netZooM 0.1)</code>; where two networks would read the same, the label adds what tells them apart, as the release does here. The download links of the network pages show the same label when the pointer is on them, followed by what the file holds and its format.
+    <pre><code>
+    for tissue in tissues:
+    	print(tissue['label'], tissue['network'])
     </code></pre>
     </p>
     </div>
@@ -263,7 +302,54 @@
     A closer look at the LCL cell line entry shows that the network has been reconstructed using the tool PANDA, as implemented in <a target="_blank" style="text-decoration:none" href='http://netzoo.github.io'>netZooM</a> version 0.1. PANDA takes as input, a PPI network,
     gene expression data, and TF DNA binding motif data. These priors are provided along with the network. Since the network has been reconstructed in MATLAB, the following MATLAB tutorial goes through all the steps of downloading
     the priors through programmatic access and the reconstruction of the network: <a target="_blank" style="text-decoration:none"  href='https://github.com/netZoo/netZooM/tree/devel/tutorials/grand_db'>Using GRAND database's API for reproducible network reconstruction</a>.</div>
-    The code is provided using <button type="button" class="btn btn-outline-danger">Code</button> button. For networks generated using MATLAB, the .m script can be downloaded, however, for open-source languages (R and Python), the code is provided as Jupyter notebooks hosted on a cloud server called <a target="_blank" style="text-decoration:none" href="http://netbooks.networkmedicine.org">netbooks</a>.
+    The code is provided using <button type="button" class="btn btn-outline-danger">Code</button> button. For networks generated using MATLAB, the .m script can be downloaded, however, for open-source languages (R and Python), the code is provided as Jupyter notebooks hosted on a cloud server called <a target="_blank" style="text-decoration:none" href="https://netbooks.networkmedicine.org">netbooks</a>.
+    <br><br>
+    <h4>D. Tutorial 3</h4>
+    <div class="ml-3">The two analysis tools of GRAND, <a class="text-decoration-none" href="/analysis/">CLUEreg</a> and the <a class="text-decoration-none" href="/disease/">enrichment analysis</a>, can be run through the API, for example to analyze many lists in a row. The answer is returned as JSON and holds the tables of the result pages. All the parameters and the fields of the answer are described in the <a target="_blank" style="text-decoration:none" href='https://grand.networkmedicine.org/redoc/'>documentation page</a>.
+    <br><br>
+    To find the compounds that reverse a regulatory profile with CLUEreg, we send the high-targeted TFs in <code>up</code> and the low-targeted TFs in <code>down</code>. For lists of genes, we set <code>targeting</code> to <code>'gene'</code>.
+    <pre><code>
+    import requests
+    query = {'targeting': 'tf',
+             'up':   ['AHR', 'AIRE', 'ALX1', 'ALX4', 'AR', 'ARID2', 'ARID3A', 'ARID5B'],
+             'down': ['MEIS2', 'MEOX1', 'MESP1', 'MGA', 'MITF', 'MIXL1', 'MLX', 'MLXIPL'],
+             'n': 20}
+    response = requests.post('https://grand.networkmedicine.org/api/v1/cluereg/', json=query)
+    result   = response.json()
+    </code></pre>
+    The compounds whose profile is the opposite of the query are in <code>result['reverse']</code> and the compounds whose profile resembles it are in <code>result['similar']</code>, each with its overlap, cosine similarity, p-value, q-value and tau, as on the result pages.
+    <pre><code>
+    for compound in result['reverse']:
+    	print(compound['compound'], compound['overlap'], compound['cosine'], compound['p_value'])
+    </code></pre>
+    <code>result['query']</code> tells how many of the names that were sent are in the database.
+    <br><br>
+    To score a compound of our own against the same profile (see <a class="text-decoration-none" href="#owncompound">Scoring a compound of your own</a>), we add its high-targeted TFs in <code>own_up</code> and its low-targeted TFs in <code>own_down</code>.
+    <pre><code>
+    query['own_up']   = ['MEIS2', 'MEOX1', 'MGA', 'MITF', 'ESR1', 'GATA3']
+    query['own_down'] = ['AHR', 'ALX1', 'AR', 'ARID3A', 'FOXA1', 'SOX2']
+    query['own_name'] = 'my compound'
+    result = requests.post('https://grand.networkmedicine.org/api/v1/cluereg/', json=query).json()
+    mine   = result['own_compound']
+    print(mine['overlap'], mine['cosine'], mine['reverse']['p_value'], mine['reverse']['tau'], mine['reverse']['rank'])
+    </code></pre>
+    <code>mine['reverse']</code> tests whether the compound reverses the profile and <code>mine['similar']</code> whether it resembles it. The enrichment analysis takes a list of TFs.
+    <pre><code>
+    query    = {'tfs': ['MAX', 'MYC', 'MYOD1', 'CLOCK', 'NEUROD1', 'TCF3', 'IRF4', 'IRF8']}
+    response = requests.post('https://grand.networkmedicine.org/api/v1/tfenrichment/', json=query)
+    result   = response.json()
+    </code></pre>
+    The answer has four tables, <code>gwas</code>, <code>phenotypes</code>, <code>tissue_expression</code> and <code>tissue_targeting</code>, each with the smallest p-value first.
+    <pre><code>
+    for row in result['gwas'][:10]:
+    	print(row['trait'], row['intersect'], row['tfs'], row['p_value'], row['q_value'])
+    </code></pre>
+    A short query can also be sent from the command line.
+    <pre><code>
+    curl "https://grand.networkmedicine.org/api/v1/tfenrichment/?tfs=MAX,MYC,MYOD1"
+    </code></pre>
+    If a request cannot be answered, the status code is 400 and <code>response.json()['detail']</code> says why. These two tools accept 30 requests a minute from one address; beyond that, the status code is 429.
+    </div>
 
     <br><br>
 
@@ -277,8 +363,8 @@
 {% endblock content %}
 
 {% block scripts %}
-<script src="{% static 'js/highAnnoChart.js' %}"></script>
-<script> var dataurl = "{% static 'js/annoChart.csv' %}";</script>
+<script src="{% static 'js/highAnnoChart.js' %}?v=2"></script>
+<script> var dataurl = "{% static 'js/publicationNetworks.csv' %}?v=1";</script>
 
 <script>
   var data2=JSON.parse("{{data|escapejs}}");

@@ -55,3 +55,8 @@
 .changelog a { display: inline-block; min-width: 3.6rem; text-decoration: none; font-weight: 600; }
 /* Keep data-source links clickable above the card-wide stretched link. */
 .resource-card .card-text a { position: relative; z-index: 2; }
+
+/* Small molecules page: the scatter plot takes about a third of the screen's height, whatever its width,
+   so that the table under it starts on the first screen */
+.drug-plot { position: relative; height: clamp(200px, 30vh, 300px); margin-top: .75rem; }
+.drug-plot-note { color: #333; font-size: 12px; padding: .35em 2em 0; margin-bottom: .75rem; }

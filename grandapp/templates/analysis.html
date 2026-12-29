@@ -10,9 +10,9 @@
             <h1 class="h3 mb-1">CLUEreg</h1>
             <p class="text-muted mb-0">Find small molecules that reverse or enhance a gene or TF regulatory profile.</p>
           </div>
-          <div class="usage-stat" title="Gene sets submitted to CLUEreg and to the enrichment analysis tool">
+          <div class="usage-stat" title="Gene sets submitted to CLUEreg and to the enrichment analysis, counted together">
             <span class="usage-stat__value">{{ analyses_count|intcomma }}</span>
-            <span class="usage-stat__label">gene sets analyzed so far</span>
+            <span class="usage-stat__label">gene sets analyzed with CLUEreg and the <a href="{% url 'disease' %}">enrichment analysis</a></span>
           </div>
         </div>
         <div class="form-area">
@@ -46,6 +46,20 @@
                    </div>
                    <div data-step="2" data-intro="Then a list of low-targeted genes or TFs." class="form-group">
                         {% render_field geneform.contentdown class="form-control" placeholder="Low-targeted genes/TFs" %}
+                   </div>
+                   <div class="mt-3">
+                     <a class="text-decoration-none" data-bs-toggle="collapse" href="#ownbox" role="button" aria-expanded="{% if geneform.ownup.value or geneform.owndown.value %}true{% else %}false{% endif %}" aria-controls="ownbox"><i class="fa fa-plus-circle" aria-hidden="true"></i> Score a compound of your own (optional)</a>
+                     <div class="collapse{% if geneform.ownup.value or geneform.owndown.value %} show{% endif %}" id="ownbox">
+                       <p class="small mt-2 mb-2" align="justify">If you have the targeting profile of a compound that is not in the database, enter it here, in the same format. It is compared with the lists above as the compounds of the database are, and the result page gives its overlap, cosine, P-value, Q-value, Tau and rank among them.
+                         <a href="/help/#owncompound" class="text-decoration-none" target="_blank">How to make a profile</a> &middot; <a href="#" class="text-decoration-none" onclick="return setOwn()">Example</a></p>
+                       {% render_field geneform.ownname class="form-control form-control-sm mb-2" placeholder="Name of your compound (optional)" %}
+                       <div class="form-group mb-2">
+                         {% render_field geneform.ownup class="form-control" placeholder="High-targeted genes/TFs of your compound" %}
+                       </div>
+                       <div class="form-group">
+                         {% render_field geneform.owndown class="form-control" placeholder="Low-targeted genes/TFs of your compound" %}
+                       </div>
+                     </div>
                    </div>
                    <br>
                    <div class="form-actions button-box">
@@ -106,6 +120,7 @@
         	   <p align="justify">Using <a href="https://netzoo.github.io/zooanimals/panda/" style="text-decoration: none;" target="_blank">PANDA</a> to infer gene regulatory networks from the <a href="http://clue.io" style="text-decoration: none;" target="_blank">CLUE</a> gene expression collection, we reconstructed TF-gene bipartite regulatory network and computed differential targeting scores for 19,789 small molecules to derive the drug-induced up-targeted and down-targeted 
                    genes among <a href="https://grand.networkmedicine.org/genes/" style="text-decoration: none;" target="_blank">12,328 genes</a> considered in CLUE. Similarly, TF targeting of genes can be used as a surrograte for drug activity. We computed targeting scores of  644 TFs from <a href="/drugs" target="_blank" style="text-decoration: none;"> PANDA drug networks</a> as the weighted outdegree for each TF.</p>
                     <p align="justify">To query signatures based on gene expression rather than targeting, see the following tools: <a href="https://clue.io" target="_blank" style="text-decoration: none;">CLUE</a>, <a target="_blank" href="http://amp.pharm.mssm.edu/L1000FWD/" style="text-decoration: none;">L1000 Fireworks</a>, <a target="_blank" href="https://amp.pharm.mssm.edu/L1000CDS2/#/index" style="text-decoration: none;">L1000 CDS2</a>, and <a target="_blank" href="http://www.maayanlab.net/LINCS/LCB/#.XYO9d5NKi_U" style="text-decoration: none;">L1000 Canvas Browser</a>.<br><br>
+                   CLUEreg can also be run from a script, through the <a href="/help/#api" style="text-decoration: none;">API</a>.<br><br>
                    </p>
                    </p>
                    </div>
@@ -139,6 +154,23 @@
     document.getElementById("tfgene_1").checked=true;
     document.getElementById("contentup").value='AHR\nAIRE\nALX1\nALX4\nAR\nARID2\nARID3A\nARID5B\nARNT\nCREM\nCTCF\nCUX1\nDBP\nDBX2\nDDIT3\nDLX1\nDLX3\nFOXF2\nFOXH1\nNEUROD2\nNR2F1\nNR2F2\nNR2F6\nNR3C1\nNR4A3\nNR5A1\nNR5A2\nFOXI1\nFOXJ3\nFOXK1\nHOXC6\nHOXD10\nPOU5F1B\nPOU6F1\nPURA\nRARA\nRARB\nRARG\nRAX\nRAX2\nRBPJ\nREL\nRORC\nRREB1\nRUNX1\nRUNX2\nRXRA\nRXRB\nSMAD5\nSMARCC1';
     document.getElementById("contentdown").value='MEIS2\nMEOX1\nMESP1\nMGA\nMITF\nMIXL1\nMLX\nMLXIPL\nMNT\nMYC\nMYF5\nMYF6\nMYOD1\nMYOG\nMYPOP\nMZF1\nNAIF1\nNANOG\nNEUROD1\nFOXL1\nFOXO1\nHOXB6\nHOXC10\nNR6A1\nPBX3\nPDX1\nPGR\nPHOX2A\nPITX2\nPKNOX1\nPLAG1\nPOU6F2\nPPARA\nPPARG\nPRDM1\nPRDM4\nPRKRIR\nPROP1\nPROX1\nPTF1A\nRXRG\nSCRT1\nSCRT2\nSHOX\nSHOX2\nSIX3\nSMAD1\nSMAD2\nSMAD3\nAHR\n';
+  }
+  // An invented compound for each example: it moves a few of the example's names the other way.
+  function setOwn() {
+    var genes = document.getElementById("tfgene_0").checked;
+    if (document.getElementById("contentup").value.trim() == '' && document.getElementById("contentdown").value.trim() == '') {
+      if (genes) { setImage(); } else { setImage2(); }
+    }
+    if (!genes) { document.getElementById("tfgene_1").checked=true; }
+    document.getElementById("ownname").value='Example compound';
+    if (genes) {
+      document.getElementById("ownup").value='ENSG00000011083\nENSG00000014123\nENSG00000025708\nENSG00000036549\nENSG00000067057\nENSG00000082556\nENSG00000087095\nENSG00000091583\nENSG00000091831\nENSG00000100116\nENSG00000101076\nENSG00000103199\nENSG00000104643\nENSG00000106278\nENSG00000108960\nENSG00000109079\nENSG00000110934\nENSG00000111711\nENSG00000112146\nENSG00000115850\nENSG00000116132\nENSG00000116254\nENSG00000121769\nENSG00000124207\nENSG00000124422\nENSG00000124562\nENSG00000130427\nENSG00000133740\nENSG00000133789\nENSG00000136243\nENSG00000136878\nENSG00000137764\nENSG00000138755\nENSG00000140859\nENSG00000141510\nENSG00000141582\nENSG00000141837\nENSG00000145244\nENSG00000146477\nENSG00000155959\nENSG00000160349\nENSG00000161013\nENSG00000164086\nENSG00000166126\nENSG00000170145\nENSG00000170498\nENSG00000170965\nENSG00000171791\nENSG00000171843\nENSG00000174748\nENSG00000176371\nENSG00000178607\nENSG00000179909\nENSG00000188486\nENSG00000196865\nENSG00000198758\nENSG00000236761\nENSG00000265491\nENSG00000277078\nENSG00000284548';
+      document.getElementById("owndown").value='ENSG00000006282\nENSG00000009724\nENSG00000009780\nENSG00000034971\nENSG00000040275\nENSG00000063245\nENSG00000064270\nENSG00000067955\nENSG00000068366\nENSG00000068697\nENSG00000070756\nENSG00000071794\nENSG00000074771\nENSG00000075275\nENSG00000075975\nENSG00000082996\nENSG00000084072\nENSG00000101216\nENSG00000101557\nENSG00000103363\nENSG00000103534\nENSG00000105875\nENSG00000107443\nENSG00000110944\nENSG00000114737\nENSG00000115091\nENSG00000115548\nENSG00000115942\nENSG00000115970\nENSG00000116337\nENSG00000119231\nENSG00000121579\nENSG00000124523\nENSG00000125931\nENSG00000128242\nENSG00000129595\nENSG00000131626\nENSG00000134827\nENSG00000145386\nENSG00000145545\nENSG00000146457\nENSG00000149091\nENSG00000150630\nENSG00000151846\nENSG00000156510\nENSG00000158125\nENSG00000161970\nENSG00000165646\nENSG00000166411\nENSG00000166851\nENSG00000169221\nENSG00000172367\nENSG00000174827\nENSG00000177479\nENSG00000179454\nENSG00000196914\nENSG00000197406\nENSG00000198597\nENSG00000198650\nENSG00000254901';
+    } else {
+      document.getElementById("ownup").value='BARHL2\nCIC\nENO1\nERF\nGATA1\nGLIS3\nHLX\nHMBOX1\nHMX2\nNFKB2\nPITX2\nPKNOX1\nPPARA\nPRDM4\nPROP1\nSOX4\nTET1\nTFCP2\nVAX2\nZNF219';
+      document.getElementById("owndown").value='ALX4\nAR\nARID2\nASCL1\nCBFB\nDBX2\nELK4\nEMX2\nHOXB13\nKDM2B\nKLF4\nMXI1\nNFYA\nONECUT1\nPURA\nSTAT4\nTFCP2L1\nTP73\nVENTX\nZNF263';
+    }
+    return false;
   }
 </script> 
 

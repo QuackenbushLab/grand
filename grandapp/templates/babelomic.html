@@ -1,19 +1,52 @@
 {% extends "base.html" %}
-{% load static widget_tweaks %}
+{% load static widget_tweaks humanize %}
 
 {% block title %}CCLE map | GRAND{% endblock %}
 
 {% block content %}
+{% include 'partials/problem.html' %}
+{% if search %}
+{# What the map holds for the names searched for #}
+<div class="container alert alert-info alert-dismissible fade show mt-3" role="alert" id="searchresult">
+  <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+  <ul class="mb-2">
+    {% for name in search.names %}
+    <li><strong>{{ name.name }}</strong>:
+      {% if name.edges %}{{ name.edges }} edge{{ name.edges|pluralize }} in the map
+      ({% for layer in name.layers %}{{ layer.layer }} {{ layer.edges }}{% if not forloop.last %}, {% endif %}{% endfor %})
+      {% else %}not in the map{% if name.close %} (in the map: {{ name.close|join:", " }}){% endif %}{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="mb-1">{{ search.told }}</p>
+  {% if search.missing %}<p class="mb-1"><small>The map keeps the 2,000 largest and the 2,000 smallest partial correlations of each pair of layers, so many genes have no edge in it.</small></p>{% endif %}
+  {% if search.left %}<p class="mb-1"><small>Only the first {{ search.most }} names were searched ({{ search.left }} left out).</small></p>{% endif %}
+</div>
+{% endif %}
 <div class='container pt-3 pb-4'>
     <div class="card text-center">
         <div class="card-header">
             <h4 class="text-center">CCLE map: Multi-tiered genotype-to-phenotype network</h4>
+            <p class="mb-0 text-muted" id="mapversion"><small>Map version: {{ map.built }}, built with <a href="{{ map.toolLink }}" style="text-decoration: none" target="_blank">{{ map.tool }}</a>{% if map.edges %} &middot; {{ map.edges|intcomma }} edges between {{ map.nodes|intcomma }} nodes{% endif %}</small></p>
         </div>
         <div class="tab-content" id="myTabContent">
             <div class="tab-pane fade show active" id="network" role="tabpanel" aria-labelledby="home-tab">
                 <div class='container'>
                   <div class="row">
                     <div class="col-2 border border-secondary">
+                      <form action="{% url 'babelomic' %}" role="form" method="post">
+                      {% csrf_token %}
+                      <h5><span class="badge bg-secondary">Search</span></h5>
+                      <div class="mb-3">
+                        <label for="{{ netform.genes.id_for_label }}" class="form-label"><a href="#"
+                            data-bs-toggle="popover"
+                            data-bs-animation="false"
+                            data-bs-placement="top"
+                            data-bs-html="true"
+                            data-bs-content="Keeps the edges of these genes: those of their nodes in the copy number, methylation, expression, protein and dependency layers. The options below then choose among these edges. Separate several genes with commas. miRNAs, histone marks, metabolites and drugs can be searched by their name too. Leave empty to draw from the whole map.">
+                          Genes</a></label>
+                        {{ netform.genes }}
+                      </div>
                       <h5><span class="badge bg-secondary">Edges</span></h5>
                       <div>
                         <label for="myEdge" class="form-label">Number of <a href="#"
@@ -21,10 +54,8 @@
                             data-bs-animation="false"
                             data-bs-placement="top"
                             data-bs-html="true"
-                            data-bs-content="Selects largest/smallest partial correlations">
+                            data-bs-content="Selects largest/smallest partial correlations. Edges of different pairs of layers are compared by their score.">
                           edges</a></label>
-                        <form action="{% url 'babelomic' %}" role="form" method="post">
-                          {% csrf_token %}
                           {{ netform.nedges }}
                           <p>Value: <span id="demo2"></span></p>
                           <div class="form-group">
@@ -86,7 +117,7 @@
                                         data-bs-animation="false"
                                         data-bs-placement="top"
                                         data-bs-html="true"
-                                        data-bs-content="Starting from the selected layer, the largest/smallest edges are selected then the target nodes in the next layer are identified. From these nodes, the largest/smallest egdges are selected until the final layer is reached.">
+                                        data-bs-content="Starting from the selected layer, the largest/smallest edges are selected then the target nodes in the next layer are identified. From these nodes, the largest/smallest edges are selected until the final layer is reached.">
                                         connex graph</a></small>
                                 </div>
                             </div>
@@ -108,11 +139,11 @@
                             Submit</button>
                             </div>
                         </div>
-                        </form>
+                      </div>
+                      </form>
                         <br>
                         <br>
                         <p id="selection"></p>
-                      </div>
                     </div>
                     
                     <div class="col-10 border border-secondary padding-0">
@@ -136,14 +167,48 @@
                     </div>
                   </div>
                 </div>
+                {% if rows %}
+                <div class="card mx-3 mt-3">
+                  <div class="card-header">Edges drawn</div>
+                  <div class="container col-10 mt-3 pb-3">
+                    <table id="maptable" class="table table-hover table-sm" style="width: 100%">
+                      <thead>
+                        <tr>
+                          <th scope="col">Source layer</th>
+                          <th scope="col">Source</th>
+                          <th scope="col">Target layer</th>
+                          <th scope="col">Target</th>
+                          <th scope="col">Partial correlation</th>
+                          {% if rows.0.score is not None %}<th scope="col">Score</th>{% endif %}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {% for row in rows %}
+                        <tr>
+                          <td>{{ row.sourcelayer }}</td>
+                          <td>{{ row.source }}</td>
+                          <td>{{ row.targetlayer }}</td>
+                          <td>{{ row.target }}</td>
+                          <td data-order="{{ row.value|stringformat:'.6e' }}">{{ row.value|stringformat:'.6g' }}</td>
+                          {% if row.score is not None %}<td data-order="{{ row.score|stringformat:'.6e' }}">{{ row.score|stringformat:'.3g' }}</td>{% endif %}
+                        </tr>
+                        {% endfor %}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+                {% endif %}
                     <div class="card-body">
                     <h5 class="card-title">Building a genotype-to-phenotype map</h5>
-                    <p class="card-text">CCLE map is a genotype-to-phenotype network that connects mutliple layers of omic networks.
-                    The network was built using data from the <a href="https://portals.broadinstitute.org/ccle" style="text-decoration: none" target="_blank">CCLE</a>, <a href="https://depmap.org/portal/" style="text-decoration: none" target="_blank">DepMap</a>, project <a href="https://ocg.cancer.gov/node/1071" style="text-decoration: none" target="_blank">ACHILLES</a>,and <a href="https://www.theprismlab.org/" style="text-decoration: none" target="_blank">PRISM</a> projects that characterized several omic layers in more than 1700 cancer cell lines.
-                    Connecting the components of the network using Pearson Correlation Coefficient can result in spurious correlations that are not biologically meaningful. Approaches such Gaussian Graphical Models (GGMs) compute partial correlations
+                    <p class="card-text">CCLE map is a genotype-to-phenotype network that connects multiple layers of omic networks.
+                    The network was built using data from the <a href="https://sites.broadinstitute.org/ccle" style="text-decoration: none" target="_blank">CCLE</a>, <a href="https://depmap.org/portal/" style="text-decoration: none" target="_blank">DepMap</a>, project <a href="https://ocg.cancer.gov/node/1071" style="text-decoration: none" target="_blank">ACHILLES</a>, and <a href="https://www.theprismlab.org/" style="text-decoration: none" target="_blank">PRISM</a> projects that characterized several omic layers in more than 1700 cancer cell lines.
+                    Connecting the components of the network using Pearson Correlation Coefficient can result in spurious correlations that are not biologically meaningful. Approaches such as Gaussian Graphical Models (GGMs) compute partial correlations
                     to find direct regulatory interactions by conditioning the associations on all other variables of the system. In particular, computing partial correlations between two omic layers that have different structure can bias the estimation towards one or the other.
                     Therefore, we built a multi-tiered genotype to phenotype map as a hypothesis generation tool using a novel method called DRAGON, that estimates partial correlations using a <a href="https://www.sciencedirect.com/science/article/abs/pii/S187493991930224X" style="text-decoration: none" target="_blank">covariance shrinkage approach</a> that allows to take into account disparate data structures in multi-omic data. 
-                    CCLE map provides a data-driven resource that connects genotype to cellular pheontypes to mine biological associations in cancer cell lines. </p>
+                    CCLE map provides a data-driven resource that connects genotype to cellular phenotypes to mine biological associations in cancer cell lines.
+                    For each pair of layers that it connects, the map keeps the 2,000 largest and the 2,000 smallest partial correlations.
+                    In the six pairs that involve methylation, miRNA or protein levels, a measurement is left out when it is missing in more than half of the cell lines or has the same value in more than 95% of them.
+                    Partial correlations of two pairs of layers are not on the same scale, so each edge also has a score: its partial correlation divided by the standard deviation of all the partial correlations between its two layers. Edges are compared, and drawn, by this score. </p>
                     </div>
             </div>
 
@@ -163,7 +228,7 @@
       <div class="modal-body">
         <p style="text-align:left">After submitting network preferences, a configuration panel will appear at the bottom to allow to modify a large set of
           network properties dynamically. To export the network, you can right-click the canvas and save as png.</p>
-          <p style="text-align:left">Edge weights are partial correlation between two species. Positive edge weights are colored in green, negative edge weights are colored in red.</p>
+          <p style="text-align:left">Edge weights are partial correlation between two species, and the width of an edge follows its score. Positive edge weights are colored in green, negative edge weights are colored in red.</p>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
@@ -202,7 +267,6 @@
         document.getElementById('id_allay').disabled  = this.checked;
         document.getElementById('id_cnv').disabled    = this.checked;
         document.getElementById('id_hm').disabled     = this.checked;
-        document.getElementById('id_dep').disabled    = this.checked;
     };
   }else if(document.getElementById('id_agg')==null){
     document.getElementById('agg').onchange = function() {
@@ -213,7 +277,6 @@
         document.getElementById('allay').disabled  = this.checked;
         document.getElementById('cnv').disabled    = this.checked;
         document.getElementById('hm').disabled     = this.checked;
-        document.getElementById('dep').disabled    = this.checked;
     };
   }
 
@@ -226,7 +289,6 @@
         document.getElementById('id_agg').disabled   = this.checked;
         document.getElementById('id_cnv').checked    = this.checked;
         document.getElementById('id_hm').checked     = this.checked;
-        document.getElementById('id_dep').checked     = this.checked;
     };
   }else if(document.getElementById('id_allay')==null){
     document.getElementById('allay').onchange = function() {
@@ -237,7 +299,6 @@
         document.getElementById('agg').disabled   = this.checked;
         document.getElementById('cnv').checked    = this.checked;
         document.getElementById('hm').checked    = this.checked;
-        document.getElementById('dep').checked    = this.checked;
     };
   }
 
@@ -251,7 +312,6 @@
         document.getElementById('id_allay').disabled  = this.checked;
         document.getElementById('id_cnv').disabled    = this.checked;
         document.getElementById('id_hm').disabled    = this.checked;
-        document.getElementById('id_dep').disabled    = this.checked;
     };
   }else if(document.getElementById('id_gp')==null){
     document.getElementById('gp').onchange = function() {
@@ -263,12 +323,27 @@
         document.getElementById('allay').disabled  = this.checked;
         document.getElementById('cnv').disabled    = this.checked;
         document.getElementById('hm').disabled    = this.checked;
-        document.getElementById('dep').disabled    = this.checked;
     };
   }
 
 
 });
   </script>
-<script src="{% static 'js/networksaggBabel.js' %}"></script>
+<script src="{% static 'js/networksaggBabel.js' %}?v=2"></script>
+{% if rows %}
+<script src="https://cdn.datatables.net/buttons/1.5.6/js/dataTables.buttons.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/1.5.6/js/buttons.html5.min.js"></script>
+<script>
+  $(document).ready(function() {
+    // The rows come with the strongest edge first.
+    $('#maptable').DataTable({
+      "order": [],
+      buttons: ['copy', 'csv'],
+      "dom": "B" + "<'row'<'col-sm-12 col-md-6'l><'col-sm-12 col-md-5'f>>" +
+             "<'row'<'col-sm-12'tr>>" +
+             "<'row'<'col-sm-12 col-md-5'i><'col-sm-12 col-md-7'p>>",
+    });
+  });
+</script>
+{% endif %}
 {% endblock scripts %}

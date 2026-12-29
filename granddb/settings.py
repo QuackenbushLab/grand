@@ -134,7 +134,7 @@ TIME_ZONE = 'UTC'
 
 USE_I18N = True
 
-USE_L10N = True
+USE_L10N = True  # only read by Django < 5.0; localization is always on since 5.0
 
 USE_TZ = True
 
@@ -148,6 +148,11 @@ STATICFILES_DIRS = [
 	os.path.join(BASE_DIR, 'static')
 ]
 #STATIC_ROOT=os.path.join(BASE_DIR, 'static')
+
+# Since Django 4.0, a POST is rejected unless its Origin header matches the scheme and host Django sees.
+# Behind nginx, Django sees https only through the X-Forwarded-Proto header (sent by nginx's
+# proxy_params, trusted by gunicorn on a unix socket); listing the origins keeps forms working without it.
+CSRF_TRUSTED_ORIGINS = ['https://grand.networkmedicine.org', 'https://www.grand.networkmedicine.org']
 
 EMAIL_BACKEND       = 'django.core.mail.backends.smtp.EmailBackend'
 EMAIL_USE_TLS       = True
@@ -165,16 +170,51 @@ REST_FRAMEWORK = {
     ),
     'DEFAULT_PAGINATION_CLASS': 'rest_framework_datatables.pagination.DatatablesPageNumberPagination',
     'PAGE_SIZE': 50,
+    # nginx is the one proxy in front of the site: a client's address is the last one in
+    # X-Forwarded-For, which nginx appends.  Used to count requests per address (below).
+    'NUM_PROXIES': 1,
 }
+
+# Requests one address may send to the analysis endpoints of the API (/api/v1/cluereg/ and
+# /api/v1/tfenrichment/), which compute an answer for each request.
+GRAND_ANALYSIS_API_RATE = '30/min'
+
+# Networks visitors upload ("Upload your network", grandapp/uploads.py): how many days one is kept
+# and how much room the uploads may take together.  0 switches a limit off.
+GRAND_UPLOAD_DAYS = 30
+GRAND_UPLOAD_MAX_GB = 20
+
+# Copies of the bucket's networks kept on the server once a page has drawn them
+# (grandapp/netcache.py): where, and how much room they may take; the copies used longest ago make
+# room for new ones.  The 64 networks of "Network comparison" take about 10 GB.  None switches the
+# copies off.
+GRAND_NETWORK_CACHE = os.path.join(BASE_DIR, 'cache', 'networks')
+GRAND_NETWORK_CACHE_GB = 25
+
+# The gene symbols mygene.info gave for the genes of the drawings (grandapp/genenames.py): the file
+# they are kept in, and for how many days an answer stands before its name is asked again.  None
+# switches the file off, and every drawing asks mygene.info.
+GRAND_GENE_NAMES = os.path.join(BASE_DIR, 'cache', 'gene_symbols.npz')
+GRAND_GENE_NAMES_DAYS = 30
+
+# drf-yasg: schema renderers use format names without a leading dot (the site only uses
+# /swagger/ and /redoc/, which are unaffected).
+SWAGGER_USE_COMPAT_RENDERERS = False
 
 # Release shown on the home page, in the footer and in the changelog.
 # Bump both when deploying a new version (and tag the commit on GitHub).
-GRAND_VERSION = '1.8.0'
-GRAND_LAST_UPDATE = datetime.date(2026, 12, 17)
+GRAND_VERSION = '1.8.5'
+GRAND_LAST_UPDATE = datetime.date(2026, 12, 28)
 
 # Optional notice shown above the navigation bar on every page; set to None to hide it.
+# Its date is shown as "Last update", like the one of the home page: the two are the same date.
 SITE_NOTICE = {
     'title': 'GRAND is active again:',
     'text': 'the data migration is complete.',
-    'date': datetime.date(2026, 12, 17),
+    'date': GRAND_LAST_UPDATE,
 }
+
+# Per-server settings that are not tracked by git: granddb/local_settings.py can override
+# DEBUG and ALLOWED_HOSTS (production: DEBUG = False and the site's host names).
+DEBUG = getattr(local_settings, 'DEBUG', DEBUG)
+ALLOWED_HOSTS = getattr(local_settings, 'ALLOWED_HOSTS', ALLOWED_HOSTS)

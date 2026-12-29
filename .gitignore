@@ -1,6 +1,7 @@
 *.DS_Store
 *.RData
 *.csv
+!static/js/publicationNetworks.csv
 *.sqlite3
 /granddb/local_settings.py
 *.pyc
@@ -15,3 +16,6 @@ melanoma/
 /granddb/test_settings.py
 db_scratch.sqlite3
 stats_scratch.sqlite3
+*.aliases.json
+/media
+/cache
