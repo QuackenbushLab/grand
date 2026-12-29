@@ -21,17 +21,18 @@ download where the ETag could not be recomputed. The tables of the next section 
 | GTEx LIONESS, 29 tissue tables | one `<tissue>.RData` per tissue, the full-precision networks of the study of sex differences across tissues; lab storage, not public | R, `tissues/convertLionessRdata.r` | two tissues (297 samples): identical |
 | GTEx LIONESS, 8,279 sample files | the tissue tables | Python, `tissues/generateSingleSample.py` | samples of two tissues identical |
 | the 193 GTEx pancreas sample files | `pancreas.RData` of the 4-decimal export of the 38 tissues; lab storage, archived (Glacier Deep Archive, hours to retrieve) | R, `tissues/convertLionessRdata.r`, last block | 193 of 193 identical |
-| GTEx BONOBO, 653 thyroid networks | lab storage, 376 of the 653 archived | Python, `tissues/convertBonoboThyroid.py` | one network identical |
+| GTEx BONOBO, 653 thyroid networks | lab storage, 376 of the 653 archived; or the expression, priors and PPI of the bucket | Python, `tissues/convertBonoboThyroid.py`; from the public inputs, `tissues/reproduceBonoboThyroid.py` | one network identical; from the public inputs see "The scripts behind the Code buttons" |
 | Colon cancer, PANDA and LIONESS | the two tables of all samples, in the bucket | Python, `cancer/ColontcgaGEOSamples.py` | aggregates and six samples identical |
 | Glioblastoma LIONESS, 3 data sets | `data/net_{ggn,tcga1,tcga2}.RData` of the bucket | R, `cancer/glioblastoma.r` | 70 of 70, and six samples of the two TCGA sets, identical |
 | Glioblastoma PANDA, 3 networks | motif, PPI and expression of each data set, in the bucket | MATLAB: netZooM 0.1 `panda_run`, then `cancer/convertgbm.m` | in MATLAB R2024b: the three networks come out the same to 10 decimals, the three expression files byte for byte |
 | Pancreatic cancer LIONESS, 150 samples | `data/lioness_pdac.RData` of the bucket | R, `cancer/pancreas_cancer.r` | 151 of 151 identical |
-| Breast cancer BONOBO miRNA | lab storage | Python, `cancer/bonobo/` | identical |
-| OTTER: breast, cervix, liver | motif, PPI and expression of each tissue, in the bucket | MATLAB: netZooM 0.5.2 `otter` (the site said 0.5.1 until migration 0277); the networks served were computed by the authors of OTTER and labelled by `cancer/otter/` | in MATLAB R2024b, netZooM 0.5.2: liver and breast come out the same to rounding; cervix does not (half of its values within 0.05 %, 63 % within 0.1 %, correlation 0.985) |
+| Breast cancer BONOBO miRNA | lab storage; or the expression table of the bucket | Python, `cancer/bonobo/`; from the expression table, `cancer/bonobo/reproduceBonoboBreast.py` | identical; from the expression table see "The scripts behind the Code buttons" |
+| OTTER: breast, cervix, liver | motif, PPI and expression of each tissue, in the bucket | MATLAB: netZooM 0.5.2 `otter` (the site said 0.5.1 until migration 0277); the networks served were computed by the authors of OTTER and labelled by `cancer/otter/` | in MATLAB R2024b, netZooM 0.5.2: liver and breast come out the same to rounding; cervix does for 29,732 of its 30,119 genes and does not for the 384 genes without an edge in the prior, 3 genes with a few, and the 56 TFs without a target (over all edges: half of the values within 0.05 %, 63 % within 0.1 %, correlation 0.985) |
 | TCGA 2024, ten sets, and their ten aggregates | built with [tcga-data-nf](https://github.com/QuackenbushLab/tcga-data-nf) | not here | no |
-| `cancer/aggnets/`, 27 aggregate networks of 2021 | not recorded | not here | no |
+| `cancer/aggnets/`, 26 aggregate TCGA networks of April 2021 | the expression of each cancer type (`cancer/aggnets/expression/expression_tcga_<CODE>.txt`) and the motif and PPI of the tissues, in the bucket | R: netZooR 0.9, `panda(motif, exp, ppi, mode="intersection")`; the steps are the notebook [tcga_networks](https://github.com/netZoo/netbooks/blob/main/netbooks/netZooR/tcga_networks.ipynb) | not run again; the 26 networks and the 26 expression files are, by size and ETag, those of the folder of that run (lab storage, not public) |
 | CCLE, 1,376 cell lines | expression, motif and PPI, in the bucket (`cells/expression/CCLE_expression_withinSample.csv`, `cells/motif/regMatCont2ProcessedEdges.csv`, `optPANDA/ppi/ppi_complete.txt`) | MATLAB: netZooM `panda_run`, `lioness_run`; the calls are in `cells/scripts/reproduceccleNetwork.m` of the bucket | in MATLAB R2024b, netZooM 0.5.3: the first two cell lines come out the same to 9 decimals |
-| EGRET: LCL, iPSC, cardiomyocytes | genotypes, eQTL, motif, PPI and expression, in the bucket | not here (netZooR EGRET, by the authors of the method) | no |
+| EGRET: LCL, iPSC, cardiomyocytes | genotypes, eQTL, motif, PPI and expression, in the bucket (the QBiC table of LCL is not) | R, `cells/reproduceEgretBanovich.R` | iPSC: the PANDA network and one EGRET network come out the same to 12 decimals; LCL: the PANDA network does; the others not run |
+| EGRET: GM12878, K562 | genotype of each cell line, eQTL, QBiC table, motif, PPI and expression, in the bucket | R, `cells/reproduceEgretCellLines.R` | the steps of the script in Python: both, and the PANDA network of the same expression, come out the same to 11 decimals; see "The scripts behind the Code buttons" |
 | DRAGON miRNA of CCLE | `cells/expression/CCLE_miRNA_20181103.gct` and `CCLE_expression.csv` of the bucket; DepMap's `sample_info.csv` (not in the bucket) | Python, `cells/generatemirnadragon.py` with netZooPy 0.11.0 `dragon` | the script wrote the two files served (December 2026) |
 | Small molecules: 173,013 samples | GEO GSE92742 and GSE70138, Level 4; two sample tables of 2020, in `drugs/lincs/` of the bucket | Python, `drugs/lincs/` (one step on a GPU) | every step but the GPU one: the expression table, the writer of the two targeting tables and the numbers of the site's tables identical (`infl` could not be checked) |
 | CLUEreg, 19,812 compounds | GEO GSE92742, Level 3; priors, in the bucket | Python, `drugs/lincs/` (one step on a GPU) | every step but the GPU one: the six files of the database and the four null tables identical |
@@ -42,15 +43,20 @@ was uploaded. The same functions had first been run in GNU Octave, as a diagnost
 outcome for the glioblastoma and OTTER networks. A file to be served is written with the tool of
 its publication.
 
-Two things to know before running the cell line script (`cells/scripts/reproduceccleNetwork.m`)
-again:
+The cell line script run in MATLAB was the one written by hand in 2021, which
+`cells/scripts/reproduceccleNetwork.m` of the bucket held until December 2026. Two things had to
+be done by hand for it:
 
 - Make the folder `data/` before the run. `panda_run` of netZooM 0.5.3 makes it only when
   `exist('data','dir')` is false, and in R2024b that test is true in any folder: MATLAB's own
   `toolbox/stats/pipeline/data` is on the path. Without the folder the run stops when it saves its
   first temporary file.
-- The script has PANDA write `ccleAgg.mat` and LIONESS read `data/ccleAgg.mat`: copy the file into
-  `data/` between the two calls.
+- The script had PANDA write `ccleAgg.mat` and LIONESS read `data/ccleAgg.mat`: the file had to be
+  copied into `data/` between the two calls.
+
+The script the bucket holds now (see "The scripts behind the Code buttons") makes the same two
+calls with the same settings and needs neither: it names its folders by their full path, makes
+them first, and has LIONESS read the file PANDA wrote.
 
 ## Which script writes which files
 
@@ -82,9 +88,9 @@ tables of the site.
 | `glioblastoma_cancer/networks/panda/gbm_cancer_{TCGA1,TCGA2,ggn}.csv`; the three expression files | `convertgbm.m` labels `AgNet`, the network netZooM 0.1 `panda_run` computes from `glioblastoma_cancer/cancer_glioblastoma_{d1,d2,v}_{motif,ppi,expression}.txt` | those nine files | run in MATLAB R2024b: netZooM 0.1 `panda_run` on those files, then `convertgbm.m`, gives the three published networks, rows and columns in the same order, largest difference 1.6e-11 over the 6,955,650 (TCGA1, TCGA2) and 6,785,350 (GGN) edges, and the three expression files byte for byte. `AgNet` itself is stored nowhere. (GNU Octave, same functions: largest difference 1.1e-13) |
 | `pancreas_cancer/networks/lioness/`, 150 samples and `Pancreas_cancer_AllSamples.txt` | `pancreas_cancer.r` | `data/lioness_pdac.RData`; `static/data/pancreas_tcga.csv` of the site | 151 of 151 identical |
 | `breast_cancer/bonobo/networks/`, miRNA networks | `bonobo/convert_bonobo.py`; `bonobo/rebuildBonoboMirna.py` for single samples | source matrices in `s3://jqlabusers/` | `rebuildBonoboMirna.py test` gives the published files byte for byte |
-| `{breast,cervix,liver}_cancer/cancer_<tissue>_otter_{network,motif,ppi}.csv`, `cancer_<tissue>_expression_tcga.csv` | the networks were computed by the authors of OTTER. `otter/annotateOTTERnetworks.m` (the breast network; motif, PPI and expression of the three) and `otter/annotateLiverNetwork.r` (the liver and cervix networks) put the names on their files, in January 2021. `otter/createOTTERnetworks.m` did the same for the files of June 2020, which those replaced: no file served now comes from it | the authors' files of the tumour samples (`otter<tissue>Tumor.csv`, `motif_prior_matrix_<tissue>Tumor_otter.txt`, `PPI_matrix_<tissue>Tumor_otter.txt`, `tcga_<tissue>Tumor_TPM_withHeader_otter.txt`, the two lists of names), in no bucket. The supplementary data of the publication (`s3://netzoo/supData/otter/`, public) are another version: for liver 27,081 genes and 424 samples, against 27,386 and 374 here, with the same PPI | the labelling scripts were not run (no input). The networks were computed again in MATLAB R2024b: `otter` of netZooM 0.5.2 with its default parameters, on the published motif (transposed to TFs by genes), the published PPI and `corrcoef` of the published expression, gives the served networks of liver and breast: the same 982 TFs without any edge, and every other value within 1e-6 of the served one (17,937,830 and 20,373,775 values; largest absolute difference 7e-18 and 1.4e-17). For cervix it gives the same 982 empty rows and, for half of the other values, the served value within 0.05 % (12,392,252 of 19,727,945 within 0.1 %; correlation 0.985 over all edges), but not the rows of the TFs that have no target in the prior and get their edges through the PPI (BBX, SOX30, ATOH8, TCFL5, CIC, NAIF1 and others): the served weights of those six are 14 to 62 times larger, and follow neither the rows of their PPI partners nor the expression (looked at in GNU Octave, whose cervix network is the MATLAB one to rounding, largest relative difference 6e-9; single precision gives the same). How the served cervix network was computed, beyond that, is not known. `otter` of release 0.5.1, which the site named until migration 0277, gives another network (tried on liver) |
+| `{breast,cervix,liver}_cancer/cancer_<tissue>_otter_{network,motif,ppi}.csv`, `cancer_<tissue>_expression_tcga.csv` | the networks were computed by the authors of OTTER. `otter/annotateOTTERnetworks.m` (the breast network; motif, PPI and expression of the three) and `otter/annotateLiverNetwork.r` (the liver and cervix networks) put the names on their files, in January 2021. `otter/createOTTERnetworks.m` did the same for the files of June 2020, which those replaced: no file served now comes from it | the authors' files of the tumour samples (`otter<tissue>Tumor.csv`, `motif_prior_matrix_<tissue>Tumor_otter.txt`, `PPI_matrix_<tissue>Tumor_otter.txt`, `tcga_<tissue>Tumor_TPM_withHeader_otter.txt`, the two lists of names): lab storage, not public. For cervix the served network, motif, PPI and expression are those files value for value (compared in December 2026). The supplementary data of the publication (`s3://netzoo/supData/otter/`, public) are another version: for liver 27,081 genes and 424 samples, against 27,386 and 374 here, with the same PPI | the labelling scripts were not run (no input). The networks were computed again in MATLAB R2024b: `otter` of netZooM 0.5.2 with its default parameters, on the published motif (transposed to TFs by genes), the published PPI and `corrcoef` of the published expression, gives the served networks of liver and breast: the same 982 TFs without any edge, and every other value within 1e-6 of the served one (17,937,830 and 20,373,775 values; largest absolute difference 7e-18 and 1.4e-17). For cervix it gives the same 982 empty rows and, for half of the other values, the served value within 0.05 % (12,392,252 of 19,727,945 within 0.1 %; correlation 0.985 over all edges), but not the rows of the TFs that have no target in the prior and get their edges through the PPI (BBX, SOX30, ATOH8, TCFL5, CIC, NAIF1 and others): the served weights of those six are 14 to 62 times larger, and follow neither the rows of their PPI partners nor the expression (looked at in GNU Octave, whose cervix network is the MATLAB one to rounding, largest relative difference 6e-9; single precision gives the same). The same holds for the 384 genes that have no edge in the prior (and 3 that have 3, 15 and 22): their served values are 10 to 40 times larger than `otter` gives, and those of a gene are the larger the weaker the gene's co-expression with the other genes (looked at in Python). The other 29,732 genes come out as served: the served values are those of the 60th and last step of `otter` (median relative difference 2.6e-4). The authors' folders hold no script and no log of the run, so how the served cervix network was computed, beyond that, is not known. `otter` of release 0.5.1, which the site named until migration 0277, gives another network (tried on liver) |
 | `<cancer>/lioness_tcga_<code>/`, the ten TCGA sets of 2024, and `aggnets/networks/panda_tcga_<code>.csv` | none here: built with [tcga-data-nf](https://github.com/QuackenbushLab/tcga-data-nf); `tcgadatanf/cleanfilenames.py` renamed the files and built the sample tables | | |
-| `aggnets/networks/panda_<CODE>.csv`, 27 aggregate TCGA networks of 2021, and `aggnets/expression/` | none here | not recorded | |
+| `aggnets/networks/panda_<CODE>.csv`, 26 aggregate TCGA networks of April 2021, and `aggnets/expression/expression_tcga_<CODE>.txt` | none here: written by the run itself (netZooR 0.9 `panda`, `write.csv` of the network), see the notebook [tcga_networks](https://github.com/netZoo/netbooks/blob/main/netbooks/netZooR/tcga_networks.ipynb) | GDC counts of September 2018, normalized with qsmooth; `tissues/motif/tissues_motif.txt` and `tissues/ppi/tissues_ppi.txt` | files identical to those of the folder of the run (size and ETag, 26 and 26) |
 
 `buildcancerpage.py`, `addPhenoVar.r`, `goenrichment.py` and `otter/otteracc.py` build tables of the
 cancer pages (samples, clinical variables, enrichment, benchmark accuracy).
@@ -133,8 +139,8 @@ signature id with `-`, `.` and `:` replaced by `_`.
 - `fixNetworkLayout.py`, `fixGeneLabels.py`: the repairs of December 2026, each described at its
   top. The scripts above have the same corrections, and the checks above were made against the
   repaired files.
-- `createReproScript.m` writes the "reproduce this network" scripts of `<class>/scripts/` from the site's tables and
-  `reproduceGrandNetwork.m`, the body of every such script.
+- `createReproScript.py` writes the "reproduce this network" scripts of `<class>/scripts/` from the site's tables and
+  `reproduceGrandNetwork.m`, the body of every such script: see "The scripts behind the Code buttons".
 - `cleanGO.py`, `convertTissueExp.py`: the gene set tables of the enrichment tools and the tissue
   expression and targeting tables.
 - `publicationChart.py` writes `static/js/publicationNetworks.csv`, the data of the chart on the help
@@ -143,6 +149,141 @@ signature id with `-`, `.` and `:` replaced by `_`.
   networks are added, or with `--check` to see whether the chart still agrees with the database. An
   entry whose reference fits none of its publications stops it. On the database of December 2026:
   18,703 networks in 13 publications.
+
+## The scripts behind the Code buttons
+
+The Code button of an entry leads to what computes its network from the inputs the entry names.
+
+| Entries | The Code button leads to |
+|---|---|
+| computed with netZooM: 143 tissue entries, 13 cancer entries, the 33 CCLE entries | a MATLAB script of the bucket, `<class>/scripts/reproduce*.m`, written by `createReproScript.py` |
+| Thyroid BONOBO-PANDA (GTEx) | `tissues/reproduceBonoboThyroid.py` |
+| Breast cancer BONOBO (GSE19783) | `cancer/bonobo/reproduceBonoboBreast.py` |
+| EGRET and PANDA of iPSC, iPSC-CM and LCL (six entries) | `cells/reproduceEgretBanovich.R` |
+| EGRET of GM12878 and K562 (two entries) | `cells/reproduceEgretCellLines.R` |
+| small molecules | the steps of "drugs/lincs/" below |
+| TCGA 2024 (20 entries); the netZooR entries of TCGA and of pancreatic cancer; DRAGON | a workflow of [tcga-data-nf](https://github.com/QuackenbushLab/tcga-data-nf) or a notebook of [netbooks](https://github.com/netZoo/netbooks). Not checked here. |
+
+The four scripts of this folder are linked by the address of a commit (migration 0279), so that an
+address keeps the script as it was checked. Each downloads its inputs by plain https, computes the
+network, and prints the largest difference with the served network. What was checked is at the top
+of each.
+
+### The MATLAB scripts
+
+`createReproScript.py` writes them from the entries of the site's database: 143 for the tissues, 13
+for the cancers, one for the 33 cell line entries, and `drugs/scripts/reproducedrug1Network.m`,
+which the drug page pointed at until December 2026 and which now only says where the drug code is.
+A script is one file: a function that names its entry (release, tool, addresses of the inputs and
+of the served network), then `reproduceGrandNetwork.m`, the same in all. Run by its name in MATLAB,
+it downloads the release of netZooM from GitHub and the inputs from the bucket (plain https: no AWS
+account, no git), writes the inputs the way that release reads them, runs the tool, and prints the
+largest difference with the served network. For an entry of sample networks it computes the
+samples asked for (all by default: one PANDA run each) and compares each with its served file.
+A script of GTEx sample networks also names the expression files of the 37 other tissues (see
+"The GTEx sample networks" below).
+
+    python3 src/builddbDf/createReproScript.py --out scripts      # write the 158 scripts
+    python3 src/builddbDf/createReproScript.py --check scripts    # do they still agree with the database?
+
+It stops on an entry whose script is in the bucket and whose release and tool it has no recipe for,
+on a sample that is served somewhere else than the script would look, on entries that share a
+script without naming the same files, and on GTEx sample networks when the tissue page does not
+name the 38 expression files of their run. The recipes, and whether each gives the served network:
+
+| Entries | What the script runs | Does it give the served network? |
+|---|---|---|
+| GTEx PANDA, 38 tissues (netZooM 0.1) | `panda_run.m` | Kidney cortex: yes, to the 5 digits the served file keeps (largest difference 0.0005) |
+| GTEx PANDA-LIONESS, 29 tissues (0.1) | `panda_run.m` on the 9,435 samples of the 38 tissues together, then `lioness_run.m`: one PANDA run for each sample, on all the others | Terminal ileum, first sample, single precision: correlation 0.999997 with the served file, median difference 0.001, largest 0.15. That is the error of single precision, which a run over 9,435 samples multiplies by 9,435 (the same computation on 1,500 genes, single against double precision: 0.999996, 0.001, 0.08) |
+| GTEx PUMA, 76 networks (0.3) | `RunPUMA.m` with the prior of the entry, every regulator of that prior given as a microRNA, no PPI | Kidney cortex: the miRanda and the TargetScan network, yes, to the 5 digits of the served files (0.0005) |
+| Colon cancer PANDA, TCGA and GEO (0.1) | `panda_run.m`; for GEO on 2^x - 1 of the served expression (see "The colon cancer GEO expression" below) | TCGA and GEO: yes, to the 6 decimals of the served files (5e-07) |
+| Colon cancer PANDA-LIONESS, TCGA and GEO (0.1) | `panda_run.m` on the samples of the data set, then `lioness_run.m`: one PANDA run for each sample; for GEO on 2^x - 1 of the served expression | TCGA and GEO, first sample of each: yes, to the 5 digits of the served files (0.0005) |
+| Glioblastoma PANDA, 3 networks (0.1) | `panda_run.m` | yes, the three: MATLAB R2024b, 1.6e-11 |
+| Glioblastoma PANDA-LIONESS, 3 data sets (0.1) | as for colon cancer | TCGA, first data set, first sample: yes, to the 5 digits of the served file (0.0005); the two others not checked |
+| OTTER: breast, cervix, liver (0.5.2) | `otter.m` on the motif, the PPI and the correlation matrix of the expression | MATLAB R2024b: liver and breast yes, to rounding; cervix for 29,732 of its 30,119 genes (said at the top of its script) |
+| CCLE, 33 entries with one script (0.5.3) | `panda_run.m`, then `lioness_run.m` | MATLAB R2024b: the first two cell lines, 3.7e-10 |
+
+How to read the last column. "MATLAB R2024b": the functions of the release were run in MATLAB on
+the served inputs in December 2026, with the calls the scripts make now. The other rows were
+computed in Python, by code that follows the functions of the release line by line, at full size
+(single precision for the GTEx tissues); that is a diagnostic, and nothing it wrote is served.
+
+The scripts themselves were run from end to end in GNU Octave 10.3, on inputs cut down to 1,500 or
+2,000 genes, for the four recipes of releases 0.1, 0.3 and 0.5.2: download of the release, cleaning
+of the inputs, the run, the comparison. Their results equal those of the Python code on the same
+inputs (PANDA and PUMA to the rounding of the reference file, LIONESS to 1e-12, OTTER to 1e-18),
+and a sample without a served network was reported and skipped. The run over several expression
+files was tried the same way on three tissue tables (36 samples): 7e-13, with three genes that had
+been given one value reported and left out. Two scripts were also run in Octave on their real
+files, from the downloads to the comparison: `reproducecancer10Network.m` (glioblastoma, PANDA, 650
+TFs by 10,439 genes) gives the served network to 1e-13, and `reproducecancer2Network.m` (colon
+cancer GEO, PANDA, 661 TFs by 12,817 genes) to 5e-07, the 6 decimals of the served file. The recipe of release 0.5.3 uses
+MATLAB tables, which Octave does not have: its two calls are the ones run in MATLAB R2024b.
+**No generated script has been run in MATLAB itself yet.**
+
+Known gaps, which the scripts report when they meet them: 27 samples of the Lung expression table
+and the cell line `ACH-001316` have no served network.
+
+**The GTEx sample networks.** They were computed in one LIONESS run over all the GTEx samples, not
+tissue by tissue. The publication says so (Lopes-Ramos et al. 2020, STAR Methods: one aggregate
+network for the complete data set of 9,435 samples, then one PANDA network without each sample);
+`panda_config.m` and `lioness_config.m` of netZooM 0.1 name one expression file; and the notebook
+that then sorted the networks by tissue reads them as `lioness.1.mat` to `lioness.9435.mat` (lab
+storage, not public). The tissue page serves that expression table cut by
+tissue, as the expression files of its 38 PANDA entries: the 38 files hold the same 30,243 genes in
+the same order and 9,435 samples in all. A script of sample networks therefore reads the 38 files,
+puts the samples of its own tissue first, and has every PANDA run go over all the samples.
+Computed within its tissue alone, the network of a sample is another one: for the first sample of
+the terminal ileum, its correlation with the served network is 0.69, against 0.999997 over all the
+samples.
+
+In the served networks of female donors, the 56 genes of the Y chromosome hold one value for all
+regulators: the smallest edge weight of a Y gene in the table of the tissue, written over these
+36,064 edges after the run, as the publication describes. No run gives that value back, so the scripts
+leave out of the comparison every gene that holds one value for all regulators in the served
+network, and say how many. For a sample of a female donor (terminal ileum, GTEX-1122O-1326-SM-5H11F), the
+56 genes are left out and the rest has a correlation of 0.999997 with the served network, as for a
+sample of a male donor.
+
+**The colon cancer GEO expression.** The served table, `cancer_colon_expression_geo.txt`, is
+log2(x + 1) of the table the GEO networks were computed from. Computed from the served table as it
+is, the network of all samples has a correlation of 0.99996 with the served one (largest difference
+0.56) and the network of the first sample 0.998 (largest difference 10); computed from 2^x - 1,
+both come out to the rounding of the served files. The files of the study show the two tables (lab
+storage, not public): its data object holds the microarray values after the correction of the
+batches, which run from 1.3 to 15.6, and their log2(x + 1), which runs from 1.2 to 4.1; the
+expression file of the folder of the LIONESS run, the one GRAND serves, is the second, and the
+networks are those of the first. The two scripts of the GEO entries therefore take the log back
+before the run (`expScale` of `reproduceGrandNetwork.m`), and say so at their top. The served
+expression file was left as it is. The TCGA table needs no such step. In Octave, on the GEO files
+cut down to 1,200 genes and 30 samples: 2e-13 for the network of all samples and 6e-13 for two
+samples with the step, 0.11 without it.
+
+### The BONOBO and EGRET scripts
+
+| Script | How the networks were made | Checked against a served network |
+|---|---|---|
+| `cancer/bonobo/reproduceBonoboBreast.py` | netZooPy 0.10.0, `Bonobo.run_bonobo` with its defaults (single precision, delta estimated for each sample); the served file is the block of the 384 miRNAs by the 19,504 genes | sample GSM496794, computed on blocks of genes: 1e-16. Not run at full size (20 GB) |
+| `tissues/reproduceBonoboThyroid.py` | the class `Ligress` of the branch that brought BONOBO to netZooPy (August 2023): BONOBO with delta estimated from the data, then PANDA on the BONOBO matrix with the prior of the donor's sex. Release 0.10.0 has the functions and not the class, so the script chains them | sample GTEX-111CU-0226-SM-5GZXC, same functions in single precision and blocks of rows: 2.6e-05 (the served network is in double precision). The script equals the class on a cut-down problem (1e-14). Not run at full size (64 GB) |
+| `cells/reproduceEgretBanovich.R` | the R scripts of the EGRET authors (July 2020, pandaR 1.16.0), repeated step by step with the `panda` that netZooR loads | the script itself at full size: iPSC, the PANDA network 3.9e-13 and the EGRET network of NA19226 4.3e-13; LCL, the PANDA network 5.0e-13. iPSC-CM not run |
+| `cells/reproduceEgretCellLines.R` | the R scripts of the EGRET authors for the two cell lines (October 2020, pandaR 1.16.0): the same steps, with the count of alternate alleles read from the genotype file of the cell line (GM12878: the sum of the two alleles of the phased genotype; K562: a column of its own, up to 5) | GM12878, K562 and the PANDA network of the same expression (`data/PANDA_LCL_GTEx.csv`) at full size (687 TFs by 22,936 genes), the same steps in Python: 1.8e-12, 1.9e-12 and 1.3e-12. The script equals those steps on a cut-down problem (462 genes, the three networks it computes: 2e-14) and reads the two genotype files to the same counts at the 4,678 eQTL variants. The script itself not run at full size (about 50 GB) |
+
+All four compute from the files GRAND serves; the EGRET scripts also need the table of gene names
+of the EGRET authors, whose public copy is in the test data of netZooR.
+
+Three things found while checking:
+
+- `netZooR::runEgret` computes another prior than the one of the EGRET networks GRAND serves. It
+  names four of the five columns of the QBiC table, so `qbicEffect`, the 0/1 column, is not the one it uses: R's partial
+  matching of `$qbicEffect` gives the effect size instead. On the toy data of the package the prior
+  of an edge goes from 1 to 1.47 where the authors' scripts give 0.35. It also expects one phased
+  genotype column.
+- `cells/motif/EGRET_motif_prior.txt` lists most pairs that have a motif twice and 7,682 of the
+  iPSC pairs three times; `panda` adds repeated rows up. The served networks are those of every
+  pair counted once (with the rows added up, the largest difference is 1.6).
+- The QBiC table of LCL, `qbic_banovich_LCL_allModels_smart1.txt`, is not in the bucket (lab
+  storage, not public): the EGRET networks of LCL cannot be computed from public files. The EGRET
+  entry of LCL links the QBiC table of GM12878 and K562 in its place.
 
 ## drugs/lincs/
 
@@ -215,11 +356,8 @@ To write new files, use pandas 3, or `float_precision='round_trip'` before it.
 - `cells/processCellinfo.py`: uses functions of another repository.
 - `cancer/glioblastoma.r`: its last block needs `clin`, a clinical table that is in none of its
   inputs; it is skipped when `clin` is not there.
-- `cancer/otter/`: the three scripts read files under `~/Downloads/` that are in no bucket.
-- The "reproduce this network" scripts of the three OTTER networks (`cancer/scripts/reproducecancer{5,6,7}Network.m`
-  in the bucket, written from `reproduceGrandNetwork.m`): they pass the motif as it is in the file, genes by TFs,
-  where `otter` takes TFs by genes; they check out netZooM 0.5.1, whose `otter` does not give the served networks
-  (that of 0.5.2 does); and the cervix script compares with the liver network.
+- `cancer/otter/`: the three scripts read files under `~/Downloads/`; the files are in the lab
+  storage, not public.
 - `tissues/buildTissueDf.r`, `cancer/buildcancerpage.py`, `cancer/addPhenoVar.r` and others have
   absolute paths under `/Users/mab8354/granddb/` or `~/Downloads/`.
 

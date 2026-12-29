@@ -8,6 +8,7 @@ pages and the API call a file, whatever its name.
 
     python manage.py test grandapp
 """
+import contextlib
 import csv
 import datetime
 import importlib.util
@@ -158,6 +159,321 @@ class PublicationChart(SimpleTestCase):
     def test_an_entry_with_a_new_reference_has_no_publication(self):
         self.assertEqual(self.publications('tissue', tool='PANDA', tissue='Lung', refs='https://doi.org/10.1000/new'), [])
         self.assertEqual(self.publications('cell', tool='PANDA', refs='https://doi.org/10.1016/j.celrep.2017.10.001'), [])
+
+
+class ReproduceScripts(SimpleTestCase):
+    """The scripts behind the Code buttons, and the script that writes them from the site's tables."""
+
+    bucket = 'https://granddb.s3.amazonaws.com/'
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.folder = os.path.join(settings.BASE_DIR, 'src', 'builddbDf')
+        spec = importlib.util.spec_from_file_location('createReproScript', os.path.join(cls.folder, 'createReproScript.py'))
+        cls.script = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.script)
+        with open(os.path.join(cls.folder, 'reproduceGrandNetwork.m')) as handle:
+            cls.body = handle.read()
+
+    def database(self, folder, tissues=(), cancers=(), cells=(), samples=()):
+        """A database with the tables the script reads, holding the entries given."""
+        import sqlite3
+        path = os.path.join(folder, 'site.sqlite3')
+        con = sqlite3.connect(path)
+        fields = 'tool, netzoo, netzooRel, ppi, motif, expression, network, script'
+        con.execute("create table grandapp_tissuelanding (id integer, tissue, %s, reg default 'TF')" % fields)
+        con.execute('create table grandapp_cancerlanding (id integer, cancer, dataset, %s)' % fields)
+        con.execute('create table grandapp_celllanding (id integer, cancer, dataset, %s)' % fields)
+        con.execute('create table grandapp_tissuesample (sampleid, link, grdid)')
+        for name, column in (('tcgasample', 'sample'), ('geosample', 'sample'), ('ggbmd1sample', 'submitter_id'),
+                             ('ggbmd2sample', 'submitter_id'), ('ggnsample', 'sample')):
+            con.execute('create table grandapp_%s (%s, link)' % (name, column))
+        con.executemany('insert into grandapp_tissuelanding (id, tissue, %s) values (?,?,?,?,?,?,?,?,?,?)' % fields, tissues)
+        con.executemany('insert into grandapp_cancerlanding values (?,?,?,?,?,?,?,?,?,?,?)', cancers)
+        con.executemany('insert into grandapp_celllanding values (?,?,?,?,?,?,?,?,?,?,?)', cells)
+        con.executemany('insert into grandapp_tissuesample values (?,?,?)', samples)
+        con.commit()
+        con.close()
+        return path
+
+    def tissue(self, id, tool='PANDA', release='0.1', network='tissues/networks/Lung.csv', script=None, netzoo='netZooM',
+               expression='tissues/expression/Lung.csv'):
+        script = self.bucket + 'tissues/scripts/reproducetissue%dNetwork.m' % id if script is None else script
+        return (id, 'Lung', tool, netzoo, release, self.bucket + 'tissues/ppi/tissues_ppi.txt', self.bucket + 'tissues/motif/tissues_motif.txt',
+                self.bucket + expression, self.bucket + network, script)
+
+    def other_tissues(self):
+        """The PANDA entries of the 37 tissues that are not the lung: with entry 20, the 38 expression files of GTEx."""
+        return [self.tissue(id, expression='tissues/expression/Tissue%d.csv' % id) for id in range(1, 39) if id != 20]
+
+    def cell(self, id, expression='cells/expression/CCLE_expression_withinSample.csv'):
+        return (id, 'Lung cancer', 'CCLE', 'LIONESS', 'netZooM', '0.5.3', self.bucket + 'optPANDA/ppi/ppi_complete.txt',
+                self.bucket + 'cells/motif/regMatCont2ProcessedEdges.csv', self.bucket + expression, '#cardtissue',
+                'https://granddb.s3.us-east-2.amazonaws.com/cells/scripts/reproduceccleNetwork.m')
+
+    def lung_samples(self, served='tissues/networks/lioness/singleSample/Lung_tissue_sample_GTEX-1.csv'):
+        return [('All', self.bucket + 'tissues/networks/lioness/Lung_AllSamples.csv', 'Lung_tissue'),
+                ('GTEX-1', self.bucket + served, 'Lung_tissue'),
+                # the row of another tissue, and a sample of the tissue that has no network
+                ('GTEX-9', self.bucket + 'tissues/networks/lioness/singleSample/Skin_tissue_sample_GTEX-9.csv', 'Skin_tissue'),
+                ('GTEX-2', '', 'Lung_tissue')]
+
+    def test_a_script_names_its_entry_and_carries_the_recipes(self):
+        otter = (7, 'Cervix cancer', 'TCGA', 'OTTER', 'netZooM', '0.5.2', self.bucket + 'cancer/cervix_cancer/cancer_cervix_otter_ppi.csv',
+                 self.bucket + 'cancer/cervix_cancer/cancer_cervix_otter_motif.csv', self.bucket + 'cancer/cervix_cancer/cancer_cervix_expression_tcga.csv',
+                 self.bucket + 'cancer/cervix_cancer/cancer_cervix_otter_network.csv', self.bucket + 'cancer/scripts/reproducecancer5Network.m')
+        notebook = self.tissue(144, tool='BONOBO-PANDA', release='0.10.0', netzoo='netZooPy', script='https://github.com/netZoo/netbooks/blob/main/x.ipynb')
+        with tempfile.TemporaryDirectory() as folder:
+            db = self.database(folder, tissues=self.other_tissues() + [self.tissue(20), self.tissue(57, tool='PANDA-LIONESS', network='tissues/networks/lioness/Lung_AllSamples.csv'), notebook],
+                               cancers=[otter], cells=[self.cell(1), self.cell(2)], samples=self.lung_samples())
+            written = self.script.scripts(db)
+            self.assertEqual(sorted(key for key in written if not re.search(r'reproducetissue(?!20|57)\d+Network', key)),
+                             ['cancer/scripts/reproducecancer5Network.m', 'cells/scripts/reproduceccleNetwork.m',
+                              'drugs/scripts/reproducedrug1Network.m', 'tissues/scripts/reproducetissue20Network.m',
+                              'tissues/scripts/reproducetissue57Network.m'])
+            self.assertEqual(len(written), 5 + 37)
+            panda = written['tissues/scripts/reproducetissue20Network.m']
+            # one file: the function of the entry, named as the file, then the script that is the same for all
+            self.assertTrue(panda.startswith('function varargout = reproducetissue20Network()\n% GRAND database (https://grand.networkmedicine.org): Lung, GTEx, PANDA, netZooM 0.1.\n'))
+            self.assertTrue(panda.endswith('\nend\n\n' + self.body))
+            for line in ("netZooVer   = '0.1';", "netZooTool  = 'PANDA';", "expLink     = '%stissues/expression/Lung.csv';" % self.bucket,
+                         "networkLink = '%stissues/networks/Lung.csv';" % self.bucket, "sampleLink  = '';"):
+                self.assertIn('\n%s\n' % line, panda)
+            # an entry of sample-specific networks names where the network of one sample is served, not the table of all
+            lioness = written['tissues/scripts/reproducetissue57Network.m']
+            self.assertIn("\nnetworkLink = '';\n", lioness)
+            self.assertIn("\nsampleLink  = '%stissues/networks/lioness/singleSample/Lung_tissue_sample_%%s.csv';\n" % self.bucket, lioness)
+            # the GTEx sample networks were computed in one run over the samples of all tissues: the script of a tissue
+            # names the expression files of the 37 others, and no other script names any
+            named = lioness[:-len(self.body)]
+            self.assertIn('\n% The networks of the GTEx samples were computed in one LIONESS run over the 9,435 samples of the\n% 38 tissues.', named)
+            pool = re.search(r"\npoolLinks   = \{ \.\.\.\n(.*?)\};\n", named, re.S).group(1)
+            self.assertEqual(re.findall(r"'([^']+)'", pool), ['%stissues/expression/Tissue%d.csv' % (self.bucket, id) for id in range(1, 39) if id != 20])
+            self.assertIn('lastSample, workDir, poolLinks);\n', named)
+            for other in ('tissues/scripts/reproducetissue20Network.m', 'cells/scripts/reproduceccleNetwork.m', 'cancer/scripts/reproducecancer5Network.m'):
+                self.assertNotIn('poolLinks', written[other][:-len(self.body)])
+                self.assertIn('lastSample, workDir);\n', written[other][:-len(self.body)])
+            self.assertIn("\nsampleLink  = 'https://granddb.s3.us-east-2.amazonaws.com/cells/networks/ccle/%s.csv';\n", written['cells/scripts/reproduceccleNetwork.m'])
+            self.assertIn("\nnetZooVer   = '0.5.2';\n", written['cancer/scripts/reproducecancer5Network.m'])
+            self.assertIn("cancer_cervix_otter_network.csv';\n", written['cancer/scripts/reproducecancer5Network.m'])
+            # what is known of a network its recipe does not give back in full is said at the top of its script only
+            self.assertIn('\n% Known difference: the served network comes out for 29,732 of its 30,119 genes.', written['cancer/scripts/reproducecancer5Network.m'])
+            self.assertNotIn('Known difference', panda + lioness)
+            # written into a folder, the scripts are found as the database gives them; one that was changed is told
+            said = io.StringIO()
+            with contextlib.redirect_stdout(said):
+                self.assertEqual(self.script.main(['--db', db, '--out', folder]), 0)
+                self.assertEqual(self.script.main(['--db', db, '--check', folder]), 0)
+                with open(os.path.join(folder, 'tissues', 'scripts', 'reproducetissue20Network.m'), 'a') as handle:
+                    handle.write('% changed by hand\n')
+                self.assertEqual(self.script.main(['--db', db, '--check', folder]), 1)
+            self.assertIn('42 scripts, 41 as the database and reproduceGrandNetwork.m give them\n  tissues/scripts/reproducetissue20Network.m: differs', said.getvalue())
+
+    def test_an_entry_the_script_has_no_recipe_for_stops_the_run(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with self.assertRaisesRegex(self.script.Stop, 'no recipe for netZooM 0.4 PANDA'):
+                self.script.scripts(self.database(folder, tissues=[self.tissue(20, release='0.4')]))
+            # PUMA on a prior of TFs: the recipe would list them as microRNAs
+            with self.assertRaisesRegex(self.script.Stop, 'entry 68 of the tissue page: the PUMA recipe'):
+                self.script.scripts(self.database(tempfile.mkdtemp(dir=folder), tissues=[self.tissue(68, tool='PUMA', release='0.3')]))
+            # a script of the bucket that is not where the scripts are kept
+            with self.assertRaisesRegex(self.script.Stop, 'in the bucket but not at'):
+                self.script.scripts(self.database(tempfile.mkdtemp(dir=folder), tissues=[self.tissue(20, script=self.bucket + 'tissues/reproducetissue20Network.m')]))
+            # two entries that share a script and do not name the same files
+            with self.assertRaisesRegex(self.script.Stop, 'share cells/scripts/reproduceccleNetwork.m'):
+                self.script.scripts(self.database(tempfile.mkdtemp(dir=folder), cells=[self.cell(1), self.cell(2, expression='cells/expression/other.csv')]))
+            # sample networks of GTEx when the page does not name the 38 expression files of their run
+            with self.assertRaisesRegex(self.script.Stop, 'entry 57 of the tissue page: the GTEx sample networks were computed over the 38 expression files of the PANDA entries; the page names 1 of them'):
+                self.script.scripts(self.database(tempfile.mkdtemp(dir=folder), tissues=[self.tissue(20), self.tissue(57, tool='PANDA-LIONESS', network='tissues/networks/lioness/Lung_AllSamples.csv')],
+                                                  samples=self.lung_samples()))
+            # a sample whose network is served somewhere else than the script would look for it
+            with self.assertRaisesRegex(self.script.Stop, 'sample GTEX-1 of entry 57'):
+                self.script.scripts(self.database(tempfile.mkdtemp(dir=folder), tissues=[self.tissue(57, tool='PANDA-LIONESS', network='tissues/networks/lioness/Lung_AllSamples.csv')],
+                                                  samples=self.lung_samples(served='tissues/networks/lioness/singleSample/GTEX-1.csv')))
+
+    def test_every_recipe_of_the_entries_is_one_the_script_knows(self):
+        known = re.search(r"known\s*=\s*\{(.*?)\};", self.body, re.S).group(1)
+        known = set(re.findall(r"'([^']+)'", known))
+        recipes = {'%s %s %s' % (netzoo, release, 'LIONESS' if tool == 'PANDA-LIONESS' else tool) for netzoo, release, tool in self.script.RECIPES}
+        self.assertEqual(recipes, known)
+        for recipe in known:
+            self.assertIn("'%s'" % recipe, self.body.split('switch recipe')[1])
+        # the script is one file of functions that all end with "end", so that it can follow the function of an entry
+        self.assertTrue(self.body.startswith('function [netRes, repPres, netTFs, netGenes] = reproduceGrandNetwork('))
+        self.assertEqual(len(re.findall(r'^function ', self.body, re.M)), len(re.findall(r'^end$', self.body, re.M)))
+
+    def test_the_script_can_run_over_the_samples_of_several_expression_files(self):
+        # the GTEx sample networks: the files of the other tissues are an argument of their own, and their columns come
+        # after those of the entry, whose samples keep their position
+        self.assertTrue(self.body.split('\n%%')[0].endswith('firstSample, lastSample, workDir, poolLinks, expScale)'))
+        self.assertIn('if nargin < 12, poolLinks = {}; end\n', self.body)
+        self.assertIn("tables = {expClean};\n", self.body)
+        self.assertIn("expClean = poolExpression(tables, fullfile(workDir, 'expression_all.txt'));\n", self.body)
+        self.assertIn("'The expression files do not list the same genes in the same order", self.body)
+        # a gene that holds one value for all regulators in the served network is left out of the comparison, and said
+        self.assertIn('one = size(served, 1) > 1 & max(served, [], 1) == min(served, [], 1);\n', self.body)
+        self.assertIn("genes hold one value for all regulators in the served network and are left out. ', sum(one));\n", self.body)
+
+    def test_the_colon_geo_scripts_take_the_log_of_the_served_expression_back(self):
+        # the served GEO expression is log2(x + 1) of the table its networks were computed from: the two scripts of
+        # that data set say so and tell the script, the scripts of the TCGA data set do not
+        colon = self.bucket + 'cancer/colon_cancer/'
+
+        def entry(id, dataset, tool, script):
+            network = colon + 'networks/panda/Colon_cancer_%s.csv' % dataset if tool == 'PANDA' else '#cardtissue' + dataset.lower()
+            return (id, 'Colon cancer', dataset, tool, 'netZooM', '0.1', colon + 'cancer_colon_ppi.txt', colon + 'cancer_colon_motif.txt',
+                    colon + 'cancer_colon_expression_%s.txt' % dataset.lower(), network, self.bucket + 'cancer/scripts/reproducecancer%dNetwork.m' % script)
+
+        with tempfile.TemporaryDirectory() as folder:
+            db = self.database(folder, cancers=[entry(1, 'TCGA', 'PANDA', 1), entry(2, 'GEO', 'PANDA', 2),
+                                                entry(5, 'TCGA', 'PANDA-LIONESS', 3), entry(6, 'GEO', 'PANDA-LIONESS', 4)])
+            import sqlite3
+            con = sqlite3.connect(db)
+            for table, sample in (('tcgasample', 'TCGA-1'), ('geosample', 'GSM1')):
+                con.execute('insert into grandapp_%s values (?, ?)' % table, (sample, colon + 'networks/lioness/Colon_cancer_sample_%s.csv' % sample))
+            con.commit()
+            con.close()
+            written = self.script.scripts(db)
+        named = {number: written['cancer/scripts/reproducecancer%dNetwork.m' % number][:-len(self.body)] for number in (1, 2, 3, 4)}
+        for number in (2, 4):
+            self.assertIn('\n% The served expression table is log2(x + 1) of the table these networks were computed from (the\n', named[number])
+            self.assertIn("\nexpScale    = 'log2(x+1)';\n", named[number])
+            self.assertIn('lastSample, workDir, {}, expScale);\n', named[number])
+        for number in (1, 3):
+            self.assertNotIn('expScale', named[number])
+            self.assertNotIn('log2', named[number])
+            self.assertIn('lastSample, workDir);\n', named[number])
+        # the script: the scale is its last argument, known for the recipes of release 0.1; the run reads 2.^x - 1
+        self.assertIn("if nargin < 13, expScale = ''; end\n", self.body)
+        self.assertIn("'expScale is known for PANDA and LIONESS of netZooM 0.1 only.'", self.body)
+        self.assertIn("expClean = rescaleExpression(expClean, fullfile(workDir, 'expression_rescaled.txt'), expScale);\n", self.body)
+        self.assertIn('X = 2 .^ cat(2, c{2:end}) - 1;\n', self.body)
+        self.assertEqual(self.script.EXPRESSION_SCALE['cancer_colon_expression_geo.txt'][0], 'log2(x+1)')
+        self.assertIn("if ~strcmp(expScale, 'log2(x+1)')\n", self.body)
+
+    def test_the_drug_page_and_the_old_drug_script_point_at_the_code_of_the_drug_files(self):
+        code = self.script.DRUG_CODE
+        self.assertRegex(code, r'^https://github\.com/QuackenbushLab/grand/blob/[0-9a-f]{40}/src/builddbDf/README\.md#drugslincs$')
+        with open(os.path.join(self.folder, 'README.md')) as handle:
+            self.assertIn('\n## drugs/lincs/\n', handle.read())
+        with open(os.path.join(settings.BASE_DIR, 'grandapp', 'templates', 'drugslanding.html')) as handle:
+            page = handle.read()
+        self.assertIn('<a href="%s" title="{%% filelabel drug \'script\' \'%s\' %%}"' % (code, code), page)
+        self.assertNotIn('reproducedrug1Network', page)
+        with tempfile.TemporaryDirectory() as folder:
+            pointer = self.script.scripts(self.database(folder))[self.script.DRUG_SCRIPT]
+        self.assertTrue(pointer.startswith('function reproducedrug1Network()\n'))
+        self.assertEqual(pointer.count(code), 2)
+
+    def migration(self):
+        path = os.path.join(settings.BASE_DIR, 'grandapp', 'migrations', '0279_reproduce_scripts.py')
+        spec = importlib.util.spec_from_file_location('reproduce_scripts_migration', path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    def test_the_entries_without_a_netzoom_script_lead_to_a_script_of_the_repository(self):
+        migration = self.migration()
+        scripts = {after for table, entries, field, before, after in migration.CHANGES if field == 'script'}
+        self.assertEqual(len(scripts), 4)
+        for address in scripts:
+            # a commit, not a branch: the address keeps the script as it was checked
+            found = re.match(r'^https://github\.com/QuackenbushLab/grand/blob/[0-9a-f]{40}/src/builddbDf/(.+)$', address)
+            self.assertTrue(found, address)
+            self.assertTrue(os.path.isfile(os.path.join(self.folder, found.group(1))), address)
+            self.assertIn(filelabels.fileFormat(address), ('Python script', 'R script'))
+
+        class Rows:
+            def __init__(self, rows):
+                self.rows = rows
+
+            def filter(self, id__in, **value):
+                (field, wanted), = value.items()
+                return Rows([row for row in self.rows if row['id'] in id__in and row[field] == wanted])
+
+            def update(self, **value):
+                for row in self.rows:
+                    row.update(value)
+
+        class Apps:
+            tables = {'Tissuelanding': [{'id': 144, 'script': migration.BONOBO}, {'id': 20, 'script': 'reproducetissue20Network.m'}],
+                      'Cancerlanding': [{'id': 11, 'script': migration.BONOBO}],
+                      'Celllanding': [{'id': 37, 'script': migration.EGRET, 'expression': migration.EXPRESSION % 'LCL'},
+                                      {'id': 39, 'script': migration.EGRET, 'expression': migration.EXPRESSION % 'LCL'},
+                                      {'id': 41, 'script': migration.EGRET, 'expression': 'LCL_expression.csv'},
+                                      {'id': 36, 'script': 'changed by hand', 'expression': 'x'}]}
+
+            def get_model(self, app, table):
+                return type('Model', (), {'objects': Rows(self.tables[table])})
+
+        apps = Apps()
+        before = json.dumps(apps.tables, sort_keys=True)
+        migration.change(0, 1)(apps, None)
+        tissues, cancers, cells = (apps.tables[table] for table in ('Tissuelanding', 'Cancerlanding', 'Celllanding'))
+        self.assertTrue(tissues[0]['script'].endswith('/src/builddbDf/tissues/reproduceBonoboThyroid.py'))
+        self.assertEqual(tissues[1]['script'], 'reproducetissue20Network.m')
+        self.assertTrue(cancers[0]['script'].endswith('/src/builddbDf/cancer/bonobo/reproduceBonoboBreast.py'))
+        self.assertTrue(cells[0]['script'].endswith('/src/builddbDf/cells/reproduceEgretBanovich.R'))
+        # iPSC-CM gets its own expression table; LCL keeps the table of LCL
+        self.assertEqual([cell['expression'].rsplit('/', 1)[-1] for cell in cells[:2]],
+                         ['banovich_iPSC-CM_expression.csv', 'banovich_LCL_expression.csv'])
+        # GM12878 and K562 have a script of their own (another genotype file each), and their expression table stays
+        self.assertTrue(cells[2]['script'].endswith('/src/builddbDf/cells/reproduceEgretCellLines.R'))
+        self.assertEqual(cells[2]['expression'], 'LCL_expression.csv')
+        # a value that is not the one the migration expects is left alone
+        self.assertEqual(cells[3]['script'], 'changed by hand')
+        migration.change(1, 0)(apps, None)
+        self.assertEqual(json.dumps(apps.tables, sort_keys=True), before)
+
+    def test_the_breast_bonobo_script_asks_for_the_settings_of_the_served_networks_and_cuts_their_block(self):
+        spec = importlib.util.spec_from_file_location('reproduceBonoboBreast', os.path.join(self.folder, 'cancer', 'bonobo', 'reproduceBonoboBreast.py'))
+        script = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(script)       # netZooPy is imported only when the script runs
+        names = ['gene1', 'gene2', 'gene3', 'mir1', 'mir2']
+
+        class Bonobo:
+            asked = None
+            bonobos = {}
+
+            def run_bonobo(self, **settings):
+                self.asked = settings
+                self.bonobos['GSM1'] = pd.DataFrame(np.arange(25.).reshape(5, 5), columns=names)
+
+        bonobo = Bonobo()
+        network = script.mirna_gene_network(bonobo, 'GSM1', n_genes=3)
+        self.assertEqual((list(network.index), list(network.columns)), (['mir1', 'mir2'], ['gene1', 'gene2', 'gene3']))
+        self.assertEqual(network.values.tolist(), [[15., 16., 17.], [20., 21., 22.]])
+        self.assertEqual(bonobo.asked, {'output_folder': '', 'keep_in_memory': True, 'sample_names': ['GSM1'],
+                                        'delta': None, 'precision': 'single', 'sparsify': False})
+        self.assertEqual((script.N_GENES, script.N_MIRNA), (19504, 384))
+
+    def test_the_egret_script_keeps_the_two_steps_that_netzoor_runegret_does_not_have(self):
+        with open(os.path.join(self.folder, 'cells', 'reproduceEgretBanovich.R')) as handle:
+            code = '\n'.join(line for line in handle.read().split('\n') if not line.lstrip().startswith('#'))
+        # the 0/1 column of the QBiC table is named, so that it is the one the prior is changed by
+        self.assertIn('colnames(qbic) <- c("snpID", "tf", "gene", "qbicEffectSize", "qbicEffect")', code)
+        self.assertIn('$alt_allele_count * QTL_tf_gene_pairs$qbicEffect\n', code)
+        # every pair of the prior counts once
+        self.assertIn('unique(panda_prior[gene %in% rownames(expr_df)])', code)
+        # the network GRAND serves is kept under another name than the network computed
+        self.assertIn('input(address, paste0("served_", output))', code)
+
+    def test_the_cell_line_egret_script_reads_each_genotype_file_the_way_its_network_was_computed(self):
+        with open(os.path.join(self.folder, 'cells', 'reproduceEgretCellLines.R')) as handle:
+            code = '\n'.join(line for line in handle.read().split('\n') if not line.lstrip().startswith('#'))
+        # GM12878: the two alleles of the phased genotype are added; K562: the count is a column of its own
+        self.assertIn('alleles <- tstrsplit(vcf$GENO, "|", fixed = TRUE)', code)
+        self.assertIn('as.numeric(alleles[[1]]) + as.numeric(alleles[[2]])', code)
+        self.assertIn('select = c(1, 2, 11)', code)
+        # the same steps as for the cell types of Banovich et al.
+        self.assertIn('colnames(qbic) <- c("snpID", "tf", "gene", "qbicEffectSize", "qbicEffect")', code)
+        self.assertIn('$alt_allele_count * QTL_tf_gene_pairs$qbicEffect\n', code)
+        self.assertIn('unique(panda_prior[gene %in% rownames(expr_df)])', code)
+        self.assertIn('input(address, paste0("served_", output))', code)
+        # the three networks and where GRAND serves them
+        self.assertIn('outputs <- c("GM12878" = "EGRET_GM12878.csv", "K562" = "EGRET_K562.csv", "PANDA" = "PANDA_LCL_GTEx.csv")', code)
+        self.assertIn('address <- paste0(grand, "data/", output)', code)
 
 
 def network(text):
@@ -890,8 +1206,8 @@ class FileLabels(SimpleTestCase):
         self.assertEqual(filelabels.entryLabel(drug), '10-DEBC · Connectivity Map · PANDA-LIONESS')
         self.assertEqual(filelabels.fileLabel(drug, 'ppi'), 'Small-molecule drugs · Connectivity Map · PANDA-LIONESS · PPI prior (TXT)')
         self.assertEqual(filelabels.fileLabel(drug, 'expression'), 'Small-molecule drugs · Connectivity Map · PANDA-LIONESS · expression (CSV)')
-        self.assertEqual(filelabels.fileLabel(drug, 'script', 'https://granddb.s3.amazonaws.com/drugs/scripts/reproducedrug1Network.m'),
-                         'Small-molecule drugs · Connectivity Map · PANDA-LIONESS · code to reproduce the network (MATLAB script)')
+        self.assertEqual(filelabels.fileLabel(drug, 'script', 'https://github.com/QuackenbushLab/grand/blob/4c6f7ed/src/builddbDf/README.md#drugslincs'),
+                         'Small-molecule drugs · Connectivity Map · PANDA-LIONESS · code to reproduce the network')
         self.assertEqual(filelabels.fileLabel(drug, 'network'), '')
         self.assertEqual(filelabels.apart(drug), '')
 
@@ -899,6 +1215,8 @@ class FileLabels(SimpleTestCase):
         written = {'a/b/Lung.csv': 'CSV', 'a/prior.TXT': 'TXT', 'a/table.tsv': 'TSV', 'a/samples.tar.gz': 'tar.gz', 'data/ipsc.tgz': 'tar.gz',
                    'data/net_ggn.RData': 'RData', 'lioness-TCGA-AY-A71X-01A-438.h5': 'HDF5', 'CCLE_miRNA_20181103.gct': 'GCT', 'k562.vcf': 'VCF',
                    'reproducetissue1Network.m': 'MATLAB script', 'netbooks/tcga_networks.ipynb': 'Jupyter notebook', 'tcga_wfs.nf': 'Nextflow workflow',
+                   'tissues/reproduceBonoboThyroid.py': 'Python script', 'cells/reproduceEgretBanovich.R': 'R script',
+                   'cells/reproduceEgretCellLines.R': 'R script',
                    'a/Lung.csv?versionId=3': 'CSV', 'https://zenodo.org/record/838734#.YPsYy1NKiL8': '', 'https://string-db.org/': '', '': '', None: ''}
         self.assertEqual({address: filelabels.fileFormat(address) for address in written}, written)
 
