@@ -44,6 +44,7 @@ FORMATS = (
     ('.tar.gz', 'tar.gz'), ('.tgz', 'tar.gz'), ('.csv', 'CSV'), ('.tsv', 'TSV'), ('.txt', 'TXT'),
     ('.gct', 'GCT'), ('.vcf', 'VCF'), ('.h5', 'HDF5'), ('.rdata', 'RData'), ('.mat', 'MAT'),
     ('.ipynb', 'Jupyter notebook'), ('.nf', 'Nextflow workflow'), ('.m', 'MATLAB script'),
+    ('.py', 'Python script'), ('.r', 'R script'),
 )
 
 NOTHING = ('', '-', 'NA', 'None')
