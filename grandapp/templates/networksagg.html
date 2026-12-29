@@ -773,34 +773,23 @@ $("#btnFetchTar").click(function() {
 <script src="{% static 'js/networksagg.js' %}?v=2"></script>
 
 <script>
-
-  if(document.getElementById('absval')==null){
-    if(slug.substr(0,3)=='ACH' || slug == 'mirnadragon' || slug.substr(0,10) == 'BRCA_mirna'){
-      document.getElementById('id_edgetargeting').disabled = true; 
-    }
-    if(slug == 'mirnadragon' || slug.substr(0,10) == 'BRCA_mirna'){
-      document.getElementById('id_tfgeneselclue_1').disabled = true; 
-      var element = document.getElementById("btnenrich");
-      element.classList.add("disabled");
-    }
-    document.getElementById('id_absval').onchange = function() {
-        document.getElementById('id_brd').checked = this.checked;
-
-    };
-  }else if(document.getElementById('id_absval')==null){
-    if(slug.substr(0,3)=='ACH' || slug == 'mirnadragon' || slug.substr(0,10) == 'BRCA_mirna'){
-      document.getElementById('edgetargeting').disabled = true; 
-      document.getElementById('tfgeneselclue_1').disabled = true; 
-    }
-    if(slug == 'mirnadragon' || slug.substr(0,10) == 'BRCA_mirna'){
-      document.getElementById('tfgeneselclue_1').disabled = true; 
-      var element = document.getElementById("btnenrich");
-      element.classList.add("disabled");
-    }
-    document.getElementById('absval').onchange = function() {
-        document.getElementById('brd').checked = this.checked;
-    };
+  // A field of the form that was just submitted has its bare name as its id ("absval"); a field of
+  // a form as the page first shows it has "id_" before the name ("id_absval").
+  function formField(name){
+    return document.getElementById(name) || document.getElementById('id_' + name);
   }
+  var mirnaPage = slug == 'mirnadragon' || slug.substr(0,10) == 'BRCA_mirna';
+  if(slug.substr(0,3)=='ACH' || mirnaPage){
+    formField('edgetargeting').disabled = true;
+  }
+  if(mirnaPage){
+    // the regulators are miRNAs: no CLUEreg query by TF and no TF enrichment
+    formField('tfgeneselclue_1').disabled = true;
+    document.getElementById("btnenrich").classList.add("disabled");
+  }
+  formField('absval').onchange = function() {
+    formField('brd').checked = this.checked;
+  };
 </script>
 
 <script>
