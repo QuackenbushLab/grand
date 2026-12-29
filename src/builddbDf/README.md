@@ -31,7 +31,8 @@ download where the ETag could not be recomputed. The tables of the next section 
 | TCGA 2024, ten sets, and their ten aggregates | built with [tcga-data-nf](https://github.com/QuackenbushLab/tcga-data-nf) | not here | no |
 | `cancer/aggnets/`, 27 aggregate networks of 2021 | not recorded | not here | no |
 | CCLE, 1,376 cell lines | expression, motif and PPI, in the bucket (`cells/expression/CCLE_expression_withinSample.csv`, `cells/motif/regMatCont2ProcessedEdges.csv`, `optPANDA/ppi/ppi_complete.txt`) | MATLAB: netZooM `panda_run`, `lioness_run`; the calls are in `cells/scripts/reproduceccleNetwork.m` of the bucket | in MATLAB R2024b, netZooM 0.5.3: the first two cell lines come out the same to 9 decimals |
-| EGRET: LCL, iPSC, cardiomyocytes | genotypes, eQTL, motif, PPI and expression, in the bucket (the QBiC table of LCL is not) | R, `cells/reproduceEgretBanovich.R` | iPSC: the PANDA network and one EGRET network come out the same to 12 decimals; the others not run |
+| EGRET: LCL, iPSC, cardiomyocytes | genotypes, eQTL, motif, PPI and expression, in the bucket (the QBiC table of LCL is not) | R, `cells/reproduceEgretBanovich.R` | iPSC: the PANDA network and one EGRET network come out the same to 12 decimals; LCL: the PANDA network does; the others not run |
+| EGRET: GM12878, K562 | genotype of each cell line, eQTL, QBiC table, motif, PPI and expression, in the bucket | R, `cells/reproduceEgretCellLines.R` | the steps of the script in Python: both come out the same to 11 decimals; see "The scripts behind the Code buttons" |
 | DRAGON miRNA of CCLE | `cells/expression/CCLE_miRNA_20181103.gct` and `CCLE_expression.csv` of the bucket; DepMap's `sample_info.csv` (not in the bucket) | Python, `cells/generatemirnadragon.py` with netZooPy 0.11.0 `dragon` | the script wrote the two files served (December 2026) |
 | Small molecules: 173,013 samples | GEO GSE92742 and GSE70138, Level 4; two sample tables of 2020, in `drugs/lincs/` of the bucket | Python, `drugs/lincs/` (one step on a GPU) | every step but the GPU one: the expression table, the writer of the two targeting tables and the numbers of the site's tables identical (`infl` could not be checked) |
 | CLUEreg, 19,812 compounds | GEO GSE92742, Level 3; priors, in the bucket | Python, `drugs/lincs/` (one step on a GPU) | every step but the GPU one: the six files of the database and the four null tables identical |
@@ -159,10 +160,11 @@ The Code button of an entry leads to what computes its network from the inputs t
 | Thyroid BONOBO-PANDA (GTEx) | `tissues/reproduceBonoboThyroid.py` |
 | Breast cancer BONOBO (GSE19783) | `cancer/bonobo/reproduceBonoboBreast.py` |
 | EGRET and PANDA of iPSC, iPSC-CM and LCL (six entries) | `cells/reproduceEgretBanovich.R` |
+| EGRET of GM12878 and K562 (two entries) | `cells/reproduceEgretCellLines.R` |
 | small molecules | the steps of "drugs/lincs/" below |
-| TCGA 2024 (20 entries); the netZooR entries of TCGA and of pancreatic cancer; DRAGON; EGRET of GM12878 and K562 | a workflow of [tcga-data-nf](https://github.com/QuackenbushLab/tcga-data-nf) or a notebook of [netbooks](https://github.com/netZoo/netbooks). Not checked here. The notebook of the two EGRET entries analyses the finished networks and does not compute them; there is no script for these two. |
+| TCGA 2024 (20 entries); the netZooR entries of TCGA and of pancreatic cancer; DRAGON | a workflow of [tcga-data-nf](https://github.com/QuackenbushLab/tcga-data-nf) or a notebook of [netbooks](https://github.com/netZoo/netbooks). Not checked here. |
 
-The three scripts of this folder are linked by the address of a commit (migration 0279), so that an
+The four scripts of this folder are linked by the address of a commit (migration 0279), so that an
 address keeps the script as it was checked. Each downloads its inputs by plain https, computes the
 network, and prints the largest difference with the served network. What was checked is at the top
 of each.
@@ -212,7 +214,9 @@ of the inputs, the run, the comparison. Their results equal those of the Python 
 inputs (PANDA and PUMA to the rounding of the reference file, LIONESS to 1e-12, OTTER to 1e-18),
 and a sample without a served network was reported and skipped. The run over several expression
 files was tried the same way on three tissue tables (36 samples): 7e-13, with three genes that had
-been given one value reported and left out. The recipe of release 0.5.3 uses
+been given one value reported and left out. One script was also run in Octave on its real files,
+from the downloads to the comparison: `reproducecancer10Network.m` (glioblastoma, PANDA, 650 TFs by
+10,439 genes) gives the served network to 1e-13. The recipe of release 0.5.3 uses
 MATLAB tables, which Octave does not have: its two calls are the ones run in MATLAB R2024b.
 **No generated script has been run in MATLAB itself yet.**
 
@@ -244,9 +248,10 @@ network, and say how many.
 |---|---|---|
 | `cancer/bonobo/reproduceBonoboBreast.py` | netZooPy 0.10.0, `Bonobo.run_bonobo` with its defaults (single precision, delta estimated for each sample); the served file is the block of the 384 miRNAs by the 19,504 genes | sample GSM496794, computed on blocks of genes: 1e-16. Not run at full size (20 GB) |
 | `tissues/reproduceBonoboThyroid.py` | the class `Ligress` of the branch that brought BONOBO to netZooPy (August 2023): BONOBO with delta estimated from the data, then PANDA on the BONOBO matrix with the prior of the donor's sex. Release 0.10.0 has the functions and not the class, so the script chains them | sample GTEX-111CU-0226-SM-5GZXC, same functions in single precision and blocks of rows: 2.6e-05 (the served network is in double precision). The script equals the class on a cut-down problem (1e-14). Not run at full size (64 GB) |
-| `cells/reproduceEgretBanovich.R` | the R scripts of the EGRET authors (July 2020, pandaR 1.16.0), repeated step by step with the `panda` that netZooR loads | iPSC, the script itself at full size: the PANDA network 3.9e-13, the EGRET network of NA19226 4.3e-13. iPSC-CM and LCL not run |
+| `cells/reproduceEgretBanovich.R` | the R scripts of the EGRET authors (July 2020, pandaR 1.16.0), repeated step by step with the `panda` that netZooR loads | the script itself at full size: iPSC, the PANDA network 3.9e-13 and the EGRET network of NA19226 4.3e-13; LCL, the PANDA network 5.0e-13. iPSC-CM not run |
+| `cells/reproduceEgretCellLines.R` | the R scripts of the EGRET authors for the two cell lines (October 2020, pandaR 1.16.0): the same steps, with the count of alternate alleles read from the genotype file of the cell line (GM12878: the sum of the two alleles of the phased genotype; K562: a column of its own, up to 5) | GM12878 and K562 at full size (687 TFs by 22,936 genes), the same steps in Python: 1.8e-12 and 1.9e-12. The script equals those steps on a cut-down problem (462 genes, the three networks it computes: 2e-14) and reads the two genotype files to the same counts at the 4,678 eQTL variants. The script itself not run at full size (about 50 GB) |
 
-All three compute from the files GRAND serves; the EGRET script also needs the table of gene names
+All four compute from the files GRAND serves; the EGRET scripts also need the table of gene names
 of the EGRET authors, whose public copy is in the test data of netZooR.
 
 Three things found while checking:

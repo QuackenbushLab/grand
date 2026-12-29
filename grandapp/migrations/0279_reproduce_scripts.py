@@ -2,12 +2,14 @@
 # notebook that does not: the BONOBO notebook is the tutorial on yeast, and the EGRET notebook
 # analyses finished networks.  They now lead to scripts of src/builddbDf that compute the networks
 # from the inputs the entries name (README.md there, "The scripts behind the Code buttons").  The
-# addresses name a commit, so that each keeps the script as it was checked.
+# addresses name a commit, so that each keeps the script as it was checked.  The two EGRET entries
+# of the cell lines GM12878 and K562 have a script of their own: each reads another genotype file.
 # The EGRET entry of iPSC-CM named the expression table of LCL; the PANDA entry of the same cell
 # type names the table that both networks were computed from.
 from django.db import migrations
 
 CODE = 'https://github.com/QuackenbushLab/grand/blob/85218ab6b39d17f43e3a41c35be4bbf745a2b2ff/src/builddbDf/'
+CELL_LINES = 'https://github.com/QuackenbushLab/grand/blob/0050279fc5381a28bbc9f2e38524cad7f0c6522f/src/builddbDf/'
 NETBOOKS = 'https://github.com/netZoo/netbooks/blob/main/netbooks/'
 BONOBO = NETBOOKS + 'netZooPy/bonobo_netbook.ipynb'
 EGRET = NETBOOKS + 'netZooR/egret_banovich_netbook.ipynb'
@@ -18,6 +20,7 @@ CHANGES = [
     ('Tissuelanding', [144], 'script', BONOBO, CODE + 'tissues/reproduceBonoboThyroid.py'),
     ('Cancerlanding', [11], 'script', BONOBO, CODE + 'cancer/bonobo/reproduceBonoboBreast.py'),
     ('Celllanding', [35, 36, 37, 38, 39, 40], 'script', EGRET, CODE + 'cells/reproduceEgretBanovich.R'),
+    ('Celllanding', [41, 42], 'script', EGRET, CELL_LINES + 'cells/reproduceEgretCellLines.R'),
     ('Celllanding', [37], 'expression', EXPRESSION % 'LCL', EXPRESSION % 'iPSC-CM'),
 ]
 

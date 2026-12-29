@@ -339,7 +339,7 @@ class ReproduceScripts(SimpleTestCase):
     def test_the_entries_without_a_netzoom_script_lead_to_a_script_of_the_repository(self):
         migration = self.migration()
         scripts = {after for table, entries, field, before, after in migration.CHANGES if field == 'script'}
-        self.assertEqual(len(scripts), 3)
+        self.assertEqual(len(scripts), 4)
         for address in scripts:
             # a commit, not a branch: the address keeps the script as it was checked
             found = re.match(r'^https://github\.com/QuackenbushLab/grand/blob/[0-9a-f]{40}/src/builddbDf/(.+)$', address)
@@ -381,8 +381,11 @@ class ReproduceScripts(SimpleTestCase):
         # iPSC-CM gets its own expression table; LCL keeps the table of LCL
         self.assertEqual([cell['expression'].rsplit('/', 1)[-1] for cell in cells[:2]],
                          ['banovich_iPSC-CM_expression.csv', 'banovich_LCL_expression.csv'])
-        # GM12878 and K562 have no script, and a value that is not the one the migration expects is left alone
-        self.assertEqual((cells[2]['script'], cells[3]['script']), (migration.EGRET, 'changed by hand'))
+        # GM12878 and K562 have a script of their own (another genotype file each), and their expression table stays
+        self.assertTrue(cells[2]['script'].endswith('/src/builddbDf/cells/reproduceEgretCellLines.R'))
+        self.assertEqual(cells[2]['expression'], 'LCL_expression.csv')
+        # a value that is not the one the migration expects is left alone
+        self.assertEqual(cells[3]['script'], 'changed by hand')
         migration.change(1, 0)(apps, None)
         self.assertEqual(json.dumps(apps.tables, sort_keys=True), before)
 
@@ -1065,6 +1068,7 @@ class FileLabels(SimpleTestCase):
                    'data/net_ggn.RData': 'RData', 'lioness-TCGA-AY-A71X-01A-438.h5': 'HDF5', 'CCLE_miRNA_20181103.gct': 'GCT', 'k562.vcf': 'VCF',
                    'reproducetissue1Network.m': 'MATLAB script', 'netbooks/tcga_networks.ipynb': 'Jupyter notebook', 'tcga_wfs.nf': 'Nextflow workflow',
                    'tissues/reproduceBonoboThyroid.py': 'Python script', 'cells/reproduceEgretBanovich.R': 'R script',
+                   'cells/reproduceEgretCellLines.R': 'R script',
                    'a/Lung.csv?versionId=3': 'CSV', 'https://zenodo.org/record/838734#.YPsYy1NKiL8': '', 'https://string-db.org/': '', '': '', None: ''}
         self.assertEqual({address: filelabels.fileFormat(address) for address in written}, written)
 
