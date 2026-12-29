@@ -1,0 +1,53 @@
+{# The visitor's browser sends this form to FormSubmit, which emails it. No csrf_token: it would leave the site. #}
+<p> Please report any bug to the <a href="https://github.com/QuackenbushLab/grand/issues" style="text-decoration: none" target="_blank">issues</a> tab of the website github repo.</p>
+<p> For any suggestion/comment, use the following form:</p>
+<div class="form-area">
+    <form id="contactform" action="{{ contact_form }}" method="post">
+        <input type="hidden" name="_next" value="https://grand.networkmedicine.org{% url 'thanks' %}">
+        <input type="hidden" name="_template" value="table">
+        <input type="hidden" name="_captcha" value="false">
+        {# Hidden from people: a message that fills this field comes from a robot, and FormSubmit drops it. #}
+        <input type="text" name="_honey" class="d-none" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <div class="form-group">
+            <input type="text" name="name" class="form-control" placeholder="Name" aria-label="Name" autocomplete="name" required>
+        </div>
+        <div class="form-group">
+            <input type="email" name="email" class="form-control" placeholder="Email" aria-label="Email" autocomplete="email" required>
+        </div>
+        <div class="form-group">
+            <input type="text" name="_subject" class="form-control" placeholder="Subject" aria-label="Subject" required>
+        </div>
+        <div class="form-group">
+            <textarea name="message" rows="7" cols="20" class="form-control" placeholder="Message" aria-label="Message" required></textarea>
+        </div>
+        <div class="form-actions">
+            <button type="submit" class="btn btn-m btn-secondary">Submit</button>
+        </div>
+        <p id="contactstatus" class="mt-2 mb-0" role="status"></p>
+        <p class="small text-muted mt-2">Your message is sent through <a href="https://formsubmit.co" style="text-decoration: none" target="_blank" rel="noopener">FormSubmit</a>, which emails it to us and keeps it for 30 days.</p>
+    </form>
+</div>
+<script>
+    // FormSubmit can take a minute to answer, so the message is sent from here: the page says that it is on its way,
+    // and keeps the text if it does not get through. Without this script the browser sends the form by itself.
+    document.getElementById('contactform').addEventListener('submit', function (event) {
+        event.preventDefault();
+        const form = this, button = form.querySelector('button'), status = document.getElementById('contactstatus');
+        const say = function (text, look) { status.textContent = text; status.className = 'mt-2 mb-0 ' + look; };
+        button.disabled = true;
+        say('Sending your message. This can take a minute.', '');
+        fetch(form.action.replace('formsubmit.co/', 'formsubmit.co/ajax/'), {
+            method: 'POST',
+            headers: {'Accept': 'application/json'},
+            body: new URLSearchParams(new FormData(form))
+        }).then(function (answer) {
+            return answer.json();
+        }).then(function (answer) {
+            if (String(answer.success) !== 'true') throw new Error(answer.message);
+            window.location.href = "{% url 'thanks' %}";
+        }).catch(function () {
+            button.disabled = false;
+            say('Your message may not have been sent. Please try again, or use the issues tab above.', 'text-danger');
+        });
+    });
+</script>

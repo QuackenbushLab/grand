@@ -13,7 +13,6 @@ https://docs.djangoproject.com/en/1.11/ref/settings/
 import datetime
 import os
 from . import local_settings
-from .local_settings import EMAIL_HOST_USER, EMAIL_HOST_PASSWORD
 
 # Build paths inside the project like this: os.path.join(BASE_DIR, ...)
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -153,11 +152,6 @@ STATICFILES_DIRS = [
 # Behind nginx, Django sees https only through the X-Forwarded-Proto header (sent by nginx's
 # proxy_params, trusted by gunicorn on a unix socket); listing the origins keeps forms working without it.
 CSRF_TRUSTED_ORIGINS = ['https://grand.networkmedicine.org', 'https://www.grand.networkmedicine.org']
-
-EMAIL_BACKEND       = 'django.core.mail.backends.smtp.EmailBackend'
-EMAIL_USE_TLS       = True
-EMAIL_PORT          = 587
-EMAIL_HOST          = 'smtp.gmail.com'
 
 REST_FRAMEWORK = {
     'DEFAULT_RENDERER_CLASSES': (

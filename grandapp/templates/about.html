@@ -1,40 +1,15 @@
 {% extends "base.html" %}
-{% load static widget_tweaks %}
 
 {% block title %}Contact | GRAND{% endblock %}
 
 {% block content %}
 <div class="container">
     <div class="row">
-    <div class="offset-sm-1 col-sm-9 mb-5">
+        <div class="offset-sm-1 col-sm-9 mb-5">
             <section class="col mt-5 ml-3">
-    <p> Please report any bug to the <a href="https://github.com/QuackenbushLab/grand/issues" style="text-decoration: none" target="_blank">issues</a> tab of the website github repo.</p>
-    <p> For any suggestion/comment, use the following form:</p>
-    <div class="form-area"> 
-        <form action="{% url 'about' %}" role="form" method="post">
-	 	    {% csrf_token %}
-                    <div class="form-group">
-                        {% render_field contactform.contact_name class="form-control" placeholder="Name" %}
-                    </div>
-                    <div class="form-group">
-                        {% render_field contactform.contact_email class="form-control" placeholder="Email" %}
-                    </div>
-
-                    <div class="form-group">
-                        {% render_field contactform.contact_subject class="form-control" placeholder="Subject" %}
-                    </div>
-                    <div class="form-group">
-                        {% render_field contactform.content class="form-control" placeholder="Message" %}                
-                    </div>
-
-        <div class="form-actions">
-        <button type="submit"  name="submit" class="btn btn-m btn-secondary">Submit</button>
+                {% include "partials/contactform.html" %}
+            </section>
         </div>
-        </form>
-	</section>
     </div>
-    </div>
-</div>
-
 </div>
 {% endblock content %}

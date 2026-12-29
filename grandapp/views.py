@@ -10,8 +10,8 @@ from .models import Drugdesc, Breastsample, Cervixsample, Liversample, Ggbmd1sam
 from .models import Pancreassample, Drugcombsup, Drugcombsdown, Gobp, Cellpage, Celllanding, Cellsample, Gse197sample
 from .models import Gobpbygene, Gwascata, Gwascatabygene, Pandaac, Dragonac, Tissueac, Cancerpheno
 from .models import Enrichtfs, Enrichgenes, Otterac, Egret, Tissuesampleegret, Tissuesamplethy
-from django.core.mail import BadHeaderError, EmailMessage, send_mail
-from .forms import ContactForm, GeneForm, DiseaseForm, NetForm, BabelForm, TarForm, ClueForm, DocumentForm, CompForm, DiffTarForm
+from django.core.mail import BadHeaderError
+from .forms import GeneForm, DiseaseForm, NetForm, BabelForm, TarForm, ClueForm, DocumentForm, CompForm, DiffTarForm
 from . import genenames, netcache, uploads, usage
 from django.conf import settings
 from django.db import transaction
@@ -29,6 +29,7 @@ from itertools import chain
 
 # file upload
 from django.urls import reverse
+from django.views.decorators.http import require_safe
 from django.template import RequestContext
 
 # for enrich disease
@@ -1562,63 +1563,28 @@ def diseasetissuetar(request, id):
     data = serializers.serialize("json", tissuetar)
     return render(request, 'diseaseresulttissuetar.html', {'params':params,'tissuetar':tissuetar,'id':id, 'data': data, 'sense':sense})
 
+# The contact form goes from the visitor's browser to FormSubmit, which emails it to the address behind this
+# code. The site keeps no mail password and no copy of the message. A new address means a new code: send the
+# form once to https://formsubmit.co/<address>, and the confirmation email holds it.
+CONTACT_FORM = 'https://formsubmit.co/b118e82ea8023df669f5534f46589bd8'
+
+def contactPage(request, template):
+    # FormSubmit is switched on for one name of the site.
+    if request.get_host().startswith('www.'):
+        return redirect('https://grand.networkmedicine.org' + request.path)
+    response = render(request, template, {'contact_form': CONTACT_FORM})
+    # FormSubmit reads the site a message comes from in the Referer header, which Django's default policy
+    # (same-origin) leaves out. These two pages send the name of the site and nothing more.
+    response['Referrer-Policy'] = 'strict-origin-when-cross-origin'
+    return response
+
+@require_safe
 def about(request):
-    if request.method == 'GET':
-        form = ContactForm()
-    else:
-        form = ContactForm(request.POST)
-        if form.is_valid():
-            contact_name    = request.POST['contact_name']
-            contact_email   = request.POST['contact_email']
-            contact_subject = request.POST['contact_subject']
-            content         = request.POST['content']
-            print(settings.EMAIL_HOST_USER)
-            try:
-                send_mail(subject=contact_subject, message=content, from_email=settings.EMAIL_HOST_USER, recipient_list=['marouen.b.guebila@gmail.com',], fail_silently=False)
-            except BadHeaderError:
-                return HttpResponse('Invalid header found.')
-            return redirect('thanks')
-        else:
-            return redirect('erroremail')
-    return render(request, "about.html", {'contactform': form})
+    return contactPage(request, 'about.html')
 
+@require_safe
 def thanks(request):
-    if request.method == 'GET':
-        form = ContactForm()
-    else:
-        form = ContactForm(request.POST)
-        if form.is_valid():
-            contact_name    = request.POST['contact_name']
-            contact_email   = request.POST['contact_email']
-            contact_subject = request.POST['contact_subject']
-            content         = request.POST['content']
-            try:
-                send_mail(subject=contact_subject, message=content, from_email=settings.EMAIL_HOST_USER, recipient_list=['marouen.b.guebila@gmail.com',], fail_silently=False)
-            except BadHeaderError:
-                return HttpResponse('Invalid header found.')
-            return redirect('thanks')
-        else:
-            return HttpResponse('Error')
-    return render(request, "thankyou.html", {'contactform': form})
-
-def erroremail(request):
-    if request.method == 'GET':
-        form = ContactForm()
-    else:
-        form = ContactForm(request.POST)
-        if form.is_valid():
-            contact_name    = request.POST['contact_name']
-            contact_email   = request.POST['contact_email']
-            contact_subject = request.POST['contact_subject']
-            content         = request.POST['content']
-            try:
-                send_mail(subject=contact_subject, message=content, from_email=settings.EMAIL_HOST_USER, recipient_list=['marouen.b.guebila@gmail.com',], fail_silently=False)
-            except BadHeaderError:
-                return HttpResponse('Invalid header found.')
-            return redirect('thanks')
-        else:
-            return redirect('erroremail')
-    return render(request, "erroremail.html", {'contactform': form})
+    return contactPage(request, 'thankyou.html')
 
 ENRICHMENT_TFS = 'src/diseaseEnr/TF_names_v_1.01.csv'
 

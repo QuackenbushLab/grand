@@ -1,16 +1,6 @@
 from django import forms
 from .models import Lala, netmod, tarmod, cluemod, compmod, difftarmod
 
-class ContactForm(forms.Form):
-    contact_name    = forms.CharField(required=True, label="Name")
-    contact_email   = forms.EmailField(required=True, label="Email")
-    contact_subject = forms.CharField(required=True, label="Subject")
-    content = forms.CharField(
-        required=True,
-        widget=forms.Textarea(attrs={'rows':7, 'cols':20}),
-        label="Message"
-    )
-
 class GeneForm(forms.Form):
     CHOICES = [('Gene targeting','Gene targeting'),('TF targeting','TF targeting')]
     contentup = forms.CharField(
