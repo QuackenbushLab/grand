@@ -1363,6 +1363,8 @@ def celllanding(request,slug):
             print(slug2)
             cellsample = Cellsample.objects.filter(disease=slug2).filter(presexp=1)
             print(cellsample)
+        # The four variables of the scatter charts as numbers, 'NA' where there is none: on the objects in memory,
+        # from which the page is made. Nothing is saved, so a page view writes nothing to the database.
         for cells in cellsample:
             try:
                 cells.age=float(cells.age)
@@ -1380,7 +1382,6 @@ def celllanding(request,slug):
                 cells.doublt=float(cells.doublt)
             except:
                 cells.doublt='NA'
-            cells.save()
         if (slug == 'ipsc') or (slug == 'cm'):
             data = serialize_samples(cellsampleEgret)
         else:
