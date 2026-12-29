@@ -361,26 +361,45 @@ def motifKey(slug, where):
     key = mapObjectkey(slug, modality='motif', sex=where[6])[0]
     return None if key == where[0] else key
 
-def pageExpression(slug):
+# The expression table of the DRAGON miRNA network is the only one with a cell line in each row and
+# a gene or a miRNA in each column.  Read as the others are, with a gene in each row, it gave a
+# mean for each cell line, no node was found in it, and every node was drawn at one size.
+CELL_LINES_IN_ROWS = 'cells/expression/merged_gene_mirna.csv'
+
+def pageExpression(slug, regulators=()):
     """What the nodes of a network page are sized by under "expression": the mean expression of
     each gene in the table mapObjectkey names for the page, and the mean of the whole table.  For
-    the networks made for one sex, the samples of that sex."""
+    the networks made for one sex, the samples of that sex.
+
+    The table of the DRAGON miRNA network holds two measures: its genes are log2(TPM + 1), and
+    its miRNAs, the `regulators` of the network, are levels that are not on a log scale, the
+    largest mean 10,000 times the smallest.  Sized by such means, a drawing has one or two large
+    nodes and every other node as small as the smallest.  A miRNA is therefore sized by
+    log2(mean + 1): for the size of a node only, the table and the network are as they are."""
     where   = mapObjectkey(slug, modality='expression')
+    if where[0] == CELL_LINES_IN_ROWS:
+        means  = expressionMeans(where[0], samplesInRows=True)[0].copy()
+        mirnas = means.index.isin([str(name) for name in regulators])
+        means[mirnas] = np.log2(means[mirnas].clip(lower=0) + 1)
+        return means, float(means.mean())
     samples = where[13] if where[6] == 'MALE' else where[14] if where[6] == 'FEMALE' else []
     return expressionMeans(where[0], samples)
 
-def expressionMeans(object_key, samples=()):
+def expressionMeans(object_key, samples=(), samplesInRows=False):
     """The mean of each row of an expression table of the bucket and the mean of all its values,
-    over the columns numbered in `samples` when some are.  The server keeps both once worked out,
-    as it keeps the networks (netcache.py): reading a table of 30,000 genes by hundreds of samples
-    for two hundred numbers took most of the time of such a drawing."""
+    over the columns numbered in `samples` when some are.  samplesInRows: the table has a sample in
+    each row and a gene in each column, and the means are those of its columns.  The server keeps
+    both once worked out, as it keeps the networks (netcache.py): reading a table of 30,000 genes by
+    hundreds of samples for two hundred numbers took most of the time of such a drawing."""
     client, bucket = bucketOf(object_key)
     version = netcache.version(client.head_object(Bucket=bucket, Key=object_key))
     part    = 'all' if len(samples) == 0 else hashlib.sha1(np.asarray(samples, dtype='int64').tobytes()).hexdigest()[:12]
+    if samplesInRows:
+        part = 'columns'        # not 'all': a server may hold the means of the rows of this very file
     means   = netcache.readMeans(object_key, part, version)
     if means is None:
-        table = fetchNetwork(object_key, sexind=samples)
-        rows  = table.mean(axis=1)
+        table = fetchNetwork(object_key, sexind=[] if samplesInRows else samples)
+        rows  = table.mean(axis=0 if samplesInRows else 1)
         means = pd.Series(rows.to_numpy(dtype='float64'), index=pd.Index([str(name) for name in rows.index])), float(table.values.mean())
         netcache.writeMeans(object_key, part, version, *means)
     return means
@@ -565,7 +584,7 @@ def networksagg(request,slug):
         if dt=='dtt':
             sizes = (df.sum(axis=1), df.sum(axis=0))
         elif dt=='dee':
-            sizes = pageExpression(slug)
+            sizes = pageExpression(slug, df.index)
         df,found,ngwas,ngenesfound=selectgenes(df,tfgenesel,geneform,tfform,goform,gwasform)
         motif = None
         if edgetargeting == 'on':

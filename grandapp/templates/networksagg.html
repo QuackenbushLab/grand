@@ -191,7 +191,7 @@ Please click on the submit button after selecting the parameters to retrieve the
                             data-bs-animation="false"
                             data-bs-placement="top"
                             data-bs-html="true"
-                            data-bs-content="Scale node size by average expression across samples for aggregate networks; for single-sample networks, node size is also the average across all samples as well; for sex-specific networks, node size is the average across males if patient is male and across females if patient is female.">
+                            data-bs-content="Scale node size by average expression across samples for aggregate networks; for single-sample networks, node size is also the average across all samples as well; for sex-specific networks, node size is the average across males if patient is male and across females if patient is female.{% if slug == 'mirnadragon' %} In this network, a gene is sized by its average log2(TPM + 1) across the cell lines and a miRNA by log2(average level + 1).{% endif %}">
                           expression</a></small>
                         </div>
                         <div style="float: left;">
