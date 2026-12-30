@@ -24,7 +24,7 @@ import numpy as np
 import pandas as pd
 from django.conf import settings
 from django.core.cache import cache
-from django.test import RequestFactory, SimpleTestCase
+from django.test import RequestFactory, SimpleTestCase, override_settings
 from django.template import Context, Template, loader
 
 from . import api_views, filelabels, genenames, models, netcache, serializers, tables, uploads, views
@@ -1166,6 +1166,40 @@ class DrugPageSamples(SimpleTestCase):
         for drug, drawing in (('vorinostat', 'vorinostat'), ('atenolol-(+/-)', 'atenolol-(+-)')):
             page, saves = self.page(drug)
             self.assertEqual((page['drugdesc'].image_name, saves), (drawing, 0))
+
+
+class ContactForm(SimpleTestCase):
+    """The contact form, on the contact page and on the page that says thank you: the visitor's browser
+    sends it to FormSubmit, which emails it."""
+
+    def test_the_form_goes_to_formsubmit_with_what_it_needs(self):
+        for path in ('/about/', '/thanks/'):
+            page = self.client.get(path).content.decode()
+            form = re.search(r'<form id="contactform" action="https://formsubmit\.co/[0-9a-f]{32}" method="post">(.*?)</form>', page, re.S)
+            self.assertIsNotNone(form, path)
+            self.assertEqual(re.findall(r'<(?:input|textarea)[^>]* name="(\w+)"', form.group(1)),
+                             ['_next', '_template', '_captcha', '_honey', 'name', 'email', '_subject', 'message'], path)
+            self.assertIn('name="_next" value="https://grand.networkmedicine.org/thanks/"', form.group(1), path)
+
+    def test_neither_our_address_nor_a_csrf_token_is_in_the_page(self):
+        for path in ('/about/', '/thanks/'):
+            page = self.client.get(path).content.decode()
+            self.assertNotIn('csrfmiddlewaretoken', page, path)
+            self.assertNotRegex(page, r'@(gmail|hsph|channing)', path)
+
+    def test_formsubmit_sees_the_name_of_the_site(self):
+        """It refuses a message without one.  Every other page keeps the default, which shows nothing."""
+        self.assertEqual(self.client.get('/about/')['Referrer-Policy'], 'strict-origin-when-cross-origin')
+        self.assertEqual(self.client.get('/no-such-page/')['Referrer-Policy'], 'same-origin')
+
+    @override_settings(ALLOWED_HOSTS=['*'])
+    def test_the_form_opens_under_one_name_of_the_site(self):
+        """FormSubmit is switched on for each name apart."""
+        page = self.client.get('/about/', headers={'host': 'www.grand.networkmedicine.org'})
+        self.assertEqual((page.status_code, page['Location']), (302, 'https://grand.networkmedicine.org/about/'))
+
+    def test_a_page_opened_before_the_change_is_not_told_that_its_message_was_sent(self):
+        self.assertEqual(self.client.post('/about/', {'contact_name': 'A'}).status_code, 405)
 
 
 class NamedSelection(SimpleTestCase):
