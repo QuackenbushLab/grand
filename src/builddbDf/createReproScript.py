@@ -93,18 +93,17 @@ KNOWN = {
 }
 
 # The Code button of the small molecules page pointed at this script until December 2026. The page
-# now points at the steps of the code that computes the drug files (DRUG_CODE, a commit of this
-# repository, so that the address keeps what it shows); the script says so to whoever still has it.
+# now points at a notebook of this folder that computes the network of a drug sample (DRUG_CODE); the
+# script says so to whoever still has it.
 DRUG_SCRIPT = 'drugs/scripts/reproducedrug1Network.m'
-DRUG_CODE = 'https://github.com/QuackenbushLab/grand/blob/4c6f7ed86f765e7deb636a8e8f11eb6d348e5eef/src/builddbDf/README.md#drugslincs'
+DRUG_CODE = 'https://github.com/QuackenbushLab/grand/blob/master/src/builddbDf/drugs/reproduceDrugNetwork.ipynb'
 DRUG_TEXT = """function reproducedrug1Network()
 % GRAND database (https://grand.networkmedicine.org), small molecules.
-% The files of the small molecules page (the expression signatures of the 173,013 samples and their
-% TF and gene targeting scores) are computed by Python scripts of the GRAND repository, in
-% src/builddbDf/drugs/lincs. The steps, in the order they run, and the inputs of each:
+% The networks of the small molecules are computed in Python. This notebook computes the network of
+% one of the 173,013 samples and compares its scores with the served ones:
 %   {code}
-% There is no MATLAB script for these files.
-    error('reproducedrug1Network:moved', ['The drug files are computed by Python scripts. The steps are at\\n' ...
+% There is no MATLAB script for these networks.
+    error('reproducedrug1Network:moved', ['The drug networks are computed in Python, by this notebook:\\n' ...
         '{code}']);
 end
 """

@@ -352,19 +352,65 @@ class ReproduceScripts(SimpleTestCase):
         self.assertEqual(self.script.EXPRESSION_SCALE['cancer_colon_expression_geo.txt'][0], 'log2(x+1)')
         self.assertIn("if ~strcmp(expScale, 'log2(x+1)')\n", self.body)
 
-    def test_the_drug_page_and_the_old_drug_script_point_at_the_code_of_the_drug_files(self):
+    def test_the_drug_page_and_the_old_drug_script_point_at_the_notebook(self):
         code = self.script.DRUG_CODE
-        self.assertRegex(code, r'^https://github\.com/QuackenbushLab/grand/blob/[0-9a-f]{40}/src/builddbDf/README\.md#drugslincs$')
-        with open(os.path.join(self.folder, 'README.md')) as handle:
-            self.assertIn('\n## drugs/lincs/\n', handle.read())
+        self.assertEqual(code, 'https://github.com/QuackenbushLab/grand/blob/master/src/builddbDf/drugs/reproduceDrugNetwork.ipynb')
+        self.assertTrue(os.path.exists(os.path.join(self.folder, 'drugs', 'reproduceDrugNetwork.ipynb')))
         with open(os.path.join(settings.BASE_DIR, 'grandapp', 'templates', 'drugslanding.html')) as handle:
             page = handle.read()
         self.assertIn('<a href="%s" title="{%% filelabel drug \'script\' \'%s\' %%}"' % (code, code), page)
+        self.assertNotIn('README', page)
         self.assertNotIn('reproducedrug1Network', page)
         with tempfile.TemporaryDirectory() as folder:
             pointer = self.script.scripts(self.database(folder))[self.script.DRUG_SCRIPT]
         self.assertTrue(pointer.startswith('function reproducedrug1Network()\n'))
         self.assertEqual(pointer.count(code), 2)
+
+    def test_the_functions_of_the_drug_notebook_are_those_of_the_scripts(self):
+        """On a small made-up example, the functions of the notebook give what the scripts behind the served
+        files give: PANDA as in drugs/lincs/panda2019.py, and correlations without a sample as if that sample
+        had never been there."""
+        with open(os.path.join(self.folder, 'drugs', 'reproduceDrugNetwork.ipynb')) as handle:
+            cells = [''.join(cell['source']) for cell in json.load(handle)['cells'] if cell['cell_type'] == 'code']
+        for cell in cells:
+            compile(cell, 'cell', 'exec')
+        notebook = {'np': np, 'print': lambda *words: None}
+        for cell in cells:
+            if re.match(r'def (normalize|coexpression)\(', cell):
+                exec(cell, notebook)
+        path = os.path.join(self.folder, 'drugs', 'lincs', 'panda2019.py')
+        spec = importlib.util.spec_from_file_location('panda2019', path)
+        script = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(script)
+
+        random = np.random.default_rng(1)
+        motifs = (random.random((20, 90)) < 0.3) * random.choice([1, 0.5], (20, 90))
+        interactions = np.maximum(np.eye(20), 0.3 * (random.random((20, 20)) < 0.1))
+        interactions = np.maximum(interactions, interactions.T)
+        expression = random.normal(size=(90, 200)) + random.normal(size=(90, 4)) @ random.normal(size=(4, 200))
+        prior, proteins = notebook['normalize'](motifs), notebook['normalize'](interactions)
+        np.testing.assert_allclose(prior, script.normalize_network(motifs, np), atol=1e-12)
+
+        centred = expression - expression.mean(axis=1, keepdims=True)
+        products = centred @ centred.T
+        network = notebook['panda'](prior, notebook['coexpression'](products, 0), proteins)
+        together = script.normalize_network(script.coexpression(expression.T, np), np)
+        np.testing.assert_allclose(network, script.panda(prior, together, proteins, 0.1, np)[0], atol=1e-10)
+
+        x = centred[:, 7]
+        without = notebook['coexpression'](products - 200 / 199 * np.outer(x, x), 1)
+        apart = np.corrcoef(np.delete(expression, 7, axis=1))
+        apart = (apart - apart.mean(axis=0)) / apart.std(axis=0, ddof=1)
+        np.testing.assert_allclose(without, (apart + apart.T) / np.sqrt(2), atol=1e-10)
+
+    def test_no_code_button_opens_a_page_of_text(self):
+        """A Code button leads to code: no README, no folder."""
+        with open(os.path.join(settings.BASE_DIR, 'grandapp', 'templates', 'drugslanding.html')) as handle:
+            links = [self.script.DRUG_CODE] + re.findall(r'href="(https://github\.com/QuackenbushLab/grand/[^"]*)"', handle.read())
+        links += [after for _, _, field, _, after in self.migration().CHANGES if field == 'script']
+        self.assertGreater(len(links), 5)
+        for link in links:
+            self.assertRegex(link, r'\.(ipynb|py|R|m|nf)$')
 
     def migration(self):
         path = os.path.join(settings.BASE_DIR, 'grandapp', 'migrations', '0279_reproduce_scripts.py')
@@ -1272,8 +1318,8 @@ class FileLabels(SimpleTestCase):
         self.assertEqual(filelabels.entryLabel(drug), '10-DEBC · Connectivity Map · PANDA-LIONESS')
         self.assertEqual(filelabels.fileLabel(drug, 'ppi'), 'Small-molecule drugs · Connectivity Map · PANDA-LIONESS · PPI prior (TXT)')
         self.assertEqual(filelabels.fileLabel(drug, 'expression'), 'Small-molecule drugs · Connectivity Map · PANDA-LIONESS · expression (CSV)')
-        self.assertEqual(filelabels.fileLabel(drug, 'script', 'https://github.com/QuackenbushLab/grand/blob/4c6f7ed/src/builddbDf/README.md#drugslincs'),
-                         'Small-molecule drugs · Connectivity Map · PANDA-LIONESS · code to reproduce the network')
+        self.assertEqual(filelabels.fileLabel(drug, 'script', 'https://github.com/QuackenbushLab/grand/blob/master/src/builddbDf/drugs/reproduceDrugNetwork.ipynb'),
+                         'Small-molecule drugs · Connectivity Map · PANDA-LIONESS · code to reproduce the network (Jupyter notebook)')
         self.assertEqual(filelabels.fileLabel(drug, 'network'), '')
         self.assertEqual(filelabels.apart(drug), '')
 
