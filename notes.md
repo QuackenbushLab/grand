@@ -52,6 +52,40 @@ the whole 12 GB and to correcting over the compounds it shows:
 The usage counters ("gene sets analyzed so far", CLUEreg result slots) live in `stats.sqlite3`,
 so replacing `db.sqlite3` no longer resets them. Never overwrite `stats.sqlite3`.
 
+**Backups** (`src/server/backup.py`, run by cron at 08:17 UTC; its messages are in `~/backup.log`)
+
+| what | how often | kept |
+|---|---|---|
+| the two databases | every day, in `backups/site/` of the bucket `granddb` (private) | 90 days |
+| the whole disk of the server | once a week, as a snapshot named `grand-server-<date>` | the last five |
+| files of the bucket that were deleted or replaced | always (the bucket is versioned) | 90 days |
+
+To put a database back:
+
+    cd ~ && DAY=2026-12-30
+    ~/venv312/bin/python -c "import boto3; boto3.client('s3').download_file('granddb', 'backups/site/db-$DAY.sqlite3.gz', 'db.gz')"
+    gunzip -c db.gz > db.sqlite3
+    sudo systemctl stop gunicorn.socket gunicorn
+    mv ~/granddb/db.sqlite3 ~/db.before.sqlite3 && mv db.sqlite3 ~/granddb/
+    sudo systemctl start gunicorn.socket
+
+To put a file of the bucket back, list its versions (`aws s3api list-object-versions --bucket granddb --prefix
+<path of the file>`). For a deleted file, delete its delete marker (`aws s3api delete-object` with the marker's
+`--version-id`). For a replaced one, copy the older version over it (`aws s3api copy-object --copy-source
+'granddb/<path>?versionId=<id>'`; a file over 5 GB has to be downloaded and uploaded again).
+
+To put the whole server back: in the EC2 console, make an image of the latest snapshot, start an instance from
+it with the type, key pair and security group of the table below, and move the Elastic IP to it.
+
+**Alarms.** `src/server/check_site.py` opens the home page every minute and tells CloudWatch whether it answered.
+Two alarms (us-east-1) send an email: `GRAND website does not answer`, after five minutes without an answer or
+without a message from the server, and `GRAND has no fresh backup`, after two days. Both scripts use the AWS key
+in `~/.aws/`: when that key is replaced, put the new one there, or both alarms go off.
+
+**Storage.** The files of the bucket are in S3 Intelligent-Tiering, which moves a file nobody opens for 30 and 90
+days to cheaper storage, and back when it is opened. Links and speed stay the same. This is a rule of the bucket:
+a new file needs nothing.
+
 **Release checklist**
 - bump `GRAND_VERSION` and `GRAND_LAST_UPDATE` in `granddb/settings.py` (shown on the home page and footer)
 - add an entry to `grandapp/templates/partials/changelog.html`
@@ -71,7 +105,7 @@ footer); shared pieces are in `grandapp/templates/partials/`. Site styles: `stat
 
 | | |
 |---|---|
-| instance | `i-00e52a264f0d1210f`, t3.2xlarge, us-east-1f, Ubuntu 24.04.5, 100 GB gp3 |
+| instance | `i-00e52a264f0d1210f`, t3.xlarge (t3.2xlarge until 30 December 2026), us-east-1f, Ubuntu 24.04.5, 100 GB gp3 |
 | address | Elastic IP `54.198.242.124` (the old host had none, so its address changed on every stop) |
 | key pair | `grand-2026`, the public half of `Virginia.pem`. The old host's `CommonVirginia` key pair is **not** that key: `Virginia.pem` works there only because its public key was added to `~/.ssh/authorized_keys` by hand |
 | security group | `sg-0dac9caf3712b56c1`, ports 22, 80 and 443 only (the old `grand` group also opened 3389, 3838, 5901, 8000, 8001, 8080, 8787 and 8888) |
@@ -211,24 +245,13 @@ while gunicorn kills a worker after 30 s by default. Then:
 The last command should print 200 (logs: `journalctl -u gunicorn`).
 
 **8. nginx** serves `/static/` straight from the checkout (there is no `collectstatic`) and passes
-everything else to gunicorn. `/etc/nginx/sites-available/granddb`:
+everything else to gunicorn. Its settings are in `src/server/nginx.conf`. They name the certificate, so copy
+`/etc/letsencrypt/` from the old host first (as root, keeping its links):
 
-    server {
-        listen 80;
-        server_name grand.networkmedicine.org www.grand.networkmedicine.org;
-        client_max_body_size 500M;  # network uploads
+    sudo cp ~/granddb/src/server/nginx.conf /etc/nginx/sites-available/granddb
 
-        location = /favicon.ico { access_log off; log_not_found off; }
-        location /static/ {
-            root /home/ubuntu/granddb;
-        }
-
-        location / {
-            include proxy_params;     # passes X-Forwarded-Proto: Django then knows the request is HTTPS
-            proxy_read_timeout 300s;  # as gunicorn's --timeout
-            proxy_pass http://unix:/run/gunicorn.sock;
-        }
-    }
+A browser keeps a file of `/static/` for a day, and for a year when the page loads it with a version
+(`main.css?v=2`). **Whenever such a file changes, raise the number where it is loaded.**
 
 Then (nginx runs as `www-data`, and 24.04 creates home directories without access for others):
 
@@ -242,17 +265,15 @@ Test from your machine before switching, with the new host's address:
 `/etc/hosts` and try a network page, a drug page, a CLUEreg analysis, an upload and the contact form
 (the mail goes out through Gmail SMTP, which may need attention from a new address).
 
-**9. Switch and HTTPS**: copy `stats.sqlite3` once more (step 3), and any `media/` uploaded since; then
-point the DNS name at the new host (or move the old host's Elastic IP to it). Let's Encrypt checks the
-name over HTTP, so run certbot after the switch:
+**9. Switch**: copy `stats.sqlite3` once more (step 3), and any `media/` uploaded since; then point the DNS
+name at the new host (or move the old host's Elastic IP to it). A systemd timer renews the certificate; Let's
+Encrypt checks the name over HTTP, so try it after the switch:
 
-    sudo certbot --nginx -d grand.networkmedicine.org -d www.grand.networkmedicine.org
     sudo certbot renew --dry-run
 
-certbot adds the HTTPS server block and the redirect from HTTP, and a systemd timer renews the certificate.
-To avoid the minutes without HTTPS, copy `/etc/letsencrypt/` from the old host first (as root, keeping its
-links) and choose to reinstall the existing certificate. Leave the old host running until the DNS change
-has spread, and keep it (stopped) or a snapshot of its disk until you are sure nothing is missing.
+Then switch on the backup and the check of the site: `crontab ~/granddb/src/server/crontab`. Leave the old
+host running until the DNS change has spread, and keep it (stopped) or a snapshot of its disk until you are
+sure nothing is missing.
 
 **Library static files**: `static/admin`, `static/rest_framework` and `static/drf-yasg` are copies of
 those packages' static files and must match the installed versions. After upgrading Django,
@@ -263,8 +284,8 @@ djangorestframework or drf-yasg, refresh them on a development machine (virtuale
     rsync -a --delete --delete-excluded --exclude '*.map' $SP/rest_framework/static/rest_framework/ static/rest_framework/
     rsync -a --delete --delete-excluded --exclude '*.map' $SP/drf_yasg/static/drf-yasg/ static/drf-yasg/
 
-`gunicorn.service`, `gunicorn.socket` and `granddb.sites.available` at the top of the repository are the
-2019 originals (old virtualenv path and host names); use the versions above.
+`gunicorn.service` and `gunicorn.socket` at the top of the repository are the 2019 originals (old virtualenv
+path); use the versions above.
 
 ---
 
