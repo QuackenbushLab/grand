@@ -1484,7 +1484,7 @@ def analysis(request):
                  return HttpResponse('Invalid header found.')
              return redirect('/drugresult/' + str(accessKey) + '/reverse/')
     analyses_count = usage.get_count(usage.GENE_SETS_ANALYZED)
-    return render(request, 'analysis.html', {'geneform':form, 'analyses_count':analyses_count})
+    return render(request, 'analysis.html', {'geneform':form, 'analyses_count':analyses_count, 'cluereg':CLUEREG})
 
 def drugresult(request, id):
     params   = Params.objects.filter(query=id)
@@ -1759,6 +1759,10 @@ def combDf(sparse_matrix_combined,max_display,drugNames,indSort,mode):
     resdfcomb = resdfcomb.sort_values(by=['abscosine'])
     print(resdfcomb)
     return resdfcomb
+
+# What the CLUEreg page says of the version in use: when its database or its statistics last changed, and
+# what the database holds (the matrices src/cluereg/data/sparse_cmapreg*.npz).  Change this with them.
+CLUEREG = {'version': 'December 2026', 'compounds': 19812, 'tfs': 644, 'genes': 12282}
 
 _drugDatabase = {}
 

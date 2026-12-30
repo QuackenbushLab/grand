@@ -1201,6 +1201,19 @@ class References(SimpleTestCase):
         self.assertEqual(re.findall(r'<a [^>]*href ?= ?"%s"[^>]*>(.*?)</a>' % re.escape(drug.refs), page), ['vorinostat'])
 
 
+class CluregVersion(SimpleTestCase):
+    """The version of CLUEreg on its page, and what it says of the database."""
+
+    def test_the_page_names_the_version_and_the_size_of_the_database(self):
+        for name, half in (('sparse_cmapregtf', 'tfs'), ('sparse_cmapreg', 'genes')):
+            with np.load(os.path.join(settings.BASE_DIR, 'src', 'cluereg', 'data', name + '.npz')) as matrix:
+                self.assertEqual(sorted(matrix['shape']), sorted((2 * views.CLUEREG[half], views.CLUEREG['compounds'])))
+        page = loader.render_to_string('analysis.html', {'geneform': views.GeneForm(auto_id=True), 'analyses_count': 1, 'cluereg': views.CLUEREG})
+        version = ' '.join(re.sub(r'<[^>]+>', '', re.search(r'<p [^>]*id="clueregversion">(.*?)</p>', page, re.S).group(1)).split())
+        self.assertEqual(version, 'CLUEreg version: %s &middot; 19,812 compounds, targeting of 644 TFs and 12,282 genes' % views.CLUEREG['version'])
+        self.assertEqual(page.count('19,812'), 3)           # the version, the tour and the description give one number
+
+
 class CellPages(SimpleTestCase):
     """The two charts at the top of a cell line page: two bar charts, or on five pages two scatter charts.
     Each pair has its own script, which fails on a page without its canvases."""
