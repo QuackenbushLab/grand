@@ -18,8 +18,6 @@
 #
 # Needs   netZooR (it loads the panda of pandaR), data.table and dplyr; internet for the inputs
 #         (the motif prior is 1.3 GB; an EGRET network also needs the genotype table, 3.9 GB).
-#         On 2026-12-28 the QBiC table of LCL is not among the files GRAND serves, so the EGRET
-#         networks of LCL cannot be computed from public files; its PANDA network can.
 #         For iPSC (9,394 genes) R held 8 GB and a network took 13 minutes with a multithreaded
 #         BLAS (Accelerate, OpenBLAS, MKL); with the BLAS R ships with it takes hours. Memory grows
 #         with the square of the number of genes (LCL 10,198, iPSC-CM 18,855).
@@ -29,17 +27,20 @@
 # repeats those scripts step by step. It does not call netZooR::runEgret, for two reasons:
 #   1. runEgret reads one phased genotype column ("0|1"); the genotype table of this study has one
 #      column of alternate-allele counts per individual;
-#   2. runEgret names four of the five columns of the QBiC table, so that the column "qbicEffect"
-#      (0 or 1) is not the one it uses, and its prior differs from the one of these networks.
+#   2. runEgret of netZooR 1.8.1 and earlier names four of the five columns of the QBiC table, so that
+#      the column "qbicEffect" (0 or 1) is not the one it uses, and its prior differs from the one of
+#      these networks.
 # One step is not in the authors' scripts: the motif prior GRAND serves lists most pairs that have a
 # motif twice and a few three times, and panda adds repeated rows up. The served networks are those
 # of a prior with every pair once, so repeated rows are dropped here.
 #
-# Checked December 2026 with R 4.4.2, netZooR 1.13.12 and pandaR 1.19.9: for iPSC this script gives
-# the served PANDA network (largest difference 3.9e-13) and the served EGRET network of individual 84,
-# NA19226 (4.3e-13). In that run the genotype table held only its rows at the eQTL positions, the
-# only rows that are used. Not run: iPSC-CM and LCL, whose scripts by the authors differ from the
-# one of iPSC only in the names of the files.
+# Checked December 2026 with R 4.4.2, netZooR 1.13.12 and pandaR 1.19.9. This script gives the served
+# networks of
+#   iPSC  PANDA (largest difference 3.9e-13) and EGRET of individual 84, NA19226 (4.3e-13). In that
+#         run the genotype table held only its rows at the eQTL positions, the only rows that are used
+#   LCL   PANDA (5.0e-13) and EGRET of individual 1, NA18486 (6.0e-13; with R 4.3.3 on
+#         Linux and the same pandaR)
+#   iPSC-CM  PANDA (1.6e-12) and EGRET of individual 1, NA18486 (1.6e-12), both with R 4.3.3 on Linux
 
 suppressPackageStartupMessages({
   library(netZooR)       # loads pandaR, whose panda is used below

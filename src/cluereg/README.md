@@ -3,23 +3,14 @@ cluereg is a regulatory network version of the [clue.io](https://clue.io) databa
 While clue uses the gene expression to compute the connectivity between compounds, clureg infers the regulatory network for each drug using the PANDA algorithm [1] to compute the targeting score for each gene. clureg then computes a similarity metric between a user input and drug regulatory signatures.
 
 ### Usage
-`python3 lib/enrichCmapReg.py data/sparse_cmapreg.npz data/geneNames.csv data/drugNames.csv data/sampleUp.csv data/sampleDown.csv`
+A query is run on the [web page](https://grand.networkmedicine.org/analysis/) or through the [API](https://grand.networkmedicine.org/redoc/) (`/api/v1/cluereg/`). The code is `enrichCmapReg` in `grandapp/views.py`. It reads the drug differential targeting database:
 
-+ sparse_cmapreg.npz: drug differential targeting database
++ data/sparse_cmapreg.npz: genes
 
-+ geneNames.csv: gene names database
++ data/sparse_cmapregtf.npz: TFs
 
-+ drugNames.csv: drug names database
-
-+ sampleUp.csv: list of genes up-regulated, to be replaced with user input
-
-+ sampleDown.csv: list of genes down-regulated, ot be replaced with user input
-
-### Results
-The script will output sorted drug results in `results.csv`
-
-#### Scores
-The overlap score [2] in `results.csv` is intersect(Input_Genes_Up,Drug_Genes_down) + intersect(Input_Genes_Down,Drug_Genes_Up) - intersect(Input_Genes_Up,Drugs_Genes_Up) - intersect(Input_Genes_Down,Drugs_Genes_Down)
+### Scores
+The overlap score [2] is intersect(Input_Genes_Up,Drug_Genes_down) + intersect(Input_Genes_Down,Drug_Genes_Up) - intersect(Input_Genes_Up,Drugs_Genes_Up) - intersect(Input_Genes_Down,Drugs_Genes_Down)
 
 The cosine similarity [3] compares the input vector to all the drugs. It is a signed measures that measures the direction of the vectors rather than their amplitude. In our case, we are interested in measuring the vectors of opposite directions, thus having negative cosine similarity.
 

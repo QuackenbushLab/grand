@@ -407,13 +407,14 @@ class ReproduceScripts(SimpleTestCase):
         """A Code button leads to code: no README, no folder."""
         with open(os.path.join(settings.BASE_DIR, 'grandapp', 'templates', 'drugslanding.html')) as handle:
             links = [self.script.DRUG_CODE] + re.findall(r'href="(https://github\.com/QuackenbushLab/grand/[^"]*)"', handle.read())
-        links += [after for _, _, field, _, after in self.migration().CHANGES if field == 'script']
+        for name in ('0279_reproduce_scripts', '0280_lcl_qbic_table'):
+            links += [after for _, _, field, _, after in self.migration(name).CHANGES if field == 'script']
         self.assertGreater(len(links), 5)
         for link in links:
             self.assertRegex(link, r'\.(ipynb|py|R|m|nf)$')
 
-    def migration(self):
-        path = os.path.join(settings.BASE_DIR, 'grandapp', 'migrations', '0279_reproduce_scripts.py')
+    def migration(self, name='0279_reproduce_scripts'):
+        path = os.path.join(settings.BASE_DIR, 'grandapp', 'migrations', name + '.py')
         spec = importlib.util.spec_from_file_location('reproduce_scripts_migration', path)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
@@ -471,6 +472,20 @@ class ReproduceScripts(SimpleTestCase):
         self.assertEqual(cells[3]['script'], 'changed by hand')
         migration.change(1, 0)(apps, None)
         self.assertEqual(json.dumps(apps.tables, sort_keys=True), before)
+
+    def test_the_egret_entries_of_one_study_name_the_qbic_table_the_script_reads(self):
+        migration = self.migration('0280_lcl_qbic_table')
+        with open(os.path.join(self.folder, 'cells', 'reproduceEgretBanovich.R')) as handle:
+            code = handle.read()
+        # the table the script downloads for LCL is the one the entry names from now on
+        self.assertIn('paste0(grand, "qbic/qbic_banovich_", cell, "_allModels_smart1.txt")', code)
+        self.assertEqual({field: (entries, after) for table, entries, field, before, after in migration.CHANGES}['qbic'],
+                         ([39], 'https://granddb.s3.us-east-2.amazonaws.com/cells/qbic/qbic_banovich_LCL_allModels_smart1.txt'))
+        # the script is linked by a commit, and only where the last migration had put it
+        self.assertRegex(migration.AFTER, r'/blob/[0-9a-f]{40}/src/builddbDf/cells/reproduceEgretBanovich\.R$')
+        last = {tuple(entries): after for table, entries, field, before, after in self.migration().CHANGES if field == 'script'}
+        self.assertEqual(last[(35, 36, 37, 38, 39, 40)], migration.BEFORE)
+        self.assertNotEqual(migration.BEFORE, migration.AFTER)
 
     def test_the_breast_bonobo_script_asks_for_the_settings_of_the_served_networks_and_cuts_their_block(self):
         spec = importlib.util.spec_from_file_location('reproduceBonoboBreast', os.path.join(self.folder, 'cancer', 'bonobo', 'reproduceBonoboBreast.py'))
@@ -1132,6 +1147,21 @@ class CellPages(SimpleTestCase):
             page = loader.render_to_string('celllanding.html', {'slug': slug})
             self.assertEqual(self.canvases(page), ['scatterChart', 'scatterChart2'], slug)
             self.assertEqual(self.scripts(page), {'exptfs': 0, 'scatterChartcell': 1}, slug)
+
+    def test_the_lcl_page_lists_the_genotypes_the_qbic_table_and_the_eqtls_of_its_egret_entry(self):
+        files = {'genotype': 'https://x/genotypes.txt', 'qbic': 'https://x/qbic_LCL.txt', 'eqtl': 'https://x/eqtl.txt'}
+        entries = [{'tool': 'PANDA', 'samples': 146}, dict(files, tool='EGRET', samples=119), {'tool': 'PUMA', 'samples': 146}]
+        for slug, inputs in (('lcl', 3), ('fibroblast_gtex', 0)):
+            page = loader.render_to_string('celllanding.html', {'slug': slug, 'celllanding': entries})
+            table = page.split('id="tissuestabletcga"')[1].split('</table>')[0]
+            head, body = table.split('</thead>')
+            names = [name for name in ('Genotypes', 'QBIC', 'eQTLs') if '<th scope="col">%s<br>' % name in head]
+            self.assertEqual(len(names), inputs, slug)
+            # one cell for each column, whatever the tool of the entry
+            columns = len(re.findall(r'<th[ >]', head))
+            for row in body.split('<tr>')[1:]:
+                self.assertEqual(len(re.findall(r'<t[hd][ >]', row)), columns, slug)
+            self.assertEqual([address for address in files.values() if '<a href="%s"' % address in body], list(files.values()) if inputs else [], slug)
 
 
 class CellPageSamples(SimpleTestCase):

@@ -1,0 +1,4 @@
+# What the server of GRAND does by the clock (UTC). To put a change live: crontab ~/granddb/src/server/crontab
+# every day: the backup; every minute: does the site answer?
+17 8 * * * /home/ubuntu/venv312/bin/python /home/ubuntu/granddb/src/server/backup.py >> /home/ubuntu/backup.log 2>&1
+* * * * * /home/ubuntu/venv312/bin/python /home/ubuntu/granddb/src/server/check_site.py > /dev/null 2>&1
