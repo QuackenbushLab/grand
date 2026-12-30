@@ -6,6 +6,8 @@ from rest_framework.pagination import LimitOffsetPagination, PageNumberPaginatio
 from rest_framework_datatables.filters import DatatablesFilterBackend
 from django_filters.rest_framework import DjangoFilterBackend
 
+import csv
+import io
 import re
 import sys
 
@@ -17,13 +19,13 @@ from drf_yasg import openapi
 from drf_yasg.inspectors import SwaggerAutoSchema
 from drf_yasg.utils import swagger_auto_schema
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
-from rest_framework.renderers import BrowsableAPIRenderer, JSONRenderer
+from rest_framework.renderers import BaseRenderer, BrowsableAPIRenderer, JSONRenderer
 from rest_framework.exceptions import APIException
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 from rest_framework.views import APIView
 
-from . import phenotypes, usage, views
+from . import networks, phenotypes, usage, views
 
 class DruglandingList(ListAPIView):
         queryset         = Druglanding.objects.all()
@@ -792,3 +794,126 @@ class PhenotypesAPI(_PhenotypesAPI):
             return Response({'detail': str(e)}, status=400)
         pages = SamplePages()
         return pages.get_paginated_response([table.sample(row) for row in pages.paginate_queryset(rows, request, self)])
+
+
+# ------------------------------------------------------------------------------------------------
+# The search among all networks (grandapp/networks.py), as on the page /search/.
+# ------------------------------------------------------------------------------------------------
+
+_NETWORKS_DESCRIPTION = """
+All networks of the database, or those of the donors, tissues, cancers and cell lines you ask for, with the address of each
+file. It is the [search page](https://grand.networkmedicine.org/search/) as an endpoint. For example, the networks of
+[women with a lung adenocarcinoma](https://grand.networkmedicine.org/api/v1/networks/?type=LUAD&sex=female), or of
+[healthy tissues of donors from 60 years on](https://grand.networkmedicine.org/api/v1/networks/?group=tissues&age_from=60).
+
+**Filters.** The networks have all of the values given. A filter that is given twice may have either value:
+`?type=LUAD&type=LUSC&sex=female`. Capitals make no difference. `unknown` stands for the networks whose source does not have
+the value. A value that a filter cannot have is answered with the list of its values.
+
+**Age.** GTEx publishes the age of its donors by tens, such as `60-69`. Such a network is among the results when all ten years
+are within `age_from` and `age_to`.
+
+**A table.** With `format=csv` the answer is a table with all networks, not a page of them. Its first column is the address of the file:
+in Python `pandas.read_csv("https://grand.networkmedicine.org/api/v1/networks/?type=LUAD&sex=female&format=csv")`, in R `read.csv(...)`.
+
+Most files have a few hundred MB, so look at `size_gb` before you download the files of a search.
+
+The networks of small molecules are not here: the site has targeting scores for them, in the table
+[lincs](https://grand.networkmedicine.org/api/v1/phenotypes/lincs/).
+"""
+
+_NETWORK_FIELDS = {
+    'network': _string('Address of the file.'),
+    'size_mb': _float('Its size, in MB.'),
+    'kind': _string('`single-sample`, or `aggregate` for the one network of all samples of a type.'),
+    'group': _string('`tissues`, `cancers` or `cells`.'),
+    'type': _string('The tissue, cancer or cells.'),
+    'code': _string('TCGA code of a cancer.'),
+    'sample': _string('Identifier of the sample.'),
+    'name': _string('Name of a cell line.'),
+    'samples': _integer('Number of samples of an aggregate network.'),
+    'sex': _string('`female` or `male`; `both` for an aggregate network of men and women.'),
+    'age': _string('Age in years, a number; for GTEx ten years, such as `60-69`.'),
+    'race': _string(), 'stage': _string('Stage of the tumor, without its letter.'), 'vital_status': _string('`alive` or `dead`.'),
+    'data': _string('Source of the expression data.'), 'source': _string('The same with its version or series.'),
+    'tool': _string('Method.'), 'software': _string('netZoo package and its version.'), 'regulators': _string('`TF` or `miRNA`.'),
+    'publication': _string(), 'doi': _string('Link of the publication.'),
+    'page': _string('Page that draws the network.'), 'landing_page': _string('Page of the tissue, cancer or cells, with the input data.'),
+}
+
+_networks_list = swagger_auto_schema(
+    operation_summary='Networks by sex, age, tissue, cancer and more', operation_id='networks_list',
+    operation_description=_NETWORKS_DESCRIPTION, tags=['networks'], security=[],
+    manual_parameters=[
+        _query(one.name, one.about[0].upper() + one.about[1:] + '.',
+               **({'type': openapi.TYPE_NUMBER} if isinstance(one, networks.Years) else {'enum': list(one.words)} if getattr(one, 'words', None) else {}))
+        for one in networks.FILTERS.values()] + [
+        _query('page', 'The page to return, from 1.', type=openapi.TYPE_INTEGER),
+        _query('page_size', 'Networks in a page: %d if left out, at most %d.' % (SamplePages.page_size, SamplePages.max_page_size),
+               type=openapi.TYPE_INTEGER),
+        _query('format', '`csv` for a table with all networks.', enum=['json', 'csv'])],
+    responses={
+        200: openapi.Response('The networks.', _object(
+            count=_integer('Number of networks, on all pages together.'),
+            size_gb=_float('Size of their files, in GB.'),
+            next=_string('Address of the next page.'), previous=_string('Address of the page before.'),
+            results=_rows('The networks.', **_NETWORK_FIELDS)),
+            examples={'application/json': {'count': 275, 'size_gb': 23.5, 'next': None, 'previous': None, 'results': [{
+                'network': phenotypes.BUCKET + 'cancer/lung_cancer/lioness_tcga_luad/lioness-TCGA-80-5608-01A-189.h5', 'size_mb': 85.5,
+                'kind': 'single-sample', 'group': 'cancers', 'type': 'Lung adenocarcinoma', 'code': 'LUAD', 'sample': 'TCGA-80-5608-01A',
+                'name': None, 'samples': None, 'sex': 'female', 'age': None, 'race': None, 'stage': 'I', 'vital_status': 'alive', '...': '...'}]}}),
+        400: openapi.Response('There is no such filter, or it cannot have this value; `detail` says which it has.', _detail),
+        404: openapi.Response('There is no such page.', _detail)})
+
+
+class TableRenderer(BaseRenderer):
+    """The networks as a table, for a program that reads one: all of them, one a row."""
+    media_type = 'text/csv'
+    format     = 'csv'
+
+    def render(self, data, accepted_media_type=None, renderer_context=None):
+        table = io.StringIO()
+        rows = csv.writer(table, lineterminator='\n')
+        if 'results' in data:
+            rows.writerow(_NETWORK_FIELDS)
+            rows.writerows(network.values() for network in data['results'])
+        else:
+            rows.writerows(data.items())
+        return table.getvalue().encode('utf-8')
+
+
+class NetworksAPI(APIView):
+    """
+    The networks of the database: ?sex=female&type=LUAD gives those of women with a lung adenocarcinoma.
+
+    format=csv gives a table with all networks of a search. Details are at https://grand.networkmedicine.org/redoc/
+    """
+    authentication_classes = []
+    permission_classes     = []
+    renderer_classes       = [JSONRenderer, BrowsableAPIRenderer, TableRenderer]
+
+    def get_view_name(self):
+        return 'Networks'
+
+    @_networks_list
+    def get(self, request):
+        params = request.query_params.copy()
+        for name in (SamplePages.page_query_param, SamplePages.page_size_query_param, 'format'):
+            params.pop(name, None)
+        try:
+            found = networks.Search(params, strict=True)
+        except networks.NoSuchValue as e:
+            return Response({'detail': str(e)}, status=400)
+        site = request.build_absolute_uri('/').rstrip('/')
+
+        def answer(network):
+            values = {name: getattr(network, name) for name in _NETWORK_FIELDS}
+            return dict(values, page=site + network.page, landing_page=site + network.landing_page)
+
+        if request.accepted_renderer.format == TableRenderer.format:
+            return Response({'results': [answer(network) for network in found.networks]},
+                            headers={'Content-Disposition': 'attachment; filename="grand_networks.csv"'})
+        pages  = SamplePages()
+        listed = [answer(network) for network in pages.paginate_queryset(found.networks, request, self)]
+        return Response({'count': len(found.networks), 'size_gb': round(found.size_mb / 1000, 1), 'next': pages.get_next_link(),
+                         'previous': pages.get_previous_link(), 'results': listed})

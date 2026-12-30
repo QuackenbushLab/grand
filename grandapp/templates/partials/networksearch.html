@@ -1,0 +1,135 @@
+{% load humanize %}{% comment %}
+What changes with a search: the filters with their numbers, and the results. js/networksearch.js puts it into the form of
+search.html anew at every change; without the script, the form works with its button.
+{% endcomment %}
+{% if problem %}<div class="alert alert-warning" role="alert">{{ problem }}</div>{% endif %}
+<div class="row">
+  <div class="col-12 col-lg-3 mb-4">
+    <div class="row">
+      {% for facet in facets %}<div class="col-6 col-lg-12">{% include "partials/facet.html" %}</div>{% endfor %}
+      <div class="col-12 col-md-6 col-lg-12 facet">
+        <label class="facet-title" for="type">Tissue, cancer or cells</label>
+        {% for one in types.chosen %}
+        <label class="facet-value"><input type="checkbox" class="form-check-input" name="type" value="{{ one.value }}" id="type-{{ forloop.counter }}" checked> {{ one.title }}</label>
+        {% endfor %}
+        <select class="form-select form-select-sm" name="type" id="type">
+          <option value="">{% if types.chosen %}Add another{% else %}All{% endif %}</option>
+          {% for group in types.groups %}
+          <optgroup label="{{ group.title }}">
+            {% for one in group.values %}<option value="{{ one.value }}">{{ one.title }}: {{ one.count|intcomma }}</option>{% endfor %}
+          </optgroup>
+          {% endfor %}
+        </select>
+      </div>
+      <fieldset class="col-12 col-md-6 col-lg-12 facet">
+        <legend class="facet-title">Age, in years</legend>
+        <div class="d-flex align-items-center gap-2">
+          <input type="number" min="0" max="120" step="any" class="form-control form-control-sm" name="age_from" id="age_from" value="{{ age_from|floatformat }}" placeholder="from" aria-label="Age from">
+          <span>to</span>
+          <input type="number" min="0" max="120" step="any" class="form-control form-control-sm" name="age_to" id="age_to" value="{{ age_to|floatformat }}" placeholder="to" aria-label="Age to">
+        </div>
+      </fieldset>
+      <div class="col-12 col-md-6 col-lg-12 facet">
+        <label class="facet-title" for="sample">Sample or cell line</label>
+        <input type="text" class="form-control form-control-sm" name="sample" id="sample" value="{{ sample }}" placeholder="GTEX-111YS, TCGA-A7, MCF7">
+      </div>
+    </div>
+    <details class="mb-3" id="morefilters"{% if moreused %} open{% endif %}>
+      <summary class="mb-2">More filters</summary>
+      <div class="row">
+        {% for facet in more %}<div class="col-12 col-sm-6 col-md-4 col-lg-12">{% include "partials/facet.html" %}</div>{% endfor %}
+      </div>
+    </details>
+    <button type="submit" class="btn btn-primary btn-sm">Search</button>
+    {% if query %}<a class="btn btn-outline-secondary btn-sm" href="{% url 'search' %}" data-search>Clear all</a>{% endif %}
+  </div>
+
+  <div class="col-12 col-lg-9" id="results">
+    <h2 class="h4 mb-3" role="status">{{ count|intcomma }} network{{ count|pluralize }}{% if count %}<span class="text-muted">, {{ size }}</span>{% endif %}</h2>
+    {% if count %}
+    <p class="mb-2">
+      <a class="btn btn-primary btn-sm" href="{{ api }}?{% if query %}{{ query }}&amp;{% endif %}format=csv"><i class="fas fa-download" aria-hidden="true"></i> Download the list (CSV)</a>
+      <span class="text-muted ms-2">with the address and the attributes of each network</span>
+    </p>
+    <details class="mb-4" id="code">
+      <summary>Code to download the files</summary>
+      <p class="mt-2 mb-1">Python</p>
+<pre class="search-code"><code>import os, urllib.request
+import pandas as pd
+
+networks = pd.read_csv('{{ api }}?{% if query %}{{ query }}&amp;{% endif %}format=csv')
+for address in networks['network'][:3]:         # the first 3{% if count > 3 %}; all {{ count|intcomma }} files are {{ size }}{% endif %}
+    urllib.request.urlretrieve(address, os.path.basename(address))</code></pre>
+      <p class="mb-1">R</p>
+<pre class="search-code"><code>options(timeout = 3600)
+networks &lt;- read.csv('{{ api }}?{% if query %}{{ query }}&amp;{% endif %}format=csv')
+for (address in head(networks$network, 3))      # the first 3{% if count > 3 %}; all {{ count|intcomma }} files are {{ size }}{% endif %}
+  download.file(address, basename(address), mode = 'wb')</code></pre>
+      <p class="mb-1">The same search as an endpoint of the <a class="text-decoration-none" href="/redoc/#tag/networks">API</a></p>
+<pre class="search-code"><code>{{ api }}{% if query %}?{{ query }}{% endif %}</code></pre>
+    </details>
+
+    <ul class="list-inline mb-2 small" aria-label="Colors of the charts">
+      <li class="list-inline-item"><span class="bar-key bar-female"></span> Female</li>
+      <li class="list-inline-item"><span class="bar-key bar-male"></span> Male</li>
+      <li class="list-inline-item"><span class="bar-key bar-other"></span> Both or not known</li>
+    </ul>
+    <div class="row">
+      {% if typebars|length > 1 %}
+      <div class="col-12 col-md-7 mb-4">
+        <h3 class="h6">By tissue, cancer or cells</h3>
+        {% for bar in typebars %}{% include "partials/bar.html" %}{% endfor %}
+        {% if othertypebars %}
+        <details id="othertypes">
+          <summary class="small">The other {{ othertypebars|length }}</summary>
+          {% for bar in othertypebars %}{% include "partials/bar.html" %}{% endfor %}
+        </details>
+        {% endif %}
+      </div>
+      {% endif %}
+      <div class="col-12 col-md-5 mb-4">
+        <h3 class="h6">By age, in years</h3>
+        {% for bar in agebars %}{% include "partials/bar.html" %}{% empty %}<p class="text-muted small">The sources do not give the age of these samples.</p>{% endfor %}
+      </div>
+    </div>
+
+    <div class="table-scroll">
+      <table class="table table-sm align-middle small mb-2">
+        <thead>
+          <tr>
+            <th scope="col">Network of</th><th scope="col">Type</th><th scope="col">Sex</th><th scope="col">Age</th>
+            <th scope="col">Data</th><th scope="col">Method</th><th scope="col">Publication</th><th scope="col">File</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for network in listed %}
+          <tr>
+            <td class="text-nowrap"><a class="text-decoration-none" href="{{ network.page }}">{% if network.sample %}{{ network.name|default:network.sample }}{% else %}All {{ network.samples }} samples{% endif %}</a></td>
+            <td><a class="text-decoration-none" href="{{ network.landing_page }}">{{ network.type }}</a></td>
+            <td>{{ network.sex|default:"" }}</td>
+            <td class="text-nowrap">{{ network.age|default_if_none:"" }}</td>
+            <td>{{ network.source }}</td>
+            <td>{{ network.tool }}{% if network.regulators == 'miRNA' %}, miRNA{% endif %} <span class="text-muted text-nowrap">{{ network.software }}</span></td>
+            <td><a class="text-decoration-none" href="{{ network.doi }}" target="_blank" rel="noopener">{{ network.publication }}</a></td>
+            <td><a class="btn btn-outline-primary btn-sm text-nowrap" href="{{ network.network }}" title="Download the network of {{ network.sample|default:network.type }}"><i class="fas fa-download" aria-hidden="true"></i> {% if network.size_mb %}{{ network.size_mb|floatformat:0 }} MB{% else %}File{% endif %}</a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if listed.has_other_pages %}
+    <nav aria-label="Pages of the list">
+      <ul class="pagination pagination-sm flex-wrap">
+        {% for number in pages %}
+        {% if number == listed.number %}<li class="page-item active" aria-current="page"><span class="page-link">{{ number|intcomma }}</span></li>
+        {% elif number == listed.paginator.ELLIPSIS %}<li class="page-item disabled"><span class="page-link">{{ number }}</span></li>
+        {% else %}<li class="page-item"><a class="page-link" href="?{% if query %}{{ query }}&amp;{% endif %}page={{ number }}" rel="nofollow" data-search>{{ number|intcomma }}</a></li>{% endif %}
+        {% endfor %}
+      </ul>
+    </nav>
+    {% endif %}
+    {% else %}
+    <p>No network has all of these attributes. The numbers beside the filters say how many there would be with another value.</p>
+    {% endif %}
+  </div>
+</div>

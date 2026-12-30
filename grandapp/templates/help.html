@@ -76,6 +76,8 @@
     <br><br>
 
     <p><h3 id="navigation" class="text-primary">2. Navigation</h3>
+      The pages show the networks of one tissue, cancer or cell type at a time. To find networks across all of them, use the <a class="text-decoration-none" href="{% url 'search' %}">Search</a> page: it lists, for example, the networks of <a class="text-decoration-none" href="{% url 'search' %}?sex=female&amp;group=cancers">all women with cancer</a>, or of the <a class="text-decoration-none" href="{% url 'search' %}?group=tissues&amp;age_from=60">healthy tissues of donors from 60 years on</a>, and gives the list as a table with the address of each file.
+      <br><br>
       The following brief animated guides show how to access a specific network and browse the phenotypic variables. Clicking the <button id="MSL-initialize-tour" type="button" class="btn btn-primary btn-sm">Guided tour</button> button in each page takes you on a step-by-step guide of the interface of the specific page or tool.
       <div class="row">
         <div class="col-12 col-xl-6">
@@ -245,6 +247,7 @@
     <div class="ml-3">GRAND has an API that allows accessing and filtering the data programmatically to perform large-scale downloads. The full API documentation is available at <a class="text-decoration-none" target="_blank" href="https://grand.networkmedicine.org/redoc/">https://grand.networkmedicine.org/redoc/</a>.
     A web view of the API is also available for <a class="text-decoration-none" target="_blank" href="https://grand.networkmedicine.org/api/v1/cancerapi/">cancer type</a>, <a class="text-decoration-none" target="_blank" href="https://grand.networkmedicine.org/api/v1/geneapi/">genes</a>, <a class="text-decoration-none" target="_blank" href="https://grand.networkmedicine.org/api/v1/tissueapi/">tissues</a>, <a class="text-decoration-none" target="_blank" href="https://grand.networkmedicine.org/api/v1/drugapi/">drug networks</a>, and the <a class="text-decoration-none" target="_blank" href="https://grand.networkmedicine.org/api/v1/phenotypes/">phenotypic variables</a> of the samples.
     The two analysis tools can be run through the API as well: <a class="text-decoration-none" href="/cluereg/">CLUEreg</a> at <code>/api/v1/cluereg/</code> and the <a class="text-decoration-none" href="/disease/">enrichment analysis</a> at <code>/api/v1/tfenrichment/</code> (see Tutorial 3 below).
+    The <a class="text-decoration-none" href="{% url 'search' %}">search</a> among all networks by sex, age, tissue, cancer type and other attributes is at <code>/api/v1/networks/</code>. With <code>format=csv</code> it gives a table: <code>pandas.read_csv('https://grand.networkmedicine.org/api/v1/networks/?type=LUAD&amp;sex=female&amp;format=csv')</code>.
     </div><br>
     <h4>B. Tutorial 1</h4>
     <div class="ml-3">You can access the database programmatically through the API, here we provide an example using the <a target="_blank" style="text-decoration:none" href="https://requests.readthedocs.io/en/latest/">requests</a> library of Python3. <a class="text-decoration-none" href="#api-r">Tutorial 4</a> shows the same in R.

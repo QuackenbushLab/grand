@@ -21,6 +21,9 @@
             <li><a class="dropdown-item" href="/cell/">Cell lines</a></li>
           </ul>
         </li>
+        <li class="nav-item">
+          <a class="nav-link{% if nav_section == 'search' %} active{% endif %}"{% if nav_section == 'search' %} aria-current="page"{% endif %} href="{% url 'search' %}">Search</a>
+        </li>
         <li class="nav-item dropdown">
           <a class="nav-link dropdown-toggle{% if nav_section == 'analysis' %} active{% endif %}" href="#" id="navbarDropdown2" role="button" data-bs-toggle="dropdown" aria-expanded="false">Analysis</a>
           <ul class="dropdown-menu dropdown-menu-dark" aria-labelledby="navbarDropdown2">

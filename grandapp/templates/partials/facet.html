@@ -1,0 +1,6 @@
+{% load humanize %}<fieldset class="facet">
+  <legend class="facet-title">{{ facet.title }}</legend>
+  {% for one in facet.values %}
+  <label class="facet-value{% if not one.count %} text-muted{% endif %}"><input type="checkbox" class="form-check-input" name="{{ facet.name }}" value="{{ one.value }}" id="{{ facet.name }}-{{ forloop.counter }}"{% if one.chosen %} checked{% endif %}> {{ one.title }} <span class="facet-count">{{ one.count|intcomma }}</span></label>
+  {% endfor %}
+</fieldset>

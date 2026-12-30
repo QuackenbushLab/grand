@@ -1,7 +1,8 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.core.exceptions import ObjectDoesNotExist
 from django.http import FileResponse, HttpResponse, HttpResponseRedirect
-from django.http import Http404
+from django.http import Http404, QueryDict
+from django.core.paginator import Paginator
 from django.core import serializers
 from .models import Cell, Disease, Cancer
 from .models import Druglanding, DrugResultUp, DrugResultDown, Params, Tcgasample, Geosample, Genelanding
@@ -12,7 +13,7 @@ from .models import Gobpbygene, Gwascata, Gwascatabygene, Pandaac, Dragonac, Tis
 from .models import Enrichtfs, Enrichgenes, Otterac, Egret, Tissuesampleegret, Tissuesamplethy
 from django.core.mail import BadHeaderError
 from .forms import GeneForm, DiseaseForm, NetForm, BabelForm, TarForm, ClueForm, DocumentForm, CompForm, DiffTarForm
-from . import genenames, netcache, uploads, usage
+from . import genenames, netcache, networks, uploads, usage
 from django.conf import settings
 from django.db import transaction
 import csv
@@ -1415,6 +1416,25 @@ def analysisMoved(request):
     query = request.META.get('QUERY_STRING')
     return redirect(reverse('analysis') + ('?' + query if query else ''), permanent=True,
                     preserve_request=request.method == 'POST')
+
+def search(request):
+    """The search among all networks (networks.py): by sex, age, tissue, cancer and more. A request with `part` gets only
+    the filters and the results, for js/networksearch.js."""
+    problem = ''
+    try:
+        found = networks.Search(request.GET)
+    except networks.NoSuchValue as e:
+        problem, found = str(e), networks.Search(QueryDict())
+    listed = Paginator(found.networks, 25).get_page(request.GET.get('page'))
+    types  = networks.typeBars(found)
+    return render(request, 'partials/networksearch.html' if 'part' in request.GET else 'search.html', {
+        'problem': problem, 'query': networks.query(found.wanted), 'count': len(found.networks), 'size': networks.said(found.size_mb),
+        'facets': [networks.facet(found, name) for name in ('sex', 'group')], 'types': networks.typeChoices(found),
+        'more': [networks.facet(found, name) for name in networks.MORE], 'moreused': any(name in found.wanted for name in networks.MORE),
+        'age_from': found.wanted.get('age_from', [''])[0], 'age_to': found.wanted.get('age_to', [''])[0],
+        'sample': found.wanted.get('sample', [''])[0], 'typebars': types[:12], 'othertypebars': types[12:], 'agebars': networks.ageBars(found),
+        'listed': listed, 'pages': listed.paginator.get_elided_page_range(listed.number, on_each_side=1, on_ends=1),
+        'api': request.build_absolute_uri(reverse('api-networks'))})
 
 def analysis(request):
     if request.method == 'GET':

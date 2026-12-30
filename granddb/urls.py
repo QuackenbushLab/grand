@@ -67,6 +67,9 @@ urlpatterns = [
     # The tables of phenotypic variables of the pages.
     re_path(r'^api/v1/phenotypes/$', api_views.PhenotypeTablesAPI.as_view(), name='api-phenotype-tables'),
     re_path(r'^api/v1/phenotypes/(?P<table>[\w-]+)/$', api_views.PhenotypesAPI.as_view(), name='api-phenotypes'),
+    # All networks by sex, age, tissue, cancer and more: the search page, and the same as an endpoint.
+    re_path(r'^api/v1/networks/$', api_views.NetworksAPI.as_view(), name='api-networks'),
+    re_path(r'^search/$', view=views.search, name='search'),
     # The script of the help page that makes a compound's targeting profile from one's own networks.
     re_path(r'^cluereg/signature\.py$', view=views.clueregSignature, name='cluereg-signature'),
     re_path(r'^cluereg/$', view=views.analysis, name='analysis'),
