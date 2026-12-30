@@ -604,7 +604,7 @@
                       data-bs-trigger="hover"
                       data-bs-animation="false"
                       data-bs-placement="top"
-                      data-bs-content="Time to event (Death) in days">
+                      data-bs-content="Time to event (Death) in {% if slug == 'PAAD' %}days{% else %}years{% endif %}">
                     </i></th>
                     <th scope="col">Vital status<br><i class="far fa-question-circle"
                       data-bs-toggle="popover"
@@ -948,7 +948,7 @@
                       data-bs-trigger="hover"
                       data-bs-animation="false"
                       data-bs-placement="top"
-                      data-bs-content="Time to event (Death)">
+                      data-bs-content="Time to event (Death) in years">
                     </i></th>
                     <th scope="col">Vital status<br><i class="far fa-question-circle"
                       data-bs-toggle="popover"
