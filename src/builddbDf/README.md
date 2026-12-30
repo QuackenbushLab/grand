@@ -152,6 +152,10 @@ signature id with `-`, `.` and `:` replaced by `_`.
   networks are added, or with `--check` to see whether the chart still agrees with the database. An
   entry whose reference fits none of its publications stops it. On the database of December 2026:
   18,703 networks in 13 publications.
+- `aggregateSizes.py` writes `grandapp/aggregatesizes.json`, the size of each aggregate network for the
+  search page and `/api/v1/networks/`, asked from the bucket without a download. Run it when an
+  aggregate network is added or replaced. A new table of samples with networks also needs a line in
+  `SINGLE_SAMPLE` of `grandapp/networks.py`, which says how its networks were made; a test asks for it.
 
 ## The scripts behind the Code buttons
 

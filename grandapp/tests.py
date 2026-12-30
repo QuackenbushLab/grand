@@ -274,8 +274,8 @@ class PhoneLayout(SimpleTestCase):
     def setUpClass(cls):
         super().setUpClass()
         folder = os.path.join(settings.BASE_DIR, 'grandapp', 'templates')
-        cls.templates = {name: open(os.path.join(folder, name), encoding='utf-8').read()
-                         for name in sorted(os.listdir(folder)) if name.endswith('.html')}
+        names = sorted(name for part in ('', 'partials/') for name in glob.glob(part + '*.html', root_dir=folder))
+        cls.templates = {name: open(os.path.join(folder, name), encoding='utf-8').read() for name in names}
 
     def classes(self):
         for name, page in self.templates.items():

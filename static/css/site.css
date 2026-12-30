@@ -61,6 +61,29 @@
 .drug-plot { position: relative; height: clamp(200px, 30vh, 300px); margin-top: .75rem; }
 .drug-plot-note { color: #333; font-size: 12px; padding: .35em 2em 0; margin-bottom: .75rem; }
 
+/* Search page: the filters */
+.facet { margin-bottom: 1rem; }
+.facet-title { font-size: .95rem; font-weight: 600; margin-bottom: .25rem; }
+.facet-value { display: flex; align-items: baseline; gap: .4rem; padding: .1rem 0; cursor: pointer; }
+.facet-value .form-check-input { flex: none; align-self: flex-start; }
+.facet-count { margin-left: auto; color: #6c757d; font-size: .875rem; font-variant-numeric: tabular-nums; }
+#networksearch[aria-busy="true"] #results { opacity: .5; }
+#networksearch summary { color: #0d6efd; cursor: pointer; }
+.search-code { padding: .6rem .75rem; border: 1px solid #e3e6ea; border-radius: .25rem; background: #f8f9fa; }
+/* and its charts: a row is a name, a bar in the colors of the sexes, and the number at its end */
+.bar { display: grid; grid-template-columns: minmax(6rem, 40%) 1fr; gap: .5rem; align-items: center; padding: .15rem 0; color: inherit; font-size: .875rem; text-decoration: none; }
+.bar:hover, .bar:focus-visible { background: #f1f3f5; color: inherit; }
+.bar-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar-track { display: flex; align-items: center; gap: .4rem; }
+.bar-length { display: flex; flex: none; gap: 2px; width: calc((100% - 3.2rem) * var(--share) / 100); min-width: min-content; height: 14px; }
+.bar-length > span { flex-basis: 0; min-width: 3px; }
+.bar-length > span:last-child { border-radius: 0 4px 4px 0; }
+.bar-total { font-variant-numeric: tabular-nums; }
+.bar-female { background: #f47230; }
+.bar-male   { background: #257de0; }
+.bar-other  { background: #adb5bd; }
+.bar-key { display: inline-block; width: 12px; height: 12px; border-radius: 2px; vertical-align: -1px; }
+
 /* Help page: the chart of the publications */
 #highcontainer { width: 70%; height: 400px; margin: 0 auto; }
 
