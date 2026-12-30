@@ -243,11 +243,11 @@
     <p><h3 id="api" class="text-primary">6. API</h3>
     <h4>A. Documentation</h4>
     <div class="ml-3">GRAND has an API that allows accessing and filtering the data programmatically to perform large-scale downloads. The full API documentation is available at <a class="text-decoration-none" target="_blank" href="https://grand.networkmedicine.org/redoc/">https://grand.networkmedicine.org/redoc/</a>.
-    A web view of the API is also available for <a class="text-decoration-none" target="_blank" href="https://grand.networkmedicine.org/api/v1/cancerapi/">cancer type</a>, <a class="text-decoration-none" target="_blank" href="https://grand.networkmedicine.org/api/v1/geneapi/">genes</a>, <a class="text-decoration-none" target="_blank" href="https://grand.networkmedicine.org/api/v1/tissueapi/">tissues</a>, and <a class="text-decoration-none" target="_blank" href="https://grand.networkmedicine.org/api/v1/drugapi/">drug networks</a>.
+    A web view of the API is also available for <a class="text-decoration-none" target="_blank" href="https://grand.networkmedicine.org/api/v1/cancerapi/">cancer type</a>, <a class="text-decoration-none" target="_blank" href="https://grand.networkmedicine.org/api/v1/geneapi/">genes</a>, <a class="text-decoration-none" target="_blank" href="https://grand.networkmedicine.org/api/v1/tissueapi/">tissues</a>, <a class="text-decoration-none" target="_blank" href="https://grand.networkmedicine.org/api/v1/drugapi/">drug networks</a>, and the <a class="text-decoration-none" target="_blank" href="https://grand.networkmedicine.org/api/v1/phenotypes/">phenotypic variables</a> of the samples.
     The two analysis tools can be run through the API as well: <a class="text-decoration-none" href="/cluereg/">CLUEreg</a> at <code>/api/v1/cluereg/</code> and the <a class="text-decoration-none" href="/disease/">enrichment analysis</a> at <code>/api/v1/tfenrichment/</code> (see Tutorial 3 below).
     </div><br>
     <h4>B. Tutorial 1</h4>
-    <div class="ml-3">You can access the database programmatically through the API, here we provide an example using the <a target="_blank" style="text-decoration:none" href="https://requests.readthedocs.io/en/latest/">requests</a> library of Python3.
+    <div class="ml-3">You can access the database programmatically through the API, here we provide an example using the <a target="_blank" style="text-decoration:none" href="https://requests.readthedocs.io/en/latest/">requests</a> library of Python3. <a class="text-decoration-none" href="#api-r">Tutorial 4</a> shows the same in R.
     <pre><code>
     import requests
     import os      
@@ -294,6 +294,16 @@
     <pre><code>
     for tissue in tissues:
     	print(tissue['label'], tissue['network'])
+    </code></pre>
+    The tables of phenotypic variables of the pages can be read as well. The first request below lists the tables, for example <code>gtex</code> for the samples of the tissue networks and <code>tcga-coad</code> for colon cancer, each with its variables and what they mean. The second one gets the samples of a table. Any variable can be used to select samples, here the tissue, and <code>page_size</code> sets how many samples are returned at once, up to 10,000.
+    <pre><code>
+    tables=requests.get('https://grand.networkmedicine.org/api/v1/phenotypes/').json()['results']
+    for table in tables:
+    	print(table['table'], table['samples'], table['about'])
+    samples=requests.get('https://grand.networkmedicine.org/api/v1/phenotypes/gtex/',
+                         params={'tissue': 'Artery aorta', 'page_size': 1000}).json()['results']
+    for sample in samples:
+    	print(sample['sample'], sample['sex'], sample['age'], sample['network'])
     </code></pre>
     </p>
     </div>
@@ -349,6 +359,40 @@
     curl "https://grand.networkmedicine.org/api/v1/tfenrichment/?tfs=MAX,MYC,MYOD1"
     </code></pre>
     If a request cannot be answered, the status code is 400 and <code>response.json()['detail']</code> says why. These two tools accept 30 requests a minute from one address; beyond that, the status code is 429.
+    </div>
+    <br>
+    <h4 id="api-r">E. Tutorial 4: R</h4>
+    <div class="ml-3">The API can be used from R in the same way, with the packages <a target="_blank" style="text-decoration:none" href="https://cran.r-project.org/package=jsonlite">jsonlite</a> and <a target="_blank" style="text-decoration:none" href="https://cran.r-project.org/package=httr">httr</a>. The results of a request are a data frame, here with the first 50 drugs. The address of the next page comes with them.
+    <pre><code>
+    library(jsonlite)
+    api   &lt;- 'https://grand.networkmedicine.org/api/v1/'
+    drugs &lt;- fromJSON(paste0(api, 'drugapi/'))
+    head(drugs$results$drug)
+    drugs$`next`
+    </code></pre>
+    We can filter the entries by their attributes, and download a network, a file of about 160 MB.
+    <pre><code>
+    tissues &lt;- fromJSON(paste0(api, 'tissueapi/?tissue=Thyroid'))$results
+    tissues[, c('label', 'network')]
+    options(timeout = 3600)
+    download.file(tissues$network[1], basename(tissues$network[1]))
+    </code></pre>
+    The phenotypic variables of the samples are ready to be used in an analysis.
+    <pre><code>
+    samples &lt;- fromJSON(paste0(api, 'phenotypes/gtex/?tissue=Thyroid&page_size=1000'))$results
+    table(samples$sex, samples$age)
+    </code></pre>
+    The two analysis tools take the lists of a query in the body of a POST request.
+    <pre><code>
+    library(httr)
+    query    &lt;- list(targeting = 'tf',
+                     up   = c('AHR', 'AIRE', 'ALX1', 'ALX4', 'AR', 'ARID2', 'ARID3A', 'ARID5B'),
+                     down = c('MEIS2', 'MEOX1', 'MESP1', 'MGA', 'MITF', 'MIXL1', 'MLX', 'MLXIPL'),
+                     n    = 20)
+    response &lt;- POST(paste0(api, 'cluereg/'), body = query, encode = 'json')
+    result   &lt;- fromJSON(content(response, 'text', encoding = 'UTF-8'))
+    result$reverse[, c('compound', 'overlap', 'cosine', 'p_value')]
+    </code></pre>
     </div>
 
     <br><br>

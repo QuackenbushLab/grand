@@ -2,7 +2,7 @@ from rest_framework.generics import ListAPIView, RetrieveUpdateDestroyAPIView
 from .serializers import TissuelandingSerializer, DruglandingSerializer, CancerlandingSerializer, GenelandingSerializer, GobplandingSerializer, GwaslandingSerializer
 from .models import DrugResultUp, DrugResultDown, Disease, Gwas, TissueTar, TissueEx, Cell, Druglanding, Tissuelanding, Cancerlanding
 from .models import Genelanding, Gobp, Gwascata
-from rest_framework.pagination import LimitOffsetPagination
+from rest_framework.pagination import LimitOffsetPagination, PageNumberPagination
 from rest_framework_datatables.filters import DatatablesFilterBackend
 from django_filters.rest_framework import DjangoFilterBackend
 
@@ -12,6 +12,7 @@ import sys
 import numpy as np
 import pandas as pd
 from django.conf import settings
+from django.urls import reverse
 from drf_yasg import openapi
 from drf_yasg.inspectors import SwaggerAutoSchema
 from drf_yasg.utils import swagger_auto_schema
@@ -22,7 +23,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 from rest_framework.views import APIView
 
-from . import usage, views
+from . import phenotypes, usage, views
 
 class DruglandingList(ListAPIView):
         queryset         = Druglanding.objects.all()
@@ -659,3 +660,135 @@ class TfEnrichmentAPI(_AnalysisAPI):
     @_tfenrichment_post
     def post(self, request):
         return _answer(tfenrichment, request)
+
+
+# ------------------------------------------------------------------------------------------------
+# The tables of phenotypic variables of the pages (grandapp/phenotypes.py): the list of the tables,
+# and the samples of one of them.
+# ------------------------------------------------------------------------------------------------
+
+class SamplePages(PageNumberPagination):
+    """The samples come in pages, as the other lists of the API, but a request can say how long they are."""
+    page_size             = 50
+    page_size_query_param = 'page_size'
+    max_page_size         = 10000
+
+
+def _samples_wanted(table, params):
+    """The variables a request gives and the values each may have; those of the paging are left out."""
+    wanted = []
+    for name in params:
+        if name in (SamplePages.page_query_param, SamplePages.page_size_query_param, 'format'):
+            continue
+        if name not in table.selecting:
+            raise BadRequest("The table '%s' has no variable '%s' to select samples by. It has: %s."
+                             % (table.name, name, ', '.join(table.selecting)))
+        wanted.append((name, params.getlist(name)))
+    return wanted
+
+
+_PHENOTYPES_DESCRIPTION = """
+The pages of the tissues, cancers, cell lines and drugs show the phenotypic variables of their samples in a table. This
+list says which tables there are: for each its name (`table`), what its samples are (`about`), where they come from
+(`source`), their number (`samples`), the `page` that shows them, the address of the table (`url`), and its `variables`
+with what they mean.
+
+| table | samples | source |
+|---|---|---|
+%s
+""" % '\n'.join('| `%s` | %s | %s |' % (table.name, table.about, table.source) for table in phenotypes.TABLES.values())
+
+_PHENOTYPE_DESCRIPTION = """
+The samples of a table and their variables, for example
+[the samples of the aorta](https://grand.networkmedicine.org/api/v1/phenotypes/gtex/?tissue=Artery%%20aorta).
+
+**Selecting samples.** Any variable can be given in the address, with the value the samples must have:
+`/api/v1/phenotypes/gtex/?tissue=Artery aorta&sex=female`. Capitals make no difference. A variable that is given twice may
+have either value. The variables of each table are in the [list of the tables](https://grand.networkmedicine.org/api/v1/phenotypes/).
+
+**One spelling for all tables.** The sources write the same thing in different ways. Here `sex` is `male` or `female` and
+`vital_status` is `alive` or `dead` wherever a source gives one of the two, numbers are numbers, and a value the source does
+not have is `null`. The time to death or to the last follow-up has its unit in its name, as the sources count in days,
+months or years.
+
+`network` is the address of the network of the sample, where it has one.
+""".replace('%%', '%')
+
+_phenotypes_list = swagger_auto_schema(
+    operation_summary='Phenotypic variables: the tables', operation_id='phenotypes_list',
+    operation_description=_PHENOTYPES_DESCRIPTION, tags=['phenotypes'], security=[],
+    responses={200: openapi.Response('The tables.', _object(
+        count=_integer('Number of tables.'), next=_string('Always `null`: the list has one page.'), previous=_string('Always `null`.'),
+        results=_rows('The tables.', table=_string('Name of the table.'), about=_string('What its samples are.'),
+                      source=_string('Where they come from.'), samples=_integer('Number of samples.'),
+                      page=_string('The page that shows them.'), url=_string('The address of the table.'),
+                      variables=_rows('Its variables.', name=_string(), about=_string('What the variable is.')))))})
+
+_phenotypes_read = swagger_auto_schema(
+    operation_summary='Phenotypic variables: the samples of a table', operation_id='phenotypes_read',
+    operation_description=_PHENOTYPE_DESCRIPTION, tags=['phenotypes'], security=[],
+    manual_parameters=[
+        openapi.Parameter('table', openapi.IN_PATH, description='Name of the table.', type=openapi.TYPE_STRING, required=True,
+                          enum=list(phenotypes.TABLES)),
+        _query('page', 'The page to return, from 1.', type=openapi.TYPE_INTEGER),
+        _query('page_size', 'Samples in a page: %d if left out, at most %d.' % (SamplePages.page_size, SamplePages.max_page_size),
+               type=openapi.TYPE_INTEGER)],
+    responses={
+        200: openapi.Response('The samples.', _object(
+            count=_integer('Number of samples, on all pages together.'), next=_string('Address of the next page.'),
+            previous=_string('Address of the page before.'),
+            results=openapi.Schema(type=openapi.TYPE_ARRAY, description='The samples, each with all the variables of the table.',
+                                   items=openapi.Schema(type=openapi.TYPE_OBJECT))),
+            examples={'application/json': {'count': 224, 'next': None, 'previous': None, 'results': [{
+                'sample': 'GTEX-111YS-0526-SM-5GZXJ', 'subject': 'GTEX-111YS', 'tissue': 'Artery aorta', 'sex': 'male', 'age': '60-69',
+                'dthhrdy': 0, 'smatsscr': 1, 'smrin': 6.6, '...': '...'}]}}),
+        400: openapi.Response('A variable that the table does not have, or a value that it cannot have; `detail` says which.', _detail),
+        404: openapi.Response('There is no such table, or no such page.', _detail)})
+
+
+class _PhenotypesAPI(APIView):
+    authentication_classes = []
+    permission_classes     = []
+    renderer_classes       = [JSONRenderer, BrowsableAPIRenderer]
+
+
+class PhenotypeTablesAPI(_PhenotypesAPI):
+    """
+    The tables of phenotypic variables: what the samples of each are, where they come from, and its variables.
+
+    The samples of a table are at its url. Details are at https://grand.networkmedicine.org/redoc/
+    """
+    def get_view_name(self):
+        return 'Phenotypic variables'
+
+    @_phenotypes_list
+    def get(self, request):
+        tables = [{'table': table.name, 'about': table.about, 'source': table.source, 'samples': table.rows().count(),
+                   'page': request.build_absolute_uri(table.page),
+                   'url': request.build_absolute_uri(reverse('api-phenotypes', args=[table.name])),
+                   'variables': [{'name': variable.name, 'about': variable.about} for variable in table.variables]}
+                  for table in phenotypes.TABLES.values()]
+        return Response({'count': len(tables), 'next': None, 'previous': None, 'results': tables})
+
+
+class PhenotypesAPI(_PhenotypesAPI):
+    """
+    The samples of a table and their phenotypic variables.
+
+    Any variable selects samples: ?sex=female. page_size, up to 10000, sets the number of samples in a page.
+    Details are at https://grand.networkmedicine.org/redoc/
+    """
+    def get_view_name(self):
+        return 'Phenotypic variables: ' + self.kwargs.get('table', 'the samples of a table')
+
+    @_phenotypes_read
+    def get(self, request, table):
+        if table not in phenotypes.TABLES:
+            return Response({'detail': "There is no table '%s'. The tables are: %s." % (table, ', '.join(phenotypes.TABLES))}, status=404)
+        table = phenotypes.TABLES[table]
+        try:
+            rows = table.rows(_samples_wanted(table, request.query_params))
+        except (BadRequest, phenotypes.NoSuchValue) as e:
+            return Response({'detail': str(e)}, status=400)
+        pages = SamplePages()
+        return pages.get_paginated_response([table.sample(row) for row in pages.paginate_queryset(rows, request, self)])
