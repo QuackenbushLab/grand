@@ -1709,6 +1709,23 @@ class FileLabels(SimpleTestCase):
                                   'Colon cancer · TCGA · PANDA (netZooM 0.1) · network (CSV)', 'Glioblastoma cancer · TCGA · PANDA (522 samples) · network (CSV)'])
         self.assertEqual(filelabels.entryLabel(entries[6], cancers[3]), 'Colon cancer · TCGA · PANDA (netZooPy 0.9.13)')
 
+    def test_networks_of_a_part_of_the_samples_and_of_data_run_twice(self):
+        men = self.tissue(id=1, subset='male', run='August 2023', samples='395')
+        first = self.tissue(id=2, subset='male', run='February 2023', samples='397')
+        other = self.tissue(id=3, subset='male', dataset='LGRC', samples='49')
+        whole = self.tissue(id=4)
+        self.assertEqual(filelabels.entryLabel(other), 'Lung, male · LGRC · PANDA')
+        told = filelabels.distinguish([men, first, other, whole])
+        self.assertEqual(told, {1: 'run of August 2023', 2: 'run of February 2023'})
+        self.assertEqual(filelabels.fileLabel(men, 'network', None, told[1]), 'Lung, male · GTEx · PANDA (run of August 2023) · network (CSV)')
+        luad = self.cancer(cancer='Lung adenocarcinoma', subset='by sex', tool='PANDA-LIONESS', network='#cardtcga_2023_08',
+                           motifDesc='Motif male', motifDesc2='Motif female', motif2=self.bucket + 'cancer/lung_cancer/x_female_motif.tsv')
+        self.assertEqual(filelabels.fileLabel(luad, 'network'), 'Lung adenocarcinoma, by sex · TCGA · PANDA-LIONESS · single-sample networks, listed on this page')
+        self.assertEqual(filelabels.fileLabel(luad, 'motif2'), 'Lung adenocarcinoma, by sex · TCGA · PANDA-LIONESS · motif prior, female (TSV)')
+        # an entry of a cancer has one prior unless it names a second one
+        self.assertEqual(filelabels.fileLabel(self.cancer(), 'motif'), 'Colon cancer · TCGA · PANDA · motif prior (TXT)')
+        self.assertEqual(filelabels.fileLabel(self.cancer(), 'motif2'), '')
+
     def test_the_table_of_an_entry_is_read_once_for_all_its_labels(self):
         entries = [self.cancer(id=1), self.cancer(id=3, netzoo='netZooPy', netzooRel='0.9.13')]
         with mock.patch.dict(filelabels._apart, clear=True), mock.patch.object(models.Cancerlanding.objects, 'all', return_value=entries) as read:
@@ -1745,7 +1762,7 @@ class FileLabels(SimpleTestCase):
     def test_every_link_to_a_file_of_the_network_pages_has_its_label(self):
         files = 'network|script|ppiLink|ppi|motif2|motif|expression|expLink|genotype|qbic|eqtl'
         found = {'entry': 0, 'sample': 0}
-        for name in ('tissueslanding', 'cancerlanding', 'celllanding', 'drugslanding', 'bonobothy', 'cancerpandasample', 'geobrca'):
+        for name in ('tissueslanding', 'cancerlanding', 'celllanding', 'drugslanding', 'bonobothy', 'cancerpandasample', 'geobrca', 'lungsets'):
             with open(os.path.join(os.path.dirname(__file__), 'templates', name + '.html')) as handle:
                 page = handle.read()
             self.assertNotIn('aria-label="Basic example"', page)

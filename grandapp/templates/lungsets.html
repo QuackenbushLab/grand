@@ -1,0 +1,106 @@
+{% load static filelabels %}
+{# The lung networks built separately for men and for women (grandapp/lungsets.py): one table of samples per set. #}
+{% for set in lungsets %}
+<div class="accordion-item">
+  <h2 class="accordion-header" id="heading{{ set.key }}">
+    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapse{{ set.key }}" aria-expanded="false" aria-controls="collapse{{ set.key }}" id="card{{ set.key }}">
+      {{ set.title }} <span class="badge bg-secondary ms-2">{{ set.count }}</span>
+    </button>
+  </h2>
+  <div id="collapse{{ set.key }}" class="accordion-collapse collapse" aria-labelledby="heading{{ set.key }}" data-bs-parent="#accordionExample">
+    <div class="accordion-body">
+<div class="container-fluid">
+    <div class="card">
+            <div class="card-body">
+            <h5 class="card-title">Sample description</h5>
+            <p class="card-text">{{ set.lead }} {% for study in set.studies %}{% if not forloop.first %} and {% endif %}<a href="{{ study.link }}" style="text-decoration:none" target="_blank">{{ study.name }}</a>{% endfor %}. {{ set.note }} <a href="https://netzoo.github.io/zooanimals/panda/" style="text-decoration:none" target="_blank">PANDA</a>-<a href="https://netzoo.github.io/zooanimals/lioness/" style="text-decoration:none" target="_blank">LIONESS</a> networks were computed for the men and for the women apart, {{ set.priors }}, so a sample has the network of the model of its sex.
+              Each file is the weighted adjacency matrix of a sample, transcription factors by genes, in the binary <code>.h5</code> format (in Python, <code>pandas.read_hdf</code> reads it).</p>
+            <p class="card-text"><strong>Do not use the gene {{ set.firstgene }}.</strong> It is the first gene of these networks, and the release of netZooPy they were computed with (0.9.10) wrote the data of other genes over it.{% if set.caution %} {{ set.caution }}{% endif %}</p>
+            <table id="lungtable_{{ set.key }}" class="table table-hover small lungtable" style="width: 100%">
+                <thead>
+                  <tr>
+                    <th scope="col">Sample</th>
+                    {% if set.subjects %}<th scope="col">{{ set.subject }}</th>{% endif %}
+                    <th scope="col">Sex</th>
+                    <th scope="col">Age</th>
+                    {% if set.types %}<th scope="col">Tissue</th>{% endif %}
+                    {% if set.smoking %}<th scope="col">Smoking</th>{% endif %}
+                    {% if set.stage %}<th scope="col">Stage</th>{% endif %}
+                    <th scope="col">Net.<br><i class="far fa-question-circle"
+                      data-bs-toggle="popover"
+                      data-bs-trigger="hover"
+                      data-bs-animation="false"
+                      data-bs-placement="top"
+                      data-bs-content="Please refer to the Help page Network section for the network download formats. Adj: Adjacency matrix.">
+                    </i></th>
+                  </tr>
+                </thead>
+                <tbody>
+                 {% for tissue in set.samples %}
+                    <tr>
+                    <td><a href="/networks/aggregate/{{ tissue.cleanname }}/" style="text-decoration:none">{{ tissue.sample }}</a></td>
+                    {% if set.subjects %}<td>{{ tissue.subject }}</td>{% endif %}
+                    <td>{{ tissue.sex|title }}</td>
+                    <td>{{ tissue.age }}</td>
+                    {% if set.types %}<td>{{ tissue.sampletype }}</td>{% endif %}
+                    {% if set.smoking %}<td>{{ tissue.smoking }}</td>{% endif %}
+                    {% if set.stage %}<td>{{ tissue.stage }}</td>{% endif %}
+                    <td><div class="btn-group-vertical"><a href="{{ tissue.link }}" title="{% samplelabel tissue.sample tissue.link %}" class="btn btn-outline-primary position-relative" role="button">Adj<span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-primary"><i class="fas fa-download"></i></span></a><span class="badge bg-light text-dark rounded-pill"><small>{{ tissue.size }}</small></span><a href="/networks/aggregate/{{ tissue.cleanname }}/" class="btn btn-outline-success" role="button">Vis</a></div></td>
+                    </tr>
+                 {% endfor %}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <th>Sample</th>
+                    {% if set.subjects %}<th>{{ set.subject }}</th>{% endif %}
+                    <th>Sex</th>
+                    <th>Age</th>
+                    {% if set.types %}<th>Tissue</th>{% endif %}
+                    {% if set.smoking %}<th>Smoking</th>{% endif %}
+                    {% if set.stage %}<th>Stage</th>{% endif %}
+                    <th>Network</th>
+                  </tr>
+                </tfoot>
+              </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endfor %}
+{% if lungsets %}
+<script>
+  // One search box per column, as in the other tables of samples of the page.
+  $(document).ready(function () {
+    $('table.lungtable').each(function () {
+      var table = $(this);
+      table.find('tfoot th').each(function () {
+        var title = $(this).text();
+        // as wide as its column, so that the column with the files stays in view
+        $(this).html('<input size=4 style="width:100%" type="text" placeholder="Search ' + title + '" />');
+      });
+      table.DataTable({
+        "serverSide": false,
+        "processing": true,
+        "deferRender": true,
+        "dom": "<'row'<'col-sm-12 col-md-6'l><'col-sm-12 col-md-5'>>" +
+               "<'row'<'col-sm-12'tr>>" +
+               "<'row'<'col-sm-12 col-md-5'i><'col-sm-12 col-md-7'p>>",
+        initComplete: function () {
+          this.api().columns().every(function () {
+            var column = this;
+            $('input', this.footer()).on('keyup change clear', function () {
+              if (column.search() !== this.value) {
+                column.search(this.value).draw();
+              }
+            });
+          });
+        }
+      });
+      table.find('tfoot tr').appendTo(table.find('thead'));
+      table.wrap("<div style='overflow:auto; width:100%;position:relative;'></div>");
+    });
+  });
+</script>
+{% endif %}

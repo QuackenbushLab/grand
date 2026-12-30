@@ -302,6 +302,14 @@ class Tissuelanding(models.Model):
     samples   = models.IntegerField(default=0)
     script    = models.CharField(max_length=200)
     cardtissue= models.CharField(max_length=200)
+    # Where the samples come from. Every tissue network was built from GTEx until the healthy lungs
+    # of the Lung Genomics Research Consortium were added.
+    dataset   = models.CharField(max_length=200, default='GTEx')
+    # Which of the samples of the tissue an entry is about, where it is not all of them: 'male',
+    # 'female', or 'by sex' for networks of every sample computed with the model of its sex.
+    subset    = models.CharField(max_length=200, default='', blank=True)
+    # When the networks were computed, for data that were run twice: 'August 2023'.
+    run       = models.CharField(max_length=200, default='', blank=True)
 
 
 class TissueTar(models.Model):
@@ -350,6 +358,24 @@ class Tissuesamplethy(models.Model):
     cleanname   = models.CharField(max_length=600)
     proxage     = models.CharField(max_length=600)
     decsex      = models.CharField(max_length=600)
+
+class Lungsample(models.Model):
+    """A sample of the lung networks built separately for men and for women (Saha et al., Biology of
+    Sex Differences 2024 and npj Aging 2025): one row per network. `setname` is the data set and
+    the run, as grandapp/lungsets.py and src/builddbDf/convertLungNetworks.py name them. Only what
+    the sources publish openly is kept: for GTEx, no smoking status and the age as a bracket."""
+    setname     = models.CharField(max_length=40, db_index=True)
+    sample      = models.CharField(max_length=200)   # as its file names it
+    subject     = models.CharField(max_length=200)   # the donor, or the sample as its source names it
+    sex         = models.CharField(max_length=10)    # MALE or FEMALE: the networks of each were built apart
+    age         = models.CharField(max_length=40)
+    sampletype  = models.CharField(max_length=100)
+    smoking     = models.CharField(max_length=100)
+    stage       = models.CharField(max_length=100)
+    expcol      = models.IntegerField(default=-1)    # its column in the expression table of its set, from 0
+    link        = models.CharField(max_length=600)
+    size        = models.CharField(max_length=40)
+    cleanname   = models.CharField(max_length=300, unique=True)   # its network page: /networks/aggregate/<cleanname>/
 
 class Tissuesample(models.Model):
     sampleid    = models.CharField(max_length=600)
@@ -507,6 +533,17 @@ class Cancerlanding(models.Model):
     dataset   = models.CharField(max_length=200)
     tcgacode  = models.CharField(max_length=200)
     regulator = models.CharField(max_length=200)
+    # A second regulation prior, for networks built with one prior for the men and one for the
+    # women, and what each of the two is, as in Tissuelanding.
+    motif2    = models.CharField(max_length=200, default='-')
+    motifDesc = models.CharField(max_length=200, default='Motif')
+    motifDesc2= models.CharField(max_length=200, default='-')
+    # Which of the samples an entry is about, where it is not all of them, and when its networks
+    # were computed, for data that were run twice: as in Tissuelanding.
+    subset    = models.CharField(max_length=200, default='', blank=True)
+    run       = models.CharField(max_length=200, default='', blank=True)
+    # The link of a second publication.
+    refs3     = models.CharField(max_length=200, default='#')
 
 class Cancerpheno(models.Model):
     sample               = models.CharField(max_length=200)

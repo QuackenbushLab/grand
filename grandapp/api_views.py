@@ -837,6 +837,7 @@ _NETWORK_FIELDS = {
     'race': _string(), 'stage': _string('Stage of the tumor, without its letter.'), 'vital_status': _string('`alive` or `dead`.'),
     'data': _string('Source of the expression data.'), 'source': _string('The same with its version or series.'),
     'tool': _string('Method.'), 'software': _string('netZoo package and its version.'), 'regulators': _string('`TF` or `miRNA`.'),
+    'note': _string('What else tells it from the other networks of the same data (normal tissue next to a tumor, a model for each sex, the run), and the genes not to use.'),
     'publication': _string(), 'doi': _string('Link of the publication.'),
     'page': _string('Page that draws the network.'), 'landing_page': _string('Page of the tissue, cancer or cells, with the input data.'),
 }
@@ -858,7 +859,7 @@ _networks_list = swagger_auto_schema(
             size_gb=_float('Size of their files, in GB.'),
             next=_string('Address of the next page.'), previous=_string('Address of the page before.'),
             results=_rows('The networks.', **_NETWORK_FIELDS)),
-            examples={'application/json': {'count': 275, 'size_gb': 23.5, 'next': None, 'previous': None, 'results': [{
+            examples={'application/json': {'count': 1408, 'size_gb': 113.9, 'next': 'https://grand.networkmedicine.org/api/v1/networks/?page=2&sex=female&type=LUAD', 'previous': None, 'results': [{
                 'network': phenotypes.BUCKET + 'cancer/lung_cancer/lioness_tcga_luad/lioness-TCGA-80-5608-01A-189.h5', 'size_mb': 85.5,
                 'kind': 'single-sample', 'group': 'cancers', 'type': 'Lung adenocarcinoma', 'code': 'LUAD', 'sample': 'TCGA-80-5608-01A',
                 'name': None, 'samples': None, 'sex': 'female', 'age': None, 'race': None, 'stage': 'I', 'vital_status': 'alive', '...': '...'}]}}),
