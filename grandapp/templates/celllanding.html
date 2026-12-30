@@ -128,6 +128,29 @@
                       data-bs-content="Number of regulators.">
                     </i></th>
                     <th scope="col">Genes</th>
+                    {% if slug == 'lcl' %}
+                    <th scope="col">Genotypes<br><i class="far fa-question-circle"
+                      data-bs-toggle="popover"
+                      data-bs-trigger="hover"
+                      data-bs-animation="false"
+                      data-bs-placement="top"
+                      data-bs-content="Single nucleotide variant information as an EGRET input.">
+                    </i></th>
+                    <th scope="col">QBIC<br><i class="far fa-question-circle"
+                      data-bs-toggle="popover"
+                      data-bs-trigger="hover"
+                      data-bs-animation="false"
+                      data-bs-placement="top"
+                      data-bs-content="QBiC (http://qbic.genome.duke.edu/) prediction of variant effects as an EGRET input.">
+                    </i></th>
+                    <th scope="col">eQTLs<br><i class="far fa-question-circle"
+                      data-bs-toggle="popover"
+                      data-bs-trigger="hover"
+                      data-bs-animation="false"
+                      data-bs-placement="top"
+                      data-bs-content="Expression quantitative trait locus information as an EGRET input.">
+                    </i></th>
+                    {% endif %}
                     <th scope="col">Samples</th>
                     <th scope="col">Precision<br><i class="far fa-question-circle"
                       data-bs-toggle="popover"
@@ -207,7 +230,7 @@
                       data-bs-trigger="hover"
                       data-bs-animation="false"
                       data-bs-placement="top"
-                      data-bs-content="QBIC (http://qbic.genome.duke.edu/) preediction of variant effetcs as an EGRET input.">
+                      data-bs-content="QBiC (http://qbic.genome.duke.edu/) prediction of variant effects as an EGRET input.">
                     </i></th>
                     <th scope="col">eQTLs<br><i class="far fa-question-circle"
                       data-bs-toggle="popover"
@@ -251,6 +274,17 @@
                   <td>{{ tissue.reg }}</td>
                   <td>{{ tissue.tfs }}</td>
                   <td>{{ tissue.genes }}</td>
+                  {% if slug == 'lcl' %}
+                    {% if tissue.tool == 'EGRET' %}
+                      <td><a href="{{ tissue.genotype }}" title="{% filelabel tissue 'genotype' %}"><i class="fas fa-download"></i></a></td>
+                      <td><a href="{{ tissue.qbic }}" title="{% filelabel tissue 'qbic' %}"><i class="fas fa-download"></i></a></td>
+                      <td><a href="{{ tissue.eqtl }}" title="{% filelabel tissue 'eqtl' %}"><i class="fas fa-download"></i></a></td>
+                    {% else %}
+                      <td>-</td>
+                      <td>-</td>
+                      <td>-</td>
+                    {% endif %}
+                  {% endif %}
                   {% if tissue.tool == 'PANDA' and tissue.samples != 119 %}
                     <td><a href="#cardtissue" class="text-decoration-none">{{ tissue.samples }}</a></td>
                   {% elif tissue.tool == 'EGRET' %}
