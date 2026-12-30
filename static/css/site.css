@@ -60,3 +60,52 @@
    so that the table under it starts on the first screen */
 .drug-plot { position: relative; height: clamp(200px, 30vh, 300px); margin-top: .75rem; }
 .drug-plot-note { color: #333; font-size: 12px; padding: .35em 2em 0; margin-bottom: .75rem; }
+
+/* Help page: the chart of the publications */
+#highcontainer { width: 70%; height: 400px; margin: 0 auto; }
+
+/* A chart without data keeps the 300 px of an empty canvas, which can be wider than its column */
+.accordion-body canvas { max-width: 100%; }
+
+/* Tables: js/responsive.js puts each of them in such a box, where it scrolls sideways if it is wider than the page */
+.table-scroll { clear: both; position: relative; width: 100%; overflow-x: auto; }
+
+/* A touch screen has no pointer to put on a question mark. Safari passes a tap on to an element only if it looks
+   like something to click on. */
+@media (hover: none) {
+  [data-bs-toggle="popover"] { cursor: pointer; }
+}
+
+/* Network pages below Bootstrap's lg: the fields, the drawing and the panel stand below each other, so the drawing
+   needs a height of its own. It leaves room to scroll past it. */
+@media (max-width: 991.98px) {
+  #mynetwork { height: 70vh; }
+  .tab-pane .form-group > div[style*="float"] { margin-right: 1rem; }
+  .tab-pane form textarea { width: 100%; }
+}
+
+/* Phones: below Bootstrap's md. The columns of the pages change at the same width (col-12 col-md-...). */
+@media (max-width: 767.98px) {
+  main { overflow-wrap: break-word; }
+  main img { max-width: 100%; height: auto; }
+  #highcontainer { width: 100%; }
+  /* Boxes within boxes: less room between them, more for the tables */
+  .accordion-body { padding: .75rem .5rem; }
+  .accordion-body > .container-fluid { padding-left: 0; padding-right: 0; }
+  .accordion-body .card-body { padding: .75rem .5rem; }
+  /* Safari zooms into a field with smaller text and does not zoom out again */
+  main input, main select, main textarea { font-size: 16px; }
+  /* The settings of a drawing: vis-network gives them fixed widths, 495 px and more */
+  .accordion-body .vis-configuration-wrapper { width: 100%; }
+  .accordion-body .vis-configuration.vis-config-item { width: calc(100% - 30px); }
+  .accordion-body .vis-configuration.vis-config-range { width: calc(100% - 200px); }
+  /* A shadow at the side where a table goes on */
+  .table-scroll {
+    background:
+      linear-gradient(to right, #fff 40%, rgba(255, 255, 255, 0)) 0 0 / 36px 100% no-repeat local,
+      linear-gradient(to left, #fff 40%, rgba(255, 255, 255, 0)) 100% 0 / 36px 100% no-repeat local,
+      linear-gradient(to right, rgba(0, 0, 0, .14), rgba(0, 0, 0, 0)) 0 0 / 12px 100% no-repeat scroll,
+      linear-gradient(to left, rgba(0, 0, 0, .14), rgba(0, 0, 0, 0)) 100% 0 / 12px 100% no-repeat scroll;
+  }
+  .table-scroll table.dataTable tbody tr { background-color: transparent; }
+}

@@ -4,17 +4,17 @@
 {% block title %}{{ drugdesc.pert_iname }} | Small molecule networks | GRAND{% endblock %}
 
 {% block content %}
-<div class="row">
-  <div class="col-1 mt-5">
+<div class="row mx-0">
+  <div class="col-12 col-sm-3 col-xl-1 mt-3 mt-xl-5">
     <ul class="list-group">
       <a id="MSL-initialize-tour5" class="btn list-group-item d-flex justify-content-between align-items-center list-group-item-light list-group-item-action active" aria-current="true">
         Guided tour
       </a>
     </ul>
   </div>
-<div data-step="1" data-intro="The firt section gives essential information about the small molecule drug." class="container col-10 mt-4">
+<div data-step="1" data-intro="The firt section gives essential information about the small molecule drug." class="container col-12 col-xl-10 mt-4">
 <div class="row">
-  <div data-step="2" data-intro="This tab shows the chemical structure of the small molecule." class="col-4">
+  <div data-step="2" data-intro="This tab shows the chemical structure of the small molecule." class="col-12 col-md-4">
 
       <div class="card-header bg-transparent border-light">
       <h6 style="color:white;">{{ drugdesc.pert_iname }} </h6>
@@ -26,7 +26,7 @@
 
   </div>
 
-  <div data-step="3" data-intro="This tab has additional infromation about drug indication, mechanism of action, and targets." class="col-7">
+  <div data-step="3" data-intro="This tab has additional infromation about drug indication, mechanism of action, and targets." class="col-12 col-md-8 col-xl-7">
 <div class="card border-secondary">
   <div class="card-header">
   {{ drugdesc.pert_iname }} <i class="fas fa-info-circle"
@@ -43,50 +43,50 @@
 
 <li class="list-group-item">
 <div class="row">
-<div class="col-md-3"><p class="font-weight-bold">Clinical phase</p></div>
-<div class="col-md-3">{{ drugdesc.clinical_phase}}</div>
-<div class="col-md-3"><p class="font-weight-bold">SMILES</p></div>
-<div class="col-md-3"><small>{{ drugdesc.smiles}}</small></div>
+<div class="col-6 col-md-3"><p class="font-weight-bold">Clinical phase</p></div>
+<div class="col-6 col-md-3">{{ drugdesc.clinical_phase}}</div>
+<div class="col-6 col-md-3"><p class="font-weight-bold">SMILES</p></div>
+<div class="col-6 col-md-3"><small>{{ drugdesc.smiles}}</small></div>
 </div>
 </li>
 
 <li class="list-group-item">
 <div class="row">
-<div class="col-md-3"><p class="font-weight-bold">Mechanism of action</p></div>
-<div class="col-md-3">{{ drugdesc.moa }}</div>
-<div class="col-md-3"><p class="font-weight-bold">InChIKey</p></div>
-<div class="col-md-3"><small>{{ drugdesc.InChIKey }}</small></div>
+<div class="col-6 col-md-3"><p class="font-weight-bold">Mechanism of action</p></div>
+<div class="col-6 col-md-3">{{ drugdesc.moa }}</div>
+<div class="col-6 col-md-3"><p class="font-weight-bold">InChIKey</p></div>
+<div class="col-6 col-md-3"><small>{{ drugdesc.InChIKey }}</small></div>
 </div>
 </li>
 
 <li class="list-group-item">
 <div class="row">
-<div class="col-md-3"><p class="font-weight-bold">Target(s)</p></div>
-<div class="col-md-3">{{ drugdesc.target }}</div>
-<div class="col-md-3"><p class="font-weight-bold">Mass</p></div>
-<div class="col-md-3">{{ drugdesc.expected_mass }} g/mol</div>
+<div class="col-6 col-md-3"><p class="font-weight-bold">Target(s)</p></div>
+<div class="col-6 col-md-3">{{ drugdesc.target }}</div>
+<div class="col-6 col-md-3"><p class="font-weight-bold">Mass</p></div>
+<div class="col-6 col-md-3">{{ drugdesc.expected_mass }} g/mol</div>
 </div>
 </li>
 
 <li class="list-group-item">
 <div class="card-group row">
-<div class="col-md-3"><p class="font-weight-bold">Disease area</p></div>
-<div class="col-md-3">{{ drugdesc.disease_area }}</div>
-<div class="col-md-3"><p class="font-weight-bold">Pubchem ID</p></div>
+<div class="col-6 col-md-3"><p class="font-weight-bold">Disease area</p></div>
+<div class="col-6 col-md-3">{{ drugdesc.disease_area }}</div>
+<div class="col-6 col-md-3"><p class="font-weight-bold">Pubchem ID</p></div>
 {% if drugdesc.pubchem_cid == 'NaN' %}
-<div class="col-md-3">-</div>
+<div class="col-6 col-md-3">-</div>
 {% else %}
-<div class="col-md-3"><a href="https://pubchem.ncbi.nlm.nih.gov/compound/{{ drugdesc.pubchem_cid }}" class="text-decoration-none" target="_blank">{{ drugdesc.pubchem_cid }}</a></div>
+<div class="col-6 col-md-3"><a href="https://pubchem.ncbi.nlm.nih.gov/compound/{{ drugdesc.pubchem_cid }}" class="text-decoration-none" target="_blank">{{ drugdesc.pubchem_cid }}</a></div>
 {% endif %}
 </div>
 </li>
 
 <li class="list-group-item">
 <div class=" row">
-<div class="col-md-3"><p class="font-weight-bold">Indication</p></div>
-<div class="col-md-3">{{ drugdesc.indication }}</div>
-<div class="col-md-3"><p class="font-weight-bold">Broad ID</p></div>
-<div class="col-md-3">{{ drugdesc.broad_id }}</div>
+<div class="col-6 col-md-3"><p class="font-weight-bold">Indication</p></div>
+<div class="col-6 col-md-3">{{ drugdesc.indication }}</div>
+<div class="col-6 col-md-3"><p class="font-weight-bold">Broad ID</p></div>
+<div class="col-6 col-md-3">{{ drugdesc.broad_id }}</div>
 </div>
 </li>
 
@@ -98,7 +98,7 @@
 </div>
 </div> 
 
-<div class="container col-10 mt-4">
+<div class="container col-12 col-md-10 mt-4">
   <div class="col">
     <div class="row">
       <canvas data-step="4" data-intro="The drug-induced gene expression data was collected from the Connectivity Map where each small molecule has been assayed in different cell types, sampling times, and doses. For each experiment, we inferred GRNs and computed targeting scores for TFs which can be accessed by clicking on the barplot." id="cellbartf" style="width:100%; height:300px;"></canvas>
@@ -200,7 +200,7 @@
 
 
 <script>var offset=30</script>
-<div class="container col-10 pb-4 mb-4 mt-4">
+<div class="container col-12 col-md-10 pb-4 mb-4 mt-4">
         <div class="card" id="carddrug">
   <h5 class="card-header">Phenotypic information</h5>
   <div class="card-body">

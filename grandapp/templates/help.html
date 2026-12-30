@@ -21,7 +21,7 @@
     <div class="container">
       <div class="row">
         <div class="col-md-12">
-          <div id="highcontainer" style="width: 70%; height: 400px; margin: 0 auto"></div>
+          <div id="highcontainer"></div>
         </div>
       </div>
     </div>
@@ -78,23 +78,23 @@
     <p><h3 id="navigation" class="text-primary">2. Navigation</h3>
       The following brief animated guides show how to access a specific network and browse the phenotypic variables. Clicking the <button id="MSL-initialize-tour" type="button" class="btn btn-primary btn-sm">Guided tour</button> button in each page takes you on a step-by-step guide of the interface of the specific page or tool.
       <div class="row">
-        <div class="col">
+        <div class="col-12 col-xl-6">
           <h4 class="text-primary">Small molecule drugs</h4>
-          <img src="https://granddb.s3.us-east-2.amazonaws.com/gifs/drugs.gif" width="500" height="200">
+          <img class="img-fluid" src="https://granddb.s3.us-east-2.amazonaws.com/gifs/drugs.gif" width="500" height="200">
         </div>
-        <div class="col">
+        <div class="col-12 col-xl-6">
           <h4 class="text-primary">Cancer types</h4>
-          <img src="https://granddb.s3.us-east-2.amazonaws.com/gifs/cancer.gif" width="500" height="200">
+          <img class="img-fluid" src="https://granddb.s3.us-east-2.amazonaws.com/gifs/cancer.gif" width="500" height="200">
         </div>
       </div>
       <div class="row">
-        <div class="col">
+        <div class="col-12 col-xl-6">
         <h4 class="text-primary">Tissues</h4>
-        <img src="https://granddb.s3.us-east-2.amazonaws.com/gifs/tissues.gif" width="500" height="200">
+        <img class="img-fluid" src="https://granddb.s3.us-east-2.amazonaws.com/gifs/tissues.gif" width="500" height="200">
       </div>
-      <div class="col">
+      <div class="col-12 col-xl-6">
       <h4 class="text-primary">Cell lines</h4>
-      <img src="https://granddb.s3.us-east-2.amazonaws.com/gifs/cell.gif" width="500" height="200">
+      <img class="img-fluid" src="https://granddb.s3.us-east-2.amazonaws.com/gifs/cell.gif" width="500" height="200">
       </div>
     </div>
     <h4>Use case: drug repurposing in Melanoma</h4>
@@ -104,42 +104,42 @@
     To illustrate specific use cases of GRAND, we will perform an integrated differential gene regulatory network analysis in Melanoma and predict small molecule drugs that reverse this condition.
     
     <div class="row">
-      <div class="col-5">
-        <img src="{% static 'images/melanoma/melanoma1_1.png' %}" style="width: 500px;">
+      <div class="col-12 col-md-5">
+        <img class="img-fluid" src="{% static 'images/melanoma/melanoma1_1.png' %}" style="width: 500px;">
       </div>
-      <div class="col-7">
+      <div class="col-12 col-md-7">
         First, to build a differential gene regulatory network, we need to navigate to the network comparison tab from the Analysis dropdown menu.
     </div>
     </div>
     <div class="row">
-      <div class="col-5">
-        <img src="{% static 'images/melanoma/melanoma2_1.png' %}" style="width: 500px;">
+      <div class="col-12 col-md-5">
+        <img class="img-fluid" src="{% static 'images/melanoma/melanoma2_1.png' %}" style="width: 500px;">
       </div>
-      <div class="col-7">
+      <div class="col-12 col-md-7">
         Then, we need to select normal skin as our first control network and skin cutaneous melanoma (SKCM) as our second network. The number of genes is set to 250, the options 'largest' and 'absolute value' are checked to compute the 250 largest targeting scores by absolute values. We can do the same for TFs. Finally, we can click on the 'submit' button.
     </div>
     </div>
     <div class="row">
-      <div class="col-5">
-        <img src="{% static 'images/melanoma/melanoma3_1.png' %}" style="width: 150px;">
+      <div class="col-12 col-md-5">
+        <img class="img-fluid" src="{% static 'images/melanoma/melanoma3_1.png' %}" style="width: 150px;">
       </div>
-      <div class="col-7">
+      <div class="col-12 col-md-7">
         Once the targeting scores are computed and displayed on the browser, we can export these results for drug repurposing. The drug repurposing tool (CLUEreg) works on both TFs and genes to reverse the targeting pattern. We can select the 'by gene' option and then click 'CLUEreg' to export the results.
     </div>
     </div>
     <div class="row">
-      <div class="col-5">
-        <img src="{% static 'images/melanoma/melanoma4_1.png' %}" style="width: 500px;">
+      <div class="col-12 col-md-5">
+        <img class="img-fluid" src="{% static 'images/melanoma/melanoma4_1.png' %}" style="width: 500px;">
       </div>
-      <div class="col-7">
+      <div class="col-12 col-md-7">
         This leads up to the CLUEreg page with prefilled forms. We can remove the 'investigational drugs' and then click 'submit'.
     </div>
     </div>
     <div class="row">
-      <div class="col-5">
-        <img src="{% static 'images/melanoma/melanoma5_1.png' %}" style="width: 500px;">
+      <div class="col-12 col-md-5">
+        <img class="img-fluid" src="{% static 'images/melanoma/melanoma5_1.png' %}" style="width: 500px;">
       </div>
-      <div class="col-7">
+      <div class="col-12 col-md-7">
         The top 100 small molecules among nearly 20,000 possible compounds are displayed on the browser. We can see that Melatonin ranks among those 100 compounds. Melatonin is a naturally occurring compound that controls the circadian rhythm and is taken as a supplement to improve sleep quality. In addition, it has been suggested that melatonin plays an important role in <a class="text-decoration-none" target="_blank" href="https://pubmed.ncbi.nlm.nih.gov/1823632/">Melanoma control</a>.
     </div>
     </div>
@@ -188,13 +188,13 @@
     <p><h3 id="visualization" class="text-primary">4. Visualization</h3>
     To enable network visualization, please make sure to use Google Chrome while navigating GRAND. The visualization module has 2 components. The first one allows to plot and query subgraphs of gene regulatory networks based on user selection. The second one allows to compute targeting scores from gene regulatory networks. Clicking the <button id="MSL-initialize-tour" type="button" class="btn btn-primary btn-sm">Guided tour</button> button on each page explains the parameters of the subnetwork selection and visualization.
     <div class="row">
-      <div class="col">
+      <div class="col-12 col-xl-6">
       <h4 class="text-primary">Network view</h4>
-      <img src="https://granddb.s3.us-east-2.amazonaws.com/gifs/network.gif" width="500" height="250">
+      <img class="img-fluid" src="https://granddb.s3.us-east-2.amazonaws.com/gifs/network.gif" width="500" height="250">
     </div>
-    <div class="col">
+    <div class="col-12 col-xl-6">
     <h4 class="text-primary">Targeting view</h4>
-    <img src="https://granddb.s3.us-east-2.amazonaws.com/gifs/targeting.gif" width="500" height="250">
+    <img class="img-fluid" src="https://granddb.s3.us-east-2.amazonaws.com/gifs/targeting.gif" width="500" height="250">
     </div>
   </div>
     </p>
