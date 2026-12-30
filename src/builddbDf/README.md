@@ -34,7 +34,7 @@ download where the ETag could not be recomputed. The tables of the next section 
 | EGRET: LCL, iPSC, cardiomyocytes | genotypes, eQTL, motif, PPI and expression, in the bucket (the QBiC table of LCL is not) | R, `cells/reproduceEgretBanovich.R` | iPSC: the PANDA network and one EGRET network come out the same to 12 decimals; LCL: the PANDA network does; the others not run |
 | EGRET: GM12878, K562 | genotype of each cell line, eQTL, QBiC table, motif, PPI and expression, in the bucket | R, `cells/reproduceEgretCellLines.R` | the steps of the script in Python: both, and the PANDA network of the same expression, come out the same to 11 decimals; see "The scripts behind the Code buttons" |
 | DRAGON miRNA of CCLE | `cells/expression/CCLE_miRNA_20181103.gct` and `CCLE_expression.csv` of the bucket; DepMap's `sample_info.csv` (not in the bucket) | Python, `cells/generatemirnadragon.py` with netZooPy 0.11.0 `dragon` | the script wrote the two files served (December 2026) |
-| Small molecules: 173,013 samples | GEO GSE92742 and GSE70138, Level 4; two sample tables of 2020, in `drugs/lincs/` of the bucket | Python, `drugs/lincs/` (one step on a GPU) | every step but the GPU one: the expression table, the writer of the two targeting tables and the numbers of the site's tables identical (`infl` could not be checked) |
+| Small molecules: 173,013 samples | GEO GSE92742 and GSE70138, Level 4; two sample tables of 2020, in `drugs/lincs/` of the bucket | Python, `drugs/lincs/` (one step on a GPU) | every step but the GPU one: the expression table, the writer of the two targeting tables and the numbers of the site's tables identical (`infl` could not be checked). The networks: those of three samples, from both data sets, computed again in double precision by `drugs/reproduceDrugNetwork.ipynb`, give the served scores up to the rounding of single precision (correlation 0.999998) |
 | CLUEreg, 19,812 compounds | GEO GSE92742, Level 3; priors, in the bucket | Python, `drugs/lincs/` (one step on a GPU) | every step but the GPU one: the six files of the database and the four null tables identical |
 
 Where the tool is MATLAB, it was run in MATLAB R2024b (Update 10) on the published inputs, with
@@ -116,6 +116,9 @@ cell line tables, `buildDiffReg.py` and `buildDiffRegEgret.py` the differential 
 
 ### drugs/
 
+`reproduceDrugNetwork.ipynb` computes the network of one drug sample from the motif, PPI and
+expression files of its page. The Code button of the drug pages opens it.
+
 `lincs/` holds the code that computed the drug files now served, cut down to the steps that write
 files; "drugs/lincs/" below lists them in the order they run.
 
@@ -161,7 +164,7 @@ The Code button of an entry leads to what computes its network from the inputs t
 | Breast cancer BONOBO (GSE19783) | `cancer/bonobo/reproduceBonoboBreast.py` |
 | EGRET and PANDA of iPSC, iPSC-CM and LCL (six entries) | `cells/reproduceEgretBanovich.R` |
 | EGRET of GM12878 and K562 (two entries) | `cells/reproduceEgretCellLines.R` |
-| small molecules | the steps of "drugs/lincs/" below |
+| small molecules (all the drug pages) | `drugs/reproduceDrugNetwork.ipynb`, a notebook: the network of one drug sample from the motif, PPI and expression files of the page |
 | TCGA 2024 (20 entries); the netZooR entries of TCGA and of pancreatic cancer; DRAGON | a workflow of [tcga-data-nf](https://github.com/QuackenbushLab/tcga-data-nf) or a notebook of [netbooks](https://github.com/netZoo/netbooks). Not checked here. |
 
 The four scripts of this folder are linked by the address of a commit (migration 0279), so that an
