@@ -37,10 +37,6 @@ def is_cell_line(entry):
     return 'cell line' in (entry['tissue'] or '').lower()
 
 
-def is_dragon(entry):
-    return entry['tool'] == 'DRAGON'
-
-
 # One row per publication: the day it came out (first online), its label on the chart, its DOI,
 # what its networks are, and the entries that are its own: (table, texts one of which the entry's
 # reference contains, a further test or None). The second text of a pair is the DOI form, so a
@@ -74,19 +70,18 @@ PUBLICATIONS = [
     ('2021-09-07', 'Lopes-Ramos et al (Cancer)', '10.1158/0008-5472.CAN-21-0730',
      'Glioblastoma, three data sets',
      [('cancer', ('81/21/5401', 'CAN-21-0730'), None)]),
-    # The aggregate networks of the cancers of TCGA came with the database itself; their entries
-    # name the notebook that builds them.
-    ('2021-09-11', 'Ben Guebila et al (Cancer)', '10.1093/nar/gkab778',
-     'TCGA, 22 cancers',
-     [('cancer', ('tcga_networks.ipynb', 'gkab778'), None)]),
+    # The aggregate networks of the cancers of TCGA and the miRNA network of the cell lines of CCLE
+    # came with the database itself.
+    ('2021-09-11', 'Ben Guebila et al (Cancer, Cell lines)', '10.1093/nar/gkab778',
+     'TCGA, 22 cancers; CCLE cell lines (miRNA)',
+     [('cancer', ('tcga_networks.ipynb', 'gkab778'), None),
+      ('cell', ('gkab778',), None)]),
     ('2022-02-22', 'Weighill et al (Cell lines)', '10.1101/gr.275107.120',
      'iPSC, cardiomyocytes and LCL of 119 individuals; K562 and GM12878',
-     [('cell', ('32/3/524', 'gr.275107.120'), lambda e: not is_dragon(e))]),
-    # The miRNA network of CCLE is of this publication, as its label says, whatever its link.
+     [('cell', ('32/3/524', 'gr.275107.120'), None)]),
     ('2023-03-09', 'Ben Guebila et al (Cell lines)', '10.1186/s13059-023-02877-1',
      'CCLE cell lines',
-     [('cell', ('s13059-023-02877-1',), None),
-      ('cell', ('',), is_dragon)]),
+     [('cell', ('s13059-023-02877-1',), None)]),
     ('2024-08-12', 'Saha et al (Tissues, Cancer)', '10.1101/gr.279117.124',
      'GTEx thyroid; breast cancer (miRNA)',
      [('tissue', ('34/9/1397', 'gr.279117.124'), None),

@@ -157,7 +157,7 @@
      - card(intersect(Input_Genes_Up,Drugs_Genes_Up)) - card(intersect(Input_Genes_Down,Drugs_Genes_Down)). The cosine similarity compares the input vector to all the drugs. It is a signed measure that computes the direction of the vectors rather than their amplitude. In our case, we are interested in measuring the vectors of opposite directions, thus having negative cosine similarity.</p>
 
     <h4 id="owncompound">Scoring a compound of your own</h4>
-    <p align="justify">CLUEreg can also score a compound that is not in its database. On the <a class="text-decoration-none" href="/analysis/">CLUEreg page</a>, open <i>Score a compound of your own</i> and enter the targeting profile of your compound, its high-targeted and its low-targeted TFs or genes, under the profile that you want to reverse (that of a disease, for example). Your compound is compared with that profile exactly as the compounds of the database are, and the two result pages show, above their table:</p>
+    <p align="justify">CLUEreg can also score a compound that is not in its database. On the <a class="text-decoration-none" href="/cluereg/">CLUEreg page</a>, open <i>Score a compound of your own</i> and enter the targeting profile of your compound, its high-targeted and its low-targeted TFs or genes, under the profile that you want to reverse (that of a disease, for example). Your compound is compared with that profile exactly as the compounds of the database are, and the two result pages show, above their table:</p>
     <ul>
       <li>its <b>overlap</b> and its <b>cosine</b>, computed as for a row of the table;</li>
       <li>its <b>P-value</b>: the share of 10,000 random lists that score a cosine at least as extreme against it. These are the same lists that the compounds of the database are tested with;</li>
@@ -228,7 +228,7 @@
     EGRET builds genotype-specific gene regulatory networks by integrating genomic variant information such as eQTLs and their effects on TF binding. EGRET seeds the PANDA algorithm with additional data that allows to reconstruct a network that is specific for a given genotype; these additional inputs are genotype data (vcf files), <a href="https://doi.org/10.1093/nar/gkz363" class="text-decoration-none" target="_blank">QBiC-Pred</a> prediction of TF binding alteration for each genotype, and eQTL data. Additional details and examples can be found <a href="https://netzoo.github.io/zooanimals/egret/" target="_blank" class="text-decoration-none">here</a>.
     <h4>Gene/TF/miRNA targeting</h4>
     Targeting is a score for directed bipartite networks. For source nodes (TFs/miRNA), targeting is the weighted outdegree, i.e., the sum of edge weights originating from the node. For target nodes (Genes), targeting is the weighted indegree, i.e., the sum of edge weights reaching the node. 
-    This score has been detailed in <a href="https://arxiv.org/abs/2101.03985" class="text-decoration-none" target="_blank">Weighill et al. 2021</a>.
+    This score has been detailed in <a href="https://doi.org/10.3389/fgene.2021.649942" class="text-decoration-none" target="_blank">Weighill et al. 2021</a>.
     <h4>GTEx</h4>
     GTEx is a project that collected samples from 38 normal, non-diseased tissues in humans and measured gene expression across each tissue. More details can be found <a href="https://www.gtexportal.org/home/" class="text-decoration-none" target="_blank">here</a>.
     <h4>TCGA</h4>
@@ -244,7 +244,7 @@
     <h4>A. Documentation</h4>
     <div class="ml-3">GRAND has an API that allows accessing and filtering the data programmatically to perform large-scale downloads. The full API documentation is available at <a class="text-decoration-none" target="_blank" href="https://grand.networkmedicine.org/redoc/">https://grand.networkmedicine.org/redoc/</a>.
     A web view of the API is also available for <a class="text-decoration-none" target="_blank" href="https://grand.networkmedicine.org/api/v1/cancerapi/">cancer type</a>, <a class="text-decoration-none" target="_blank" href="https://grand.networkmedicine.org/api/v1/geneapi/">genes</a>, <a class="text-decoration-none" target="_blank" href="https://grand.networkmedicine.org/api/v1/tissueapi/">tissues</a>, and <a class="text-decoration-none" target="_blank" href="https://grand.networkmedicine.org/api/v1/drugapi/">drug networks</a>.
-    The two analysis tools can be run through the API as well: <a class="text-decoration-none" href="/analysis/">CLUEreg</a> at <code>/api/v1/cluereg/</code> and the <a class="text-decoration-none" href="/disease/">enrichment analysis</a> at <code>/api/v1/tfenrichment/</code> (see Tutorial 3 below).
+    The two analysis tools can be run through the API as well: <a class="text-decoration-none" href="/cluereg/">CLUEreg</a> at <code>/api/v1/cluereg/</code> and the <a class="text-decoration-none" href="/disease/">enrichment analysis</a> at <code>/api/v1/tfenrichment/</code> (see Tutorial 3 below).
     </div><br>
     <h4>B. Tutorial 1</h4>
     <div class="ml-3">You can access the database programmatically through the API, here we provide an example using the <a target="_blank" style="text-decoration:none" href="https://requests.readthedocs.io/en/latest/">requests</a> library of Python3.
@@ -305,7 +305,7 @@
     The code is provided using <button type="button" class="btn btn-outline-danger">Code</button> button. For networks generated using MATLAB, the .m script can be downloaded, however, for open-source languages (R and Python), the code is provided as Jupyter notebooks hosted on a cloud server called <a target="_blank" style="text-decoration:none" href="https://netbooks.networkmedicine.org">netbooks</a>.
     <br><br>
     <h4>D. Tutorial 3</h4>
-    <div class="ml-3">The two analysis tools of GRAND, <a class="text-decoration-none" href="/analysis/">CLUEreg</a> and the <a class="text-decoration-none" href="/disease/">enrichment analysis</a>, can be run through the API, for example to analyze many lists in a row. The answer is returned as JSON and holds the tables of the result pages. All the parameters and the fields of the answer are described in the <a target="_blank" style="text-decoration:none" href='https://grand.networkmedicine.org/redoc/'>documentation page</a>.
+    <div class="ml-3">The two analysis tools of GRAND, <a class="text-decoration-none" href="/cluereg/">CLUEreg</a> and the <a class="text-decoration-none" href="/disease/">enrichment analysis</a>, can be run through the API, for example to analyze many lists in a row. The answer is returned as JSON and holds the tables of the result pages. All the parameters and the fields of the answer are described in the <a target="_blank" style="text-decoration:none" href='https://grand.networkmedicine.org/redoc/'>documentation page</a>.
     <br><br>
     To find the compounds that reverse a regulatory profile with CLUEreg, we send the high-targeted TFs in <code>up</code> and the low-targeted TFs in <code>down</code>. For lists of genes, we set <code>targeting</code> to <code>'gene'</code>.
     <pre><code>
@@ -364,7 +364,7 @@
 
 {% block scripts %}
 <script src="{% static 'js/highAnnoChart.js' %}?v=2"></script>
-<script> var dataurl = "{% static 'js/publicationNetworks.csv' %}?v=1";</script>
+<script> var dataurl = "{% static 'js/publicationNetworks.csv' %}?v=2";</script>
 
 <script>
   var data2=JSON.parse("{{data|escapejs}}");

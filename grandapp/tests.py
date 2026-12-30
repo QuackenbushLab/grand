@@ -11,6 +11,7 @@ pages and the API call a file, whatever its name.
 import contextlib
 import csv
 import datetime
+import glob
 import importlib.util
 import io
 import json
@@ -26,6 +27,7 @@ from django.conf import settings
 from django.core.cache import cache
 from django.test import RequestFactory, SimpleTestCase, override_settings
 from django.template import Context, Template, loader
+from django.urls import resolve, reverse
 
 from . import api_views, filelabels, genenames, models, netcache, serializers, tables, uploads, views
 
@@ -154,7 +156,8 @@ class PublicationChart(SimpleTestCase):
                          self.publications('cancer', tool='PANDA', refs='https://www.biorxiv.org/content/10.1101/2024.11.05.622163v1'))
         egret = 'https://genome.cshlp.org/content/32/3/524.short'
         self.assertEqual(self.publications('cell', tool='EGRET', refs=egret), ['Weighill et al (Cell lines)'])
-        self.assertEqual(self.publications('cell', tool='DRAGON', refs=egret), ['Ben Guebila et al (Cell lines)'])
+        self.assertEqual(self.publications('cell', tool='DRAGON', refs='https://doi.org/10.1093/nar/gkab778'),
+                         ['Ben Guebila et al (Cancer, Cell lines)'])
 
     def test_an_entry_with_a_new_reference_has_no_publication(self):
         self.assertEqual(self.publications('tissue', tool='PANDA', tissue='Lung', refs='https://doi.org/10.1000/new'), [])
@@ -1120,6 +1123,116 @@ class CancerPages(SimpleTestCase):
                 self.assertNotIn('barChartgo.js', page, code)
                 self.assertNotIn('JSON.parse("")', page, code)
                 self.assertNotIn('data5', page, code)
+
+
+class References(SimpleTestCase):
+    """The Reference column of the pages: every entry leads to its own publication."""
+
+    names = {'Tissuelanding': ('refs3',), 'Cancerlanding': ('refs2',), 'Celllanding': ('refs2', 'refs3')}
+
+    def migration(self):
+        path = os.path.join(settings.BASE_DIR, 'grandapp', 'migrations', '0281_publication_links.py')
+        spec = importlib.util.spec_from_file_location('publication_links_migration', path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    def test_an_entry_gets_the_doi_and_the_name_of_its_publication(self):
+        migration = self.migration()
+
+        class Rows:
+            def __init__(self, rows):
+                self.rows = rows
+
+            def filter(self, **wanted):
+                return Rows([row for row in self.rows if all(row[field] == value for field, value in wanted.items())])
+
+            def update(self, **values):
+                for row in self.rows:
+                    row.update(values)
+
+        tables = {table: [] for table in self.names}
+        for table, name, address, named, doi, after in migration.CHANGES:
+            self.assertIn(name, self.names[table])
+            tables[table].append(dict({field: named for field in self.names[table]}, refs=address))
+        by_hand = {'refs': 'https://doi.org/10.1000/new', 'refs2': 'New et al. (2027)'}
+        tables['Cancerlanding'].append(dict(by_hand))
+        apps = mock.Mock(get_model=lambda app, table: type('Model', (), {'objects': Rows(tables[table])}))
+        before = json.dumps(tables, sort_keys=True)
+
+        migration.change(True)(apps, None)
+        self.assertEqual(tables['Cancerlanding'].pop(), by_hand)        # an address the migration does not know stays
+        for (table, name, address, named, doi, after), row in zip(migration.CHANGES, sum(tables.values(), [])):
+            self.assertEqual([row['refs']] + [row[field] for field in self.names[table]],
+                             ['https://doi.org/' + doi] + [after] * len(self.names[table]))
+            self.assertRegex(doi, r'^10\.\d{4,}/\S+$')
+            self.assertNotRegex(doi, r'10\.48550/|10\.1101/20')         # the DOI of a preprint on arXiv or bioRxiv
+            self.assertRegex(after, r'^[A-Z][A-Za-z -]+ et al\. \(20\d\d\)$')
+        # the two articles that shared one address
+        self.assertEqual({row['refs2']: row['refs'].rsplit('/', 1)[-1] for row in tables['Celllanding']},
+                         {'Ben Guebila et al. (2023)': 's13059-023-02877-1', 'Weighill et al. (2022)': 'gr.275107.120',
+                          'Ben Guebila et al. (2022)': 'gkab778'})
+
+        tables['Cancerlanding'].append(by_hand)
+        migration.change(False)(apps, None)
+        self.assertEqual(json.dumps(tables, sort_keys=True), before)
+
+    def shown(self, page):
+        """For each book icon of a page, the pop-ups it opens: their text and their link."""
+        popups = re.findall(r'<div class="modal fade" id="([^"]+)".*?<div class="modal-body">(.*?)</div>', page, re.S)
+        icons = re.findall(r'<a href="#"[^>]*><i class="fas fa-book"[^>]*>', page)
+        targets = [re.search(r'data-bs-toggle="modal" data-bs-target="#([^"]+)"', icon).group(1) for icon in icons]
+        return [[(' '.join(re.sub(r'<[^>]+>', '', text).split()), re.findall(r'href="([^"]+)"', text)) for name, text in popups if name == target]
+                for target in targets]
+
+    def test_the_icon_of_a_cancer_entry_opens_its_own_publication(self):
+        entries = [{'tool': tool, 'netzoo': netzoo, 'refs': 'https://doi.org/10.1000/%d' % i, 'refs2': 'Author%d et al. (2024)' % i}
+                   for i, (tool, netzoo) in enumerate((('PANDA', 'netZooPy'), ('BONOBO', 'netZooPy'), ('PANDA', 'netZooR'),
+                                                       ('PANDA', 'netZooM'), ('OTTER', 'netZooM'), ('OTTER', 'netZooM')))]
+        page = loader.render_to_string('cancerlanding.html', {'slug': 'BRCA', 'cancerlanding': entries})
+        self.assertEqual(self.shown(page), [[('Please check the reference %s at the following link.' % entry['refs2'], [entry['refs']])]
+                                            for entry in entries])
+        names = re.findall(r' id="(exampleModal[^"]*)"', page)
+        self.assertEqual((len(names), len(set(names))), (12, 12))
+
+    def test_a_drug_page_gives_the_publication_of_the_network_and_the_pubchem_page_of_the_drug(self):
+        drug = models.Druglanding(drug='vorinostat', tool='PANDA-LIONESS', refs='https://pubchem.ncbi.nlm.nih.gov/compound/vorinostat')
+        page = loader.render_to_string('drugslanding.html', {'drugslanding': [drug], 'drugdesc': {'image_name': 'vorinostat'}})
+        self.assertEqual(self.shown(page), [[('Please check the reference Ben Guebila et al. (2022) at the following link.',
+                                              ['https://doi.org/10.1093/nar/gkab778'])]])
+        self.assertEqual(re.findall(r'<a [^>]*href ?= ?"%s"[^>]*>(.*?)</a>' % re.escape(drug.refs), page), ['vorinostat'])
+
+
+class CluregVersion(SimpleTestCase):
+    """The version of CLUEreg on its page, and what it says of the database."""
+
+    def test_the_page_names_the_version_and_the_size_of_the_database(self):
+        for name, half in (('sparse_cmapregtf', 'tfs'), ('sparse_cmapreg', 'genes')):
+            with np.load(os.path.join(settings.BASE_DIR, 'src', 'cluereg', 'data', name + '.npz')) as matrix:
+                self.assertEqual(sorted(matrix['shape']), sorted((2 * views.CLUEREG[half], views.CLUEREG['compounds'])))
+        page = loader.render_to_string('analysis.html', {'geneform': views.GeneForm(auto_id=True), 'analyses_count': 1, 'cluereg': views.CLUEREG})
+        version = ' '.join(re.sub(r'<[^>]+>', '', re.search(r'<p [^>]*id="clueregversion">(.*?)</p>', page, re.S).group(1)).split())
+        self.assertEqual(version, 'CLUEreg version: %s &middot; 19,812 compounds, targeting of 644 TFs and 12,282 genes' % views.CLUEREG['version'])
+        self.assertEqual(page.count('19,812'), 3)           # the version, the tour and the description give one number
+
+
+class ClueregAddress(SimpleTestCase):
+    """CLUEreg is at /cluereg/; /analysis/, its address until December 2026, leads there."""
+    def test_page_script_and_api_have_their_own_address(self):
+        self.assertEqual(reverse('analysis'), '/cluereg/')
+        for path, name in (('/cluereg/', 'analysis'), ('/cluereg/signature.py', 'cluereg-signature'), ('/api/v1/cluereg/', 'api-cluereg')):
+            self.assertEqual(resolve(path).url_name, name)
+
+    def test_old_address(self):
+        response = self.client.get('/analysis/?utm_source=paper')
+        self.assertEqual((response.status_code, response['Location']), (301, '/cluereg/?utm_source=paper'))
+        response = self.client.post('/analysis/', {'contentup': 'AHR'})
+        self.assertEqual((response.status_code, response['Location']), (308, '/cluereg/'))
+
+    def test_no_page_links_the_old_address(self):
+        for path in glob.glob(os.path.join(settings.BASE_DIR, 'grandapp', 'templates', '**', '*.html'), recursive=True):
+            with open(path, encoding='utf-8') as page:
+                self.assertNotIn('/analysis/', page.read(), path)
 
 
 class CellPages(SimpleTestCase):

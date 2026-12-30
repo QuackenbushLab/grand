@@ -66,7 +66,9 @@ urlpatterns = [
     re_path(r'^api/v1/tfenrichment/?$', api_views.TfEnrichmentAPI.as_view(), name='api-tfenrichment'),
     # The script of the help page that makes a compound's targeting profile from one's own networks.
     re_path(r'^cluereg/signature\.py$', view=views.clueregSignature, name='cluereg-signature'),
-    re_path('analysis/', view=views.analysis, name='analysis'),
+    re_path(r'^cluereg/$', view=views.analysis, name='analysis'),
+    # CLUEreg's address until December 2026: links to it and bookmarks keep working.
+    re_path(r'^analysis/', view=views.analysisMoved, name='analysis-moved'),
     re_path('disease/',view=views.disease, name='disease'),
     re_path('help/',view=views.help, name='help'),
     re_path('download/',view=views.download, name='download'),

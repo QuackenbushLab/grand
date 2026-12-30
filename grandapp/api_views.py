@@ -63,7 +63,7 @@ class GwaslandingList(ListAPIView):
 
 
 # ------------------------------------------------------------------------------------------------
-# The two analysis tools as API endpoints: CLUEreg (the /analysis/ page) and TF enrichment (the
+# The two analysis tools as API endpoints: CLUEreg (the /cluereg/ page) and TF enrichment (the
 # /disease/ page).  They compute with the functions the pages use (views.clueregResults and
 # views.tfEnrichmentResults) and return the answer in the response.  Nothing is stored, so a
 # request does not take one of the result rows the pages rotate through.
@@ -388,7 +388,7 @@ Nothing is stored: the answer comes in the response and has no result page. One 
 """ % AnalysisThrottle.rate.split('/')[0]
 
 _CLUEREG_DESCRIPTION = """
-Runs [CLUEreg](https://grand.networkmedicine.org/analysis/) and returns the two tables of its result pages.
+Runs [CLUEreg](https://grand.networkmedicine.org/cluereg/) and returns the two tables of its result pages.
 
 The query is a targeting profile: the names with high targeting (`up`) and the names with low targeting (`down`), which are
 transcription factors (`targeting=tf`) or genes (`targeting=gene`). Every compound of the database has such a profile of its
