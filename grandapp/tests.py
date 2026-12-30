@@ -267,6 +267,38 @@ class HelpPage(SimpleTestCase):
         self.assertNotRegex(re.sub(r'<[^<>]*>', '', tutorial), '<')                 # R's arrow is written &lt;-
 
 
+class PhoneLayout(SimpleTestCase):
+    """The pages fit a phone: columns take its full width, wide tables scroll in a box of their own."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        folder = os.path.join(settings.BASE_DIR, 'grandapp', 'templates')
+        cls.templates = {name: open(os.path.join(folder, name), encoding='utf-8').read()
+                         for name in sorted(os.listdir(folder)) if name.endswith('.html')}
+
+    def classes(self):
+        for name, page in self.templates.items():
+            for _, value in re.findall(r'\bclass=(["\'])([^"\'{}]*)\1', page):
+                yield name, value.split()
+
+    def test_containers_are_not_narrower_on_a_phone(self):
+        # "container col-9" is three quarters of the screen, on a phone too: it needs "col-12 col-md-9"
+        narrow = [(name, ' '.join(value)) for name, value in self.classes() if value[0].startswith('container')
+                  and 'alert' not in value and any(re.fullmatch(r'col-\d+', c) and c != 'col-12' for c in value)]
+        self.assertEqual(narrow, [])
+
+    def test_full_width_columns_say_how_wide_they_are_from_the_breakpoint_on(self):
+        # Bootstrap's "col-md" does not take the 100% of "col-12" back, so the columns would stay below each other
+        vague = [(name, ' '.join(value)) for name, value in self.classes() if 'col-12' in value and {'col-sm', 'col-md', 'col-lg'} & set(value)]
+        self.assertEqual(vague, [])
+
+    def test_the_shared_script_comes_after_what_it_extends(self):
+        base = self.templates['base.html']
+        for library in ('Chart.min.js', 'jquery.dataTables.js'):
+            self.assertLess(base.index(library), base.index("js/responsive.js' %}?v="))
+
+
 class PublicationChart(SimpleTestCase):
     """The chart of the help page, and the script that counts its networks from the site's tables."""
 

@@ -5,7 +5,7 @@
 
 {% block content %}
 <div class="hidden">
-<div class="row pt-3">
+<div class="row pt-3 mx-0">
   {% if slug == 'GBM' %}
   <h3 class="text-secondary" align="center">{{ slug }} networks </h3>
   {% else %}
@@ -28,18 +28,18 @@
 </div>
 
 
-<div class="row" id="main">
-<div class="col-1 mt-5">
+<div class="row mx-0" id="main">
+<div class="col-1 mt-5 d-none d-md-block">
 </div>
 
-<div class="col-10 mt-4 pb-4 mb-4">
+<div class="col-12 col-md-10 mt-3 mt-md-4 pb-4 mb-4">
   {% if slug != 'COAD' and slug != 'BRCA' and slug != 'LIHC' and slug != 'CESC' and slug != 'GBM' and slug != 'PAAD' %}
     <div class="container-fluid">
       <div class='row'>
-        <div class='col col-lg-6'>
+        <div class='col-12 col-md-6'>
         <canvas id="cancerbubble2" ></canvas>
         </div>
-        <div class='col col-lg-6'>
+        <div class='col-12 col-md-6'>
         <canvas id="cancerbubble3"></canvas>
         </div>
       </div>
