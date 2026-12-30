@@ -172,11 +172,27 @@
                     <td data-step="13" data-intro="The Connectivity Map project sequenced 1000 genes using the L1000 technology, however an additional set of genes were inferred using machine learning. This set can be accessed here." ><a href="/genes" class="text-decoration-none">{{ drug.genes }}</a></td>
                     <td data-step="15" data-intro="Clicking samples shows the individual experiments done using this small molecule (different doses and cell lines)." ><a href="#carddrug" class="text-decoration-none">{{ drug.samples }}</a> </td>
                     <td data-step="14" data-intro="Since we had to build gene regulatory networks for large number of experiments (~170k), we used single precision computation to speedup the process." ><span class="badge rounded-pill bg-success">S</span></td>
-		    <td><a href="{{ drug.refs }}" target="_blank"><i class="fas fa-book"></i></a></td>
+		    <td><a href="#" data-bs-toggle="modal" data-bs-target="#publication" aria-label="Publication"><i class="fas fa-book"></i></a></td>
                     </tr>
 		 {% endfor %}
                 </tbody>
               </table>
+              <div class="modal fade" id="publication" tabindex="-1" aria-labelledby="publicationLabel" aria-hidden="true">
+                <div class="modal-dialog">
+                  <div class="modal-content">
+                    <div class="modal-header">
+                      <h5 class="modal-title" id="publicationLabel">Publication</h5>
+                      <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                      Please check the reference Ben Guebila et al. (2022) at the following <a href="https://doi.org/10.1093/nar/gkab778" class="text-decoration-none" target="_blank">link</a>.
+                    </div>
+                    <div class="modal-footer">
+                      <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
 </div>
 </div>
 </div>
