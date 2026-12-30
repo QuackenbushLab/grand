@@ -12,6 +12,7 @@ import contextlib
 import csv
 import datetime
 import glob
+import importlib
 import importlib.util
 import io
 import json
@@ -29,7 +30,7 @@ from django.test import RequestFactory, SimpleTestCase, override_settings
 from django.template import Context, Template, loader
 from django.urls import resolve, reverse
 
-from . import api_views, filelabels, genenames, models, netcache, serializers, tables, uploads, views
+from . import api_views, filelabels, genenames, models, netcache, phenotypes, serializers, tables, uploads, views
 
 
 class RequestParsing(SimpleTestCase):
@@ -107,6 +108,163 @@ class Documentation(SimpleTestCase):
             entry = spec['paths'][path]
             self.assertEqual([p['name'] for p in entry['get']['parameters'] if p.get('required')], [required])
             self.assertEqual(sorted(entry['post']['responses']), ['200', '400', '413', '429', '503'])
+
+
+class PhenotypeTables(SimpleTestCase):
+    """The tables of phenotypic variables of the pages, through the API."""
+
+    class Rows(list):
+        """The rows of a table, as a query gives them; what they were selected by is kept."""
+        def __init__(self, *rows):
+            super().__init__(rows)
+            self.asked = []
+
+        def count(self):
+            return len(self)
+
+        def __getitem__(self, wanted):
+            return list(self)[wanted]
+
+    def get(self, path, rows=(), **params):
+        """The answer to a request, its table answered by `rows`."""
+        rows = self.Rows(*rows)
+        with mock.patch.object(phenotypes.Table, 'rows', lambda table, wanted=(): rows.asked.append(wanted) or rows):
+            response = self.client.get('/api/v1/phenotypes/' + path, params)
+        self.asked = rows.asked
+        return response
+
+    @staticmethod
+    def row(table, **values):
+        return dict(dict.fromkeys(phenotypes.TABLES[table].fields, '-'), **values)
+
+    def test_every_variable_is_a_column_and_has_an_explanation(self):
+        for table in phenotypes.TABLES.values():
+            columns = {field.name for field in table.model._meta.fields}
+            self.assertLessEqual(set(table.fields) | set(table.only) | {name.split('__')[0] for name in table.but}, columns, table.name)
+            names = [variable.name for variable in table.variables]
+            self.assertEqual(len(names), len(set(names)), table.name)
+            self.assertEqual(names[0], 'sample', table.name)
+            self.assertTrue(all(variable.about for variable in table.variables), table.name)
+            self.assertFalse({'page', 'page_size', 'format'} & set(names), table.name)
+
+    def test_variables_that_gtex_does_not_publish_are_left_out(self):
+        for table in phenotypes.TABLES.values():
+            self.assertFalse(set(views.NON_PUBLIC_SAMPLE_FIELDS) & set(table.fields), table.name)
+
+    def test_every_sample_table_of_the_pages_is_there(self):
+        self.assertEqual({table.model for table in phenotypes.TABLES.values()},
+                         {model for name, model in vars(models).items() if name.endswith('sample') or name in
+                          ('Tissuesamplethy', 'Tissuesampleegret', 'Cancerpheno', 'Egret')})
+
+    def test_one_spelling_for_all_tables(self):
+        read = lambda table, **values: phenotypes.TABLES[table].sample(self.row(table, **values))
+        for sex, table, values in (('male', 'gtex', {'gender': '1'}), ('female', 'tcga', {'gender': 'FEMALE'}), ('female', 'lincs', {'donor_sex': 'F'}),
+                                   (None, 'ccle', {'sex': 'Unknown'}), (None, 'geo-coad', {'gender': '-'})):
+            self.assertEqual(read(table, **values)['sex'], sex, table)
+        for state, table, values in (('alive', 'tcga-coad', {'vital_status': '0.0'}), ('dead', 'tcga-gbm-1', {'vitalstatus': '1'}),
+                                     ('alive', 'tcga-lihc', {'vital_status': 'Alive'}), (None, 'tcga', {'vital_status': '[Discrepancy]'})):
+            self.assertEqual(read(table, **values)['vital_status'], state, table)
+        self.assertEqual([read('tcga-coad', uicc_stage=stage)['stage'] for stage in ('2.0', 'Stage IIA', '[Not Available]', '')],
+                         ['2', 'stage iia', None, None])
+        self.assertEqual([read('tcga', age=age)['age'] for age in ('56', '56.0', '56.5', '-', 'NA', 'nan', '[Not Available]')],
+                         [56, 56, 56.5, None, None, None, None])
+        self.assertIsInstance(read('tcga', age='56.0')['age'], int)
+        self.assertEqual([read('gtex', grdid=name)['tissue'] for name in ('Artery_aorta_tissue', 'Muscle_skeletal_tissue')],
+                         ['Artery aorta', 'Skeletal muscle'])
+        self.assertEqual([read('geo-brca', mutation=text)['tp53'] for text in ('tp53 mutation status: Mut', 'death status: Alive', '-')], ['Mut', None, None])
+
+    def test_the_network_of_a_sample(self):
+        read = lambda table, **values: phenotypes.TABLES[table].sample(self.row(table, **values))
+        sample = read('tcga-brca', link='https://granddb.s3.us-east-2.amazonaws.com/x.h5', size='84.0 MB')
+        self.assertEqual((sample['network'], sample['network_size']), ('https://granddb.s3.us-east-2.amazonaws.com/x.h5', '84.0 MB'))
+        sample = read('tcga-brca', link='-', size='0')
+        self.assertEqual((sample['network'], sample['network_size']), (None, None))
+        self.assertEqual(read('ccle', depmap='ACH-000004')['network'], 'https://granddb.s3.us-east-2.amazonaws.com/cells/networks/ccle/ACH-000004.csv')
+        self.assertEqual(read('1000genomes', reflink='LCL/EGRET_LCL_', sample='NA18489')['network'],
+                         'https://granddb.s3.us-east-2.amazonaws.com/cells/networks/LCL/EGRET_LCL_NA18489.csv')
+
+    def sql(self, table, **wanted):
+        return str(phenotypes.TABLES[table].rows([(name, [value]) for name, value in wanted.items()]).query)
+
+    def test_selecting_samples(self):
+        self.assertIn('"grdid" like artery\\_aorta\\_tissue', self.sql('gtex', tissue='Artery aorta').lower())
+        self.assertEqual(self.sql('gtex', tissue='artery_aorta_tissue').lower(), self.sql('gtex', tissue='Artery aorta').lower())
+        self.assertIn('Muscle\\_skeletal\\_tissue'.lower(), self.sql('gtex', tissue='Skeletal muscle').lower())
+        self.assertEqual(self.sql('tcga', sex='Female'), self.sql('tcga', sex='f'))
+        self.assertIn('LIKE FEMALE'.lower(), self.sql('tcga', sex='female').lower())
+        self.assertIn('as real) = 56.0', self.sql('tcga', age='56').lower())
+        self.assertIn('REGEXP', self.sql('geo-coad', years_to_event='0'))           # NA is no 0
+        for table, name, value in (('gtex', 'sex', 'x'), ('tcga', 'age', 'old')):
+            with self.assertRaises(phenotypes.NoSuchValue):
+                self.sql(table, **{name: value})
+        self.assertIn('NOT ("grandapp_tissuesample"."sampleid" = All)', self.sql('gtex'))
+        self.assertIn('"presexp" = 1', self.sql('ccle'))
+
+    def test_list_of_the_tables(self):
+        answer = self.get('', rows=[1, 2, 3]).json()
+        self.assertEqual((answer['count'], len(answer['results']), answer['next']), (len(phenotypes.TABLES), len(phenotypes.TABLES), None))
+        first = answer['results'][0]
+        self.assertEqual((first['table'], first['samples'], first['url'], first['page']),
+                         ('gtex', 3, 'http://testserver/api/v1/phenotypes/gtex/', 'http://testserver/tissues/'))
+        self.assertIn({'name': 'sex', 'about': 'male or female'}, first['variables'])
+        for table in phenotypes.TABLES:
+            self.assertEqual(resolve('/api/v1/phenotypes/%s/' % table).url_name, 'api-phenotypes')
+        for table in answer['results']:                                              # a page of the site
+            self.assertIn(resolve(table['page'].replace('http://testserver', '')).url_name,
+                          ('tissues', 'tissuelanding', 'cancers', 'cancerlanding', 'cell', 'celllanding', 'drugs'))
+
+    def test_samples_of_a_table(self):
+        rows = [self.row('geo-gbm', sample='GSM%d' % i, survival='long-term') for i in range(60)]
+        response = self.get('geo-gbm/', rows=rows, survival='long-term', format='json')
+        answer = response.json()
+        self.assertEqual((answer['count'], len(answer['results'])), (60, 50))
+        self.assertEqual(answer['results'][0], {'sample': 'GSM0', 'survival': 'long-term', 'network': None, 'network_size': None})
+        self.assertIn('page=2', answer['next'])
+        self.assertEqual(self.asked, [[('survival', ['long-term'])]])
+        self.assertEqual(len(self.get('geo-gbm/', rows=rows, page_size=1000).json()['results']), 60)
+        self.assertEqual(len(self.get('geo-gbm/', rows=rows, page=2).json()['results']), 10)
+
+    def test_what_is_wrong_with_a_request(self):
+        for path, params, status, words in (('nothing/', {}, 404, 'tcga-coad'), ('gtex/', {'tisue': 'Lung'}, 400, "no variable 'tisue'"),
+                                            ('gtex/', {'network': 'x'}, 400, "no variable 'network'"), ('geo-gbm/', {'page': 9}, 404, 'Invalid page')):
+            response = self.get(path, rows=[self.row('geo-gbm')], **params)
+            self.assertEqual(response.status_code, status, path)
+            self.assertIn(words, response.json()['detail'])
+        response = self.client.get('/api/v1/phenotypes/gtex/', {'sex': 'x'})
+        self.assertEqual((response.status_code, response.json()['detail']), (400, "'sex' is one of: male, female."))
+
+    def test_documentation(self):
+        spec = json.loads(self.client.get('/swagger/', {'format': 'openapi'}).content)
+        self.assertIn('tcga-paad', spec['paths']['/phenotypes/']['get']['description'])
+        table = next(p for p in spec['paths']['/phenotypes/{table}/']['get']['parameters'] if p['name'] == 'table')
+        self.assertEqual(table['enum'], list(phenotypes.TABLES))
+
+
+class SampleTables(SimpleTestCase):
+    """The repair of four tables of phenotypic variables (migration 0282)."""
+    def test_the_samples_of_k562_and_gm12878(self):
+        with open(importlib.import_module('grandapp.migrations.0282_sample_tables').SAMPLES, newline='') as table:
+            samples = list(csv.DictReader(table))
+        self.assertEqual((len(samples), len({s['sampleid'] for s in samples})), (130, 130))
+        for sample in samples:
+            self.assertTrue(sample['sampleid'].startswith(sample['subjectid'] + '-'))
+            self.assertIn(sample['gender'], ('1', '2'))
+            self.assertTrue(sample['age'] and sample['smrin'] and sample['smgnsdtc'])
+        self.assertFalse(set(views.NON_PUBLIC_SAMPLE_FIELDS) & set(samples[0]))
+
+    def test_units_and_versions_on_the_pages(self):
+        source = lambda name: open(os.path.join(settings.BASE_DIR, 'grandapp', 'templates', name), encoding='utf-8').read()
+        self.assertIn("(Death) in {% if slug == 'PAAD' %}days{% else %}years{% endif %}", source('cancerlanding.html'))
+        self.assertIn('GTEx v8', source('bonobothy.html'))
+
+
+class HelpPage(SimpleTestCase):
+    def test_api_tutorial_in_r(self):
+        page = open(os.path.join(settings.BASE_DIR, 'grandapp', 'templates', 'help.html'), encoding='utf-8').read()
+        self.assertEqual((page.count('href="#api-r"'), page.count('id="api-r"')), (1, 1))
+        tutorial = page[page.index('<h4 id="api-r"'):page.index('<h3 id="credit"')]
+        self.assertIn('library(jsonlite)', tutorial)
+        self.assertNotRegex(re.sub(r'<[^<>]*>', '', tutorial), '<')                 # R's arrow is written &lt;-
 
 
 class PublicationChart(SimpleTestCase):
