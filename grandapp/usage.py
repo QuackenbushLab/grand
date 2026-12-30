@@ -11,7 +11,7 @@ from django.utils import timezone
 from .models import Params, UsageCounter
 from .routers import STATS_DB
 
-# Gene sets submitted to CLUEreg (/analysis) or the enrichment tool (/disease).
+# Gene sets submitted to CLUEreg (/cluereg) or the enrichment tool (/disease).
 GENE_SETS_ANALYZED = 'gene_sets_analyzed'
 # Of those, the ones that came through the API (/api/v1/cluereg/, /api/v1/tfenrichment/),
 # which no page view records.

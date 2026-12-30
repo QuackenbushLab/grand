@@ -21,7 +21,7 @@ It writes, with a name on each line:
     <out>_TF_up.txt     <out>_TF_down.txt       TFs with high and with low targeting
     <out>_gene_up.txt   <out>_gene_down.txt     genes with high and with low targeting
 
-to paste under "Score a compound of your own" at https://grand.networkmedicine.org/analysis/, or to
+to paste under "Score a compound of your own" at https://grand.networkmedicine.org/cluereg/, or to
 send to the API as own_up and own_down (https://grand.networkmedicine.org/redoc/), and
 <out>_TF_scores.csv and <out>_gene_scores.csv with the numbers behind the lists.  CLUEreg knows 644
 TFs, by their symbol, and 12,282 genes, by their symbol or Ensembl ID; it leaves other names out.

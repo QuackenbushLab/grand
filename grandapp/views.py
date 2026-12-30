@@ -1409,6 +1409,13 @@ def clueregSignature(request):
     path = os.path.join(settings.BASE_DIR, 'src', 'cluereg', 'lib', 'signature.py')
     return FileResponse(open(path, 'rb'), as_attachment=True, filename='signature.py', content_type='text/x-python')
 
+def analysisMoved(request):
+    """CLUEreg's address until December 2026.  A link goes on to the page; so does a form sent from a page that was
+    open at the time (308, with everything that was filled in: a 301 would lose it)."""
+    query = request.META.get('QUERY_STRING')
+    return redirect(reverse('analysis') + ('?' + query if query else ''), permanent=True,
+                    preserve_request=request.method == 'POST')
+
 def analysis(request):
     if request.method == 'GET':
         form = GeneForm({'tfgene':''}, auto_id=True)

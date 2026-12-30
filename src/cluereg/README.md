@@ -3,7 +3,7 @@ cluereg is a regulatory network version of the [clue.io](https://clue.io) databa
 While clue uses the gene expression to compute the connectivity between compounds, clureg infers the regulatory network for each drug using the PANDA algorithm [1] to compute the targeting score for each gene. clureg then computes a similarity metric between a user input and drug regulatory signatures.
 
 ### Usage
-A query is run on the [web page](https://grand.networkmedicine.org/analysis/) or through the [API](https://grand.networkmedicine.org/redoc/) (`/api/v1/cluereg/`). The code is `enrichCmapReg` in `grandapp/views.py`. It reads the drug differential targeting database:
+A query is run on the [web page](https://grand.networkmedicine.org/cluereg/) or through the [API](https://grand.networkmedicine.org/redoc/) (`/api/v1/cluereg/`). The code is `enrichCmapReg` in `grandapp/views.py`. It reads the drug differential targeting database:
 
 + data/sparse_cmapreg.npz: genes
 
@@ -15,7 +15,7 @@ The overlap score [2] is intersect(Input_Genes_Up,Drug_Genes_down) + intersect(I
 The cosine similarity [3] compares the input vector to all the drugs. It is a signed measures that measures the direction of the vectors rather than their amplitude. In our case, we are interested in measuring the vectors of opposite directions, thus having negative cosine similarity.
 
 ### A compound of your own
-CLUEreg can score a compound that its database does not hold: on the [web page](https://grand.networkmedicine.org/analysis/) under "Score a compound of your own", or through the [API](https://grand.networkmedicine.org/redoc/) with `own_up` and `own_down`. The compound is compared with the query as the compounds of the database are, and gets an overlap, a cosine, a p-value, a q-value, tau and its rank among them.
+CLUEreg can score a compound that its database does not hold: on the [web page](https://grand.networkmedicine.org/cluereg/) under "Score a compound of your own", or through the [API](https://grand.networkmedicine.org/redoc/) with `own_up` and `own_down`. The compound is compared with the query as the compounds of the database are, and gets an overlap, a cosine, a p-value, a q-value, tau and its rank among them.
 
 `lib/signature.py` makes the profile of a compound from PANDA networks of treated and of control samples:
 

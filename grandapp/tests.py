@@ -11,6 +11,7 @@ pages and the API call a file, whatever its name.
 import contextlib
 import csv
 import datetime
+import glob
 import importlib.util
 import io
 import json
@@ -26,6 +27,7 @@ from django.conf import settings
 from django.core.cache import cache
 from django.test import RequestFactory, SimpleTestCase, override_settings
 from django.template import Context, Template, loader
+from django.urls import resolve, reverse
 
 from . import api_views, filelabels, genenames, models, netcache, serializers, tables, uploads, views
 
@@ -1212,6 +1214,25 @@ class CluregVersion(SimpleTestCase):
         version = ' '.join(re.sub(r'<[^>]+>', '', re.search(r'<p [^>]*id="clueregversion">(.*?)</p>', page, re.S).group(1)).split())
         self.assertEqual(version, 'CLUEreg version: %s &middot; 19,812 compounds, targeting of 644 TFs and 12,282 genes' % views.CLUEREG['version'])
         self.assertEqual(page.count('19,812'), 3)           # the version, the tour and the description give one number
+
+
+class ClueregAddress(SimpleTestCase):
+    """CLUEreg is at /cluereg/; /analysis/, its address until December 2026, leads there."""
+    def test_page_script_and_api_have_their_own_address(self):
+        self.assertEqual(reverse('analysis'), '/cluereg/')
+        for path, name in (('/cluereg/', 'analysis'), ('/cluereg/signature.py', 'cluereg-signature'), ('/api/v1/cluereg/', 'api-cluereg')):
+            self.assertEqual(resolve(path).url_name, name)
+
+    def test_old_address(self):
+        response = self.client.get('/analysis/?utm_source=paper')
+        self.assertEqual((response.status_code, response['Location']), (301, '/cluereg/?utm_source=paper'))
+        response = self.client.post('/analysis/', {'contentup': 'AHR'})
+        self.assertEqual((response.status_code, response['Location']), (308, '/cluereg/'))
+
+    def test_no_page_links_the_old_address(self):
+        for path in glob.glob(os.path.join(settings.BASE_DIR, 'grandapp', 'templates', '**', '*.html'), recursive=True):
+            with open(path, encoding='utf-8') as page:
+                self.assertNotIn('/analysis/', page.read(), path)
 
 
 class CellPages(SimpleTestCase):
