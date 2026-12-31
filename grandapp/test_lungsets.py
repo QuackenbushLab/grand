@@ -11,6 +11,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 import sys
 import tempfile
 from html.parser import HTMLParser
@@ -81,7 +82,7 @@ class LungSets(SimpleTestCase):
     def setUpClass(cls):
         super().setUpClass()
         cls.scripts = {}
-        for name in ('convertLungNetworks', 'lungSiteTables', 'reproduceLungNetworks'):
+        for name in ('convertLungNetworks', 'lungSiteTables', 'lungTargetingTables', 'reproduceLungNetworks'):
             spec = importlib.util.spec_from_file_location(name, os.path.join(settings.BASE_DIR, 'src', 'builddbDf', name + '.py'))
             cls.scripts[name] = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(cls.scripts[name])
@@ -491,6 +492,50 @@ class LungSets(SimpleTestCase):
         # the data under one name for the samples and for the aggregate networks
         self.assertEqual({network.data for network in every}, {'GTEx', 'TCGA', 'GEO', 'East Asian cohort'})
         self.assertEqual({network.data for network in every if network.kind == 'aggregate'}, {network.data for network in single.values()})
+
+    def test_a_targeting_table_leaves_the_first_gene_out_and_has_the_names_of_the_networks(self):
+        table = self.scripts['lungTargetingTables'].table
+        with tempfile.TemporaryDirectory() as folder:
+            names, scores = os.path.join(folder, 'names.json'), os.path.join(folder, 'scores.txt')
+            with open(names, 'w') as handle:
+                json.dump({'genes': ['A1CF', 'A2M', 'C1QA', 'C1orf1']}, handle)
+            with open(scores, 'w') as handle:
+                handle.write('"GSM1" "GSM2"\n"A1CF" 9 9\n"A2M" 1.25 -2\n"C1orf1" 3 4\n"C1QA" 5 6e-05\n')
+            # by place where the names are in another order than the scores, by name elsewhere
+            path, genes, samples, renamed = table('gse68465_2023_08', 'male', names, scores, folder)
+            with open(path) as handle:
+                self.assertEqual(handle.read(), 'gene,GSM1,GSM2\nA2M,1.25,-2\nC1QA,3,4\nC1orf1,5,6e-05\n')
+            self.assertEqual((genes, samples, renamed), (3, 2, [('C1orf1', 'C1QA'), ('C1QA', 'C1orf1')]))
+            path, genes, samples, renamed = table('tcga_2023_08', 'male', names, scores, folder)
+            with open(path) as handle:
+                self.assertEqual(handle.read(), '"GSM1" "GSM2"\n"A2M" 1.25 -2\n"C1orf1" 3 4\n"C1QA" 5 6e-05\n')
+            self.assertEqual((genes, samples, renamed), (3, 2, []))
+            with open(names, 'w') as handle:
+                json.dump({'genes': ['A1CF', 'A2M', 'C1QA']}, handle)
+            with self.assertRaises(ValueError):
+                table('tcga_2023_08', 'male', names, scores, folder)
+
+    def test_the_targeting_tables_of_the_downloads_page(self):
+        """Each says its run, and has all genes of the networks but the first, and the samples of its set."""
+        tables = {'GSE47460_inDegree.txt': ('lgrc', 'by sex'), 'GIS031_inDegree.txt': ('gis031', 'by sex')}
+        for sex in ('male', 'female'):
+            tables['indegree_GSE68465_%s.txt' % sex] = ('gse68465_2023_01', sex)
+            for key, name in self.scripts['lungTargetingTables'].FILES.items():
+                tables[name % sex] = (key, sex)
+        with open(os.path.join(os.path.dirname(__file__), 'templates', 'downloads.html')) as handle:
+            rows = re.findall(r'<td>([^<]*gene indegrees[^<]*)</td>\s*<td>([^<]*)</td>\s*<td>([^<]*)</td>\s*<td>(\d+)\*(\d+)</td>\s*<td>\d+ MB</td>\s*<td><a href="([^"]*)"',
+                              handle.read())
+        self.assertEqual(sorted(row[1] for row in rows), sorted(tables))
+        with open(os.path.join(self.data, '0284_lung_entries.json')) as handle:
+            pages = json.load(handle)
+        known = {(row.get('cardtissue') or row.get('cardref'), row['subset']): row for row in pages['tissues'] + pages['cancers']}
+        for described, name, kind, genes, samples, link in rows:
+            key, sex = tables[name]
+            row, run = known['#card' + key, sex], lungsets.BY_KEY[key]['run']
+            self.assertEqual((int(genes), int(samples)), (row['genes'] - 1, row['samples']), name)
+            self.assertEqual((kind, link), (name.rsplit('.', 1)[1].upper(), lungsets.BUCKET + 'data/' + name))
+            self.assertEqual(', run of %s (' % run in described, bool(run), described)
+            self.assertEqual(', %s · ' % sex in described, sex != 'by sex', described)
 
     def test_the_tables_the_migration_loads(self):
         with gzip.open(os.path.join(self.data, '0284_lung_samples.csv.gz'), 'rt', newline='') as handle:

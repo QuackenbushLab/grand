@@ -147,8 +147,8 @@ signature id with `-`, `.` and `:` replaced by `_`.
   repaired files.
 - `createReproScript.py` writes the "reproduce this network" scripts of `<class>/scripts/` from the site's tables and
   `reproduceGrandNetwork.m`, the body of every such script: see "The scripts behind the Code buttons".
-- `convertLungNetworks.py`, `lionessMatrix.py`, `reproduceLungNetworks.py`, `lungSiteTables.py`: the
-  lung networks of men and of women, see below.
+- `convertLungNetworks.py`, `lionessMatrix.py`, `reproduceLungNetworks.py`, `lungSiteTables.py`,
+  `lungTargetingTables.py`: the lung networks of men and of women, see below.
 - `cleanGO.py`, `convertTissueExp.py`: the gene set tables of the enrichment tools and the tissue
   expression and targeting tables.
 - `publicationChart.py` writes `static/js/publicationNetworks.csv`, the data of the chart on the help
@@ -363,6 +363,16 @@ all the other genes agree to 0.0025, or 0.21. The pages of this set say to leave
 **The tables of the site.** `lungSiteTables.py` writes the two files migration 0284 loads: the samples,
 with what their sources publish about them (GTEx's open table, recount3, GEO, cBioPortal; nothing of the
 protected data of GTEx), and the 24 entries of the two pages.
+
+**The targeting tables of the Downloads page.** `lungTargetingTables.py` writes eight of the files in
+`data/` from the tables the authors made of their networks (lab storage): GTEx, TCGA and GSE68465 of
+August 2023 and TCGA of February 2023, men and women. The scores are left as they are. The first gene is
+left out, and 23 genes of GSE68465 (from C1QA to C1orf68, in the order of the networks) get their own
+scores: in the table they had each other's names. Compared with the networks of the bucket, gene by gene:
+5e-11, and 0.0005 for TCGA of February 2023, whose sums leave out the regulator ALX1. The four files of
+GTEx and TCGA with `lioness_indegree` in their names were replaced on 31 December 2026; until then they
+were those of an earlier run (598 samples of GTEx, the same 513 of TCGA). The tables of GSE47460, of GIS031
+and of GSE68465 of January 2023 are the authors' files.
 
 ## drugs/lincs/
 
