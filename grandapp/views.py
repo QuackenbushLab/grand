@@ -13,7 +13,7 @@ from .models import Gobpbygene, Gwascata, Gwascatabygene, Pandaac, Dragonac, Tis
 from .models import Enrichtfs, Enrichgenes, Otterac, Egret, Tissuesampleegret, Tissuesamplethy
 from django.core.mail import BadHeaderError
 from .forms import GeneForm, DiseaseForm, NetForm, BabelForm, TarForm, ClueForm, DocumentForm, CompForm, DiffTarForm
-from . import compounds, genenames, lungsets, netcache, networks, profiles, results, uploads, usage, identifiers, targeting
+from . import compounds, genenames, lungsets, netcache, networks, profiles, results, signatures, uploads, usage, identifiers, targeting
 from django.conf import settings
 from django.db import transaction
 import csv
@@ -640,12 +640,12 @@ def profileCompounds(name, which):
         return None
     hasPage = pageCompounds()
     for side in found.values():
-        # the compounds GRAND has a page for come first: those are the ones a visitor can follow
+        # the compounds with a page of their own in GRAND come first: those are the ones a visitor is
+        # likeliest to know, and every compound leads to its targeting profile
         listed = sorted(side['compounds'], key=lambda one: (one not in hasPage, one.lower()))
         side['compounds'] = [{'name': compound,
-                              'page': '/drugs/%s_drug/' % compound if compound in hasPage else None}
+                              'page': '/cluereg/compound/%s/' % urllib.parse.quote(compound, safe='')}
                              for compound in listed[:profiles.MOST_COMPOUNDS]]
-        side['linked'] = sum(1 for compound in listed if compound in hasPage)
         side['more'] = max(0, side['count'] - len(side['compounds']))
     return found
 
@@ -719,6 +719,68 @@ def profileSearch(request):
         return redirect('/%s/%s/' % ('tf' if which == 'tf' else 'gene', urllib.parse.quote(typed, safe='')))
     return render(request, 'profilesearch.html',
                   {'regulators': sorted(profiles.everyName('tf')), 'built': profiles.built()})
+
+
+# ------------------------------------------------------------- the targeting profile of one compound
+
+@functools.lru_cache(maxsize=1)
+def compoundPlaces():
+    """Where each compound of CLUEreg sits in its database, by name and by Broad identifier."""
+    return signatures.lookup(drugDatabase(1)[3])
+
+
+def compoundProfile(request, typed, asFile=False):
+    """The page of one compound of CLUEreg: the genes and the TFs whose targeting it raises, and those
+    whose targeting it lowers, which is what a query of CLUEreg is compared with."""
+    at = signatures.place(compoundPlaces(), typed)
+    if at is None:
+        return render(request, 'compound.html', {'typed': typed, 'found': False, 'cluereg': CLUEREG}, status=404)
+    geneMatrix, _, geneNames, drugs = drugDatabase(1)
+    tfMatrix, _, tfNames, _ = drugDatabase(0)
+    genesHigh, genesLow = signatures.profile(geneMatrix, geneNames.iloc[:, 0], at, half=GENE_NAMES)
+    tfsHigh, tfsLow = signatures.profile(tfMatrix, tfNames.iloc[:, 0], at, half=TF_NAMES)
+    shown = geneSymbols(genesHigh + genesLow)
+    named = dict(zip(genesHigh + genesLow, shown))
+    def genes(listed):
+        return [{'name': name, 'shown': named.get(name, name)} for name in listed]
+    def regulators(listed):
+        return [{'name': name, 'shown': name} for name in listed]
+    row = drugs.iloc[at]
+    name = str(row.iloc[0])
+    if asFile:
+        parts = (('gene', [(one['name'], one['shown']) for one in genes(genesHigh)],
+                  [(one['name'], one['shown']) for one in genes(genesLow)]),
+                 ('tf', [(name_, name_) for name_ in tfsHigh], [(name_, name_) for name_ in tfsLow]))
+        answer = HttpResponse(signatures.asFile(name, parts), content_type='text/csv')
+        answer['Content-Disposition'] = ('attachment; filename="%s_cluereg_profile.csv"'
+                                        % re.sub(r'[^A-Za-z0-9._-]+', '_', name))
+        return answer
+    facts = compoundFacts(drugs, at, name)
+    return render(request, 'compound.html', {
+        'found': True, 'typed': typed, 'name': name, 'shown': name[0].upper() + name[1:],
+        'page': '/drugs/%s_drug/' % name if name in pageCompounds() else None,
+        'facts': facts, 'profiles': _said(row, 'n_profiles'), 'cells': _said(row, 'n_cell_lines'),
+        'genesHigh': genes(genesHigh), 'genesLow': genes(genesLow),
+        'tfsHigh': regulators(tfsHigh), 'tfsLow': regulators(tfsLow),
+        'cluereg': CLUEREG})
+
+
+def _said(row, column):
+    """A count of the compound table as a page says it, or None where CLUE has none."""
+    value = compounds.shown(row[column] if column in row.index else None)
+    return value.split('.')[0] if value else None
+
+
+def compoundProfileFile(request, typed):
+    return compoundProfile(request, typed, asFile=True)
+
+
+def compoundSearch(request):
+    """Where a visitor looks a compound up by name or by Broad identifier."""
+    typed = (request.GET.get('name') or '').strip()
+    if typed:
+        return redirect('/cluereg/compound/%s/' % urllib.parse.quote(typed, safe=''))
+    return redirect('/cluereg/')
 
 
 def pathways(request):
@@ -1926,6 +1988,12 @@ _drugDatabase = {}
 _clueregNames = {}
 _pageCompounds = {}
 
+# How many names each database of CLUEreg holds: its matrix keeps them twice, targeted more and
+# targeted less, one half under the other.
+GENE_NAMES = 12282
+TF_NAMES = 644
+
+
 def drugDatabase(gene):
     """The drug matrix, the names of its rows and the drug list.  They are the same for every
     query, so read them from disk once per worker.  None of python's sparse libraries allow
@@ -1941,7 +2009,7 @@ def drugDatabase(gene):
             genNames      = pd.read_csv('src/cluereg/data/tfNames.csv',header=None) #'geneNames.csv'
         drugDF = pd.read_csv('src/cluereg/data/drugNamesAug.csv', header=0,index_col=0)
         # The cosine similarity is computed against the up and down halves added together.
-        half = 12282 if gene==1 else 644
+        half = GENE_NAMES if gene==1 else TF_NAMES
         _drugDatabase[gene] = (sparse_matrix, sparse_matrix[:half,:] + sparse_matrix[half:,:], genNames, drugDF)
     return _drugDatabase[gene]
 

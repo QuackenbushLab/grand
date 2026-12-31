@@ -219,6 +219,15 @@
     </ul>
     <p align="justify">The two result tables give the same overlap, cosine, P-value, Q-value, Tau and Z for each compound. A compound of the database entered as your own gets the overlap, the cosine, the P-value and the Tau of its row in the table. Only the scores of your compound are stored with the result, not its lists. The same can be done through the <a class="text-decoration-none" href="#api">API</a>, with <code>own_up</code> and <code>own_down</code> (see Tutorial 3).</p>
 
+    <h4 id="compoundprofile">The targeting profile of a compound</h4>
+    <p align="justify">Every compound of the database has a page of its own, reached by its name in a result
+    table or at <code>/cluereg/compound/&lt;name&gt;/</code>, which a Broad identifier such as BRD-K02404261 finds
+    as well. It lists what a query is compared with: the genes and the TFs whose targeting the compound raises,
+    and those whose targeting it lowers, each leading to its own page, with the structure and the identifiers
+    CLUE gives for the compound and a link to its page in GRAND where it has one. The profile can be downloaded
+    as a table. A compound whose targeting passes neither threshold in a network is listed with nothing, which
+    is the case for 217 of the 19,812.</p>
+
     <h4>Making the targeting profile of a compound</h4>
     <p align="justify">The profiles of the database were made as follows. For each compound, one {{ 'PANDA'|methods }} network was built from all its expression profiles in <a class="text-decoration-none" href="https://clue.io" target="_blank">CLUE</a>, across cell lines, doses and time points. The targeting of each TF (the sum of the weights of its edges) and of each gene (the sum of the weights of the edges that reach it) was taken from that network, and standardized across the 19,812 compounds. The TFs and genes more than 2 standard deviations above the mean are the high-targeted ones of a compound; the ones more than 2 below the mean are its low-targeted ones.</p>
     <p align="justify">For a compound of your own, with the expression profiles of treated samples and of control samples:</p>

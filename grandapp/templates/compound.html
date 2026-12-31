@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% load static %}
+{% load humanize %}
+
+{% block title %}{% if found %}{{ shown }}{% else %}{{ typed }}{% endif %} | Targeting profile | GRAND{% endblock %}
+{% block extra_head %}{% if not found %}<meta name="robots" content="noindex, nofollow">{% endif %}{% endblock %}
+
+{% block content %}
+<div class="col-12 offset-md-1 col-md-10 px-3 px-md-0 mt-4 mt-md-5 mb-5">
+
+  <h1 class="h3 mb-1">{% if found %}{{ shown }}{% else %}{{ typed }}{% endif %}</h1>
+  <p class="text-muted mb-4">
+    {% if found %}
+      The targeting profile CLUEreg compares a query with: the genes and the TFs whose targeting this
+      compound raises, and those whose targeting it lowers.
+      <a href="/help/#cluereg" class="text-decoration-none">How it was made</a>.
+    {% else %}
+      No compound of this name or of this identifier is in CLUEreg. Its compounds are named as
+      CLUE names them, and a Broad identifier such as BRD-K02404261 finds one as well.
+    {% endif %}
+  </p>
+
+  <form action="{% url 'compound-search' %}" method="get" class="row g-2 align-items-center mb-4" autocomplete="off">
+    <div class="col-12 col-sm-6 col-md-5">
+      <input type="text" class="form-control" name="name" placeholder="sirolimus, BRD-K02404261" aria-label="Compound">
+    </div>
+    <div class="col-6 col-sm-3 col-md-2">
+      <button type="submit" class="btn btn-primary w-100">Look up</button>
+    </div>
+  </form>
+
+  {% if found %}
+    <div class="card mb-4">
+      <div class="card-body">
+        <div class="row small">
+          {% if facts.altid %}<div class="col-6 col-md-3 text-muted">Broad identifier</div><div class="col-6 col-md-3">{{ facts.altid }}</div>{% endif %}
+          {% if facts.pubchem_cid %}<div class="col-6 col-md-3 text-muted">PubChem</div><div class="col-6 col-md-3"><a href="https://pubchem.ncbi.nlm.nih.gov/compound/{{ facts.pubchem_cid }}" class="text-decoration-none" target="_blank">{{ facts.pubchem_cid }}</a></div>{% endif %}
+          {% if facts.inchi_key %}<div class="col-6 col-md-3 text-muted">InChIKey</div><div class="col-6 col-md-3">{{ facts.inchi_key }}</div>{% endif %}
+          {% if facts.canonical_smiles %}<div class="col-6 col-md-3 text-muted">SMILES</div><div class="col-6 col-md-3 text-break">{{ facts.canonical_smiles }}</div>{% endif %}
+          {% if profiles %}<div class="col-6 col-md-3 text-muted">Expression profiles</div><div class="col-6 col-md-3">{{ profiles|intcomma }}{% if cells %} over {{ cells }} cell lines{% endif %}</div>{% endif %}
+        </div>
+        <p class="card-text small mt-3 mb-0">
+          {% if page %}<a href="{{ page }}" class="text-decoration-none">Its page in GRAND</a>, with its network and its samples. {% endif %}
+          <a href="{% url 'compound-profile-file' typed=name|urlencode:'' %}" class="text-decoration-none">Download this profile</a>.
+          <a href="/cluereg/" class="text-decoration-none">Search a profile of your own in CLUEreg</a>.
+        </p>
+      </div>
+    </div>
+
+    <div class="card mb-4">
+      <h5 class="card-header">Genes</h5>
+      <div class="card-body">
+        <h6 class="card-title">High-targeted &middot; {{ genesHigh|length|intcomma }}</h6>
+        <p class="card-text small">
+          {% for gene in genesHigh %}<a href="/gene/{{ gene.name }}/" class="text-decoration-none">{{ gene.shown }}</a>{% if not forloop.last %}, {% endif %}{% empty %}None.{% endfor %}
+        </p>
+        <h6 class="card-title mt-3">Low-targeted &middot; {{ genesLow|length|intcomma }}</h6>
+        <p class="card-text small mb-0">
+          {% for gene in genesLow %}<a href="/gene/{{ gene.name }}/" class="text-decoration-none">{{ gene.shown }}</a>{% if not forloop.last %}, {% endif %}{% empty %}None.{% endfor %}
+        </p>
+      </div>
+    </div>
+
+    <div class="card mb-4">
+      <h5 class="card-header">TFs</h5>
+      <div class="card-body">
+        <h6 class="card-title">High-targeted &middot; {{ tfsHigh|length|intcomma }}</h6>
+        <p class="card-text small">
+          {% for tf in tfsHigh %}<a href="/tf/{{ tf.name }}/" class="text-decoration-none">{{ tf.shown }}</a>{% if not forloop.last %}, {% endif %}{% empty %}None.{% endfor %}
+        </p>
+        <h6 class="card-title mt-3">Low-targeted &middot; {{ tfsLow|length|intcomma }}</h6>
+        <p class="card-text small mb-0">
+          {% for tf in tfsLow %}<a href="/tf/{{ tf.name }}/" class="text-decoration-none">{{ tf.shown }}</a>{% if not forloop.last %}, {% endif %}{% empty %}None.{% endfor %}
+        </p>
+      </div>
+    </div>
+
+    <p class="small text-muted">
+      A name is here when its targeting in the compound's network is more than two standard deviations
+      above the mean of the {{ cluereg.compounds|intcomma }} compounds, or more than two below it.
+      CLUEreg {{ cluereg.version }} knows {{ cluereg.genes|intcomma }} genes and {{ cluereg.tfs|intcomma }}
+      TFs; the genes are named by Ensembl id and shown by symbol.
+    </p>
+  {% endif %}
+
+</div>
+{% endblock %}

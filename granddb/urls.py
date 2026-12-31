@@ -77,6 +77,10 @@ urlpatterns = [
     re_path(r'^search/$', view=views.search, name='search'),
     # The script of the help page that makes a compound's targeting profile from one's own networks.
     re_path(r'^cluereg/signature\.py$', view=views.clueregSignature, name='cluereg-signature'),
+    # The targeting profile of one compound of CLUEreg: what a query is compared with.
+    re_path(r'^cluereg/compound/$', view=views.compoundSearch, name='compound-search'),
+    re_path(r'^cluereg/compound/(?P<typed>[^/]+)/profile\.csv$', view=views.compoundProfileFile, name='compound-profile-file'),
+    re_path(r'^cluereg/compound/(?P<typed>[^/]+)/?$', view=views.compoundProfile, name='compound-profile'),
     # What the Validate button of the two forms asks: how the names of a list are read.
     re_path(r'^names/check/?$', view=views.checkNames, name='check-names'),
     re_path(r'^cluereg/$', view=views.analysis, name='analysis'),

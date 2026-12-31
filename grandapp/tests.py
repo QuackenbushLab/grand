@@ -32,7 +32,7 @@ from django.test import RequestFactory, SimpleTestCase, override_settings
 from django.template import Context, Template, loader
 from django.urls import resolve, reverse
 
-from . import api_views, compounds, filelabels, genenames, identifiers, models, netcache, phenotypes, profiles, serializers, tables, targeting, uploads, views
+from . import api_views, compounds, filelabels, genenames, identifiers, models, netcache, phenotypes, profiles, serializers, signatures, tables, targeting, uploads, views
 
 
 class RequestParsing(SimpleTestCase):
@@ -2278,7 +2278,7 @@ class GeneAndTfPages(SimpleTestCase):
         self.assertIn('Highest in Lung, lowest in Whole Blood, over 2 networks.', shown)
         self.assertIn('GATA1', shown)                       # its heaviest regulator
         self.assertIn('sirolimus', shown)                   # a compound that targets it more
-        self.assertIn('/drugs/sirolimus_drug/', shown)      # which has a page of its own
+        self.assertIn('/cluereg/compound/sirolimus/', shown)  # leading to its targeting profile
         self.assertIn('js/profile.js', shown)
         drawn = json.loads(re.search(r'id="profilecharts"[^>]*>(.*?)</script>', shown, re.S).group(1))
         self.assertEqual([chart['canvas'] for chart in drawn], ['targeting-gtex', 'expression-gtex'])
@@ -2363,6 +2363,120 @@ def _drugTables(gene):
     matrix = scipy.sparse.csc_matrix(rows)
     drugs = pd.DataFrame({'pert_iname': ['sirolimus', 'BRD-K12345', 'vorinostat']})
     return matrix, matrix[:half, :] + matrix[half:, :], names, drugs
+
+
+class CompoundProfile(SimpleTestCase):
+    """The page of one compound of CLUEreg: what a query is compared with."""
+
+    GENES = ['ENSG1', 'ENSG2', 'ENSG3']
+    TFS = ['GATA1', 'STAT1']
+
+    def _database(self, gene):
+        """Two compounds as views.drugDatabase hands them over: the names twice, targeted more above
+        and targeted less below, +1 and -1 as the real database writes them."""
+        names = self.GENES if gene == 1 else self.TFS
+        half = len(names)
+        values = np.zeros((2 * half, 2), dtype='float64')
+        if gene == 1:
+            values[0, 0] = values[2, 0] = 1.0        # caffeine targets ENSG1 and ENSG3 more
+            values[half + 1, 0] = -1.0               # and ENSG2 less
+            values[1, 1] = 1.0
+        else:
+            values[0, 0] = 1.0                       # and GATA1 more
+            values[half + 1, 1] = -1.0
+        matrix = scipy.sparse.csc_matrix(values)
+        drugs = pd.DataFrame([['caffeine', 'BRD-K02404261', 'trt_cp', 1.0, 'x', 'RYYVLZVUVIJVGH',
+                               'RYYVLZVUVIJVGH-UHFFFAOYSA-N', 'Cn1cnc2n(C)c(=O)n(C)c(=O)c12', '-666', 111, 15],
+                              ['other-one', 'BRD-K99999999', 'trt_cp', 0.0, 'x', '-666', '-666', '-666', '2244', 4, 1]],
+                             columns=['pert_iname', 'pert_id', 'pert_type', 'is_touchstone', 'inchi_key_prefix0',
+                                      'inchi_key_prefix', 'inchi_key', 'canonical_smiles', 'pubchem_cid',
+                                      'n_profiles', 'n_cell_lines'])
+        return matrix, matrix[:half] + matrix[half:], pd.DataFrame(names), drugs
+
+    def setUp(self):
+        self.database = mock.patch.object(views, 'drugDatabase', side_effect=self._database)
+        self.database.start()
+        self.names = mock.patch.object(views, 'geneSymbols',
+                                       side_effect=lambda listed: [{'ENSG1': 'TP53', 'ENSG2': 'MYC',
+                                                                    'ENSG3': 'EGFR'}.get(name, name)
+                                                                   for name in listed])
+        self.names.start()
+        self.sizes = mock.patch.object(views, 'GENE_NAMES', len(self.GENES))
+        self.sizes.start()
+        self.tfSizes = mock.patch.object(views, 'TF_NAMES', len(self.TFS))
+        self.tfSizes.start()
+        self.pages = mock.patch.object(views, 'pageCompounds', return_value={})
+        self.pages.start()
+        views.compoundPlaces.cache_clear()
+
+    def tearDown(self):
+        for patch in (self.database, self.names, self.sizes, self.tfSizes, self.pages):
+            patch.stop()
+        views.compoundPlaces.cache_clear()
+
+    def test_a_compound_is_found_by_its_name_or_by_its_broad_identifier(self):
+        places = signatures.lookup(self._database(1)[3])
+        self.assertEqual(signatures.place(places, 'caffeine'), 0)
+        self.assertEqual(signatures.place(places, ' CAFFEINE '), 0)
+        self.assertEqual(signatures.place(places, 'brd-k02404261'), 0)
+        self.assertEqual(signatures.place(places, 'other-one'), 1)
+        self.assertIsNone(signatures.place(places, 'nothing of this name'))
+        self.assertIsNone(signatures.place(places, ''))
+
+    def test_the_two_halves_of_a_column_are_read_as_the_two_lists(self):
+        matrix, _, names, _ = self._database(1)
+        high, low = signatures.profile(matrix, names.iloc[:, 0], 0, half=3)
+        self.assertEqual((high, low), (['ENSG1', 'ENSG3'], ['ENSG2']))
+        high, low = signatures.profile(matrix, names.iloc[:, 0], 1, half=3)
+        self.assertEqual((high, low), (['ENSG2'], []))
+
+    def test_the_page_lists_what_a_query_is_compared_with(self):
+        with mock.patch.object(views, 'pageCompounds', return_value={'caffeine': '2519'}):
+            page = self.client.get('/cluereg/compound/caffeine/')
+        self.assertEqual(page.status_code, 200)
+        shown = page.content.decode()
+        self.assertIn('High-targeted &middot; 2', shown)                 # its two genes
+        self.assertIn('Low-targeted &middot; 1', shown)
+        self.assertIn('/gene/ENSG1/', shown)                             # linked by id
+        self.assertIn('>TP53</a>', shown)                                # named by symbol
+        self.assertIn('/tf/GATA1/', shown)
+        self.assertIn('/drugs/caffeine_drug/', shown)                    # its page in GRAND
+        self.assertIn('2519', shown)                                     # the identifier of that page
+        self.assertNotIn('-666', shown)                                  # not what CLUE writes for none
+        self.assertIn('111', shown)                                      # the profiles LINCS measured
+
+    def test_the_broad_identifier_leads_to_the_same_page(self):
+        page = self.client.get('/cluereg/compound/BRD-K02404261/')
+        self.assertEqual(page.status_code, 200)
+        self.assertIn('Caffeine', page.content.decode())
+
+    def test_a_compound_the_database_does_not_have_says_so(self):
+        page = self.client.get('/cluereg/compound/nothing-of-this-name/')
+        self.assertEqual(page.status_code, 404)
+        self.assertIn('is in CLUEreg', page.content.decode())
+        self.assertIn('noindex', page.content.decode())
+
+    def test_the_profile_can_be_downloaded(self):
+        page = self.client.get('/cluereg/compound/caffeine/profile.csv')
+        self.assertEqual(page.status_code, 200)
+        self.assertEqual(page['Content-Type'], 'text/csv')
+        self.assertIn('caffeine_cluereg_profile.csv', page['Content-Disposition'])
+        rows = list(csv.reader(io.StringIO(page.content.decode())))
+        self.assertEqual(rows[0], ['compound', 'kind', 'name', 'symbol', 'targeting'])
+        self.assertIn(['caffeine', 'gene', 'ENSG1', 'TP53', 'high'], rows)
+        self.assertIn(['caffeine', 'gene', 'ENSG2', 'MYC', 'low'], rows)
+        self.assertIn(['caffeine', 'tf', 'GATA1', 'GATA1', 'high'], rows)
+        self.assertEqual(len(rows), 5)                                   # the header and four names
+
+    def test_a_name_with_a_slash_in_it_cannot_send_a_visitor_elsewhere(self):
+        self.assertEqual(self.client.get('/cluereg/compound/', {'name': '..//example.com'}).url,
+                         '/cluereg/compound/..%2F%2Fexample.com/')
+        self.assertEqual(self.client.get('/cluereg/compound/').url, '/cluereg/')
+
+    def test_the_result_tables_lead_to_the_profile_of_each_compound(self):
+        for page in ('drugresult.html', 'drugresultsimilar.html'):
+            with open(os.path.join(os.path.dirname(__file__), 'templates', page)) as handle:
+                self.assertIn('/cluereg/compound/{{ dd.orig|urlencode', handle.read(), page)
 
 
 class GeneProfilesScript(SimpleTestCase):
