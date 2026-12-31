@@ -5,6 +5,11 @@
 
 {% block content %}
 {% include 'partials/problem.html' %}
+{% if firstgene %}
+<div class="container alert alert-warning" role="alert">
+<p class="mb-1"><strong>Do not use the gene {{ firstgene }}.</strong> It is the first gene of this network, and the release of netZooPy the network was computed with (0.9.10) wrote the data of other genes over it.{% if caution %} {{ caution }}{% endif %}</p>
+</div>
+{% endif %}
 {% if tfgeneseltar != 'nosel' %}
 <div class="container alert alert-warning alert-dismissible fade show" role="alert">
   <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close">

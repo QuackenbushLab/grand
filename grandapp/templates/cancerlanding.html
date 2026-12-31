@@ -104,6 +104,7 @@
           used to build LIONESS networks in a first study and 445 samples were used for a more recent study. The superset of both TCGA samples is comprised of 487 samples, which is the size of the pheotypic variables
           table. This discrepancy is due to different pre-processinng techniques, inclusion/exclusion criteria, and sample quality-control.
           </p>
+          {% if lungsets %}<p class="card-text">The entries marked "by sex", "male" and "female" are networks built separately for men and for women: an aggregate <a href="https://netzoo.github.io/zooanimals/panda/" style="text-decoration:none" target="_blank">PANDA</a> network of each sex, and a <a href="https://netzoo.github.io/zooanimals/lioness/" style="text-decoration:none" target="_blank">LIONESS</a> network of each sample, computed from the model of its sex. Their samples are listed further down this page: {% for set in lungsets %}{% if not forloop.first %}; {% endif %}<a href="#card{{ set.key }}" style="text-decoration:none">{{ set.short }}</a>{% endfor %}.</p>{% endif %}
         <table id="tissuestable" class="table table-hover" style="width: 100%">
                 <thead>
                   <tr>
@@ -149,7 +150,7 @@
                  {% for tissue in cancerlanding %}
                     <tr>
                       <th scope="row">{{ forloop.counter }}</th>
-                      <td>{{ tissue.cancer }}</td>
+                      <td>{{ tissue.cancer }}{% if tissue.subset %}, {{ tissue.subset }}{% endif %}{% if tissue.run %}<br><small class="text-muted">run of {{ tissue.run }}</small>{% endif %}</td>
                       <td>{{ tissue.tool }}</td>
                       <td>{{ tissue.netzoo }} <a href="{{ tissue.netzooLink }}" class="text-decoration-none">{{ tissue.netzooRel }}</a></td>
                       <td><div class="btn-group-sm" role="group" aria-label="{% entrylabel tissue %}"><a href="{{ tissue.network }}" title="{% filelabel tissue 'network' %}" class="btn btn-outline-primary position-relative" role="button">Adj<span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-primary"><i class="fas fa-download"></i></span></a><a href="{{ tissue.script }}" title="{% filelabel tissue 'script' %}" class="btn btn-outline-danger" role="button">Code</a><a href="{{ tissue.cancerLink }}" class="btn btn-outline-success" role="button">Vis</a></div></td>
@@ -158,7 +159,7 @@
                         <td>-</td>
                       {% else %}
                         <td><a href="{{ tissue.ppi }}" title="{% filelabel tissue 'ppi' %}"><i class="fas fa-download"></i></a> <a href="{{ tissue.ppiLink }}" title="{% filelabel tissue 'ppiLink' %}"><i class="fas fa-link"></i></a></td>
-                        <td><a href="{{ tissue.motif }}" title="{% filelabel tissue 'motif' %}"><i class="fas fa-download"></i></a></td>
+                        <td><a href="{{ tissue.motif }}" title="{% filelabel tissue 'motif' %}"><i class="fas fa-download"></i></a>{% if tissue.motifDesc2 and tissue.motifDesc2 != '-' %} <a href="{{ tissue.motif2 }}" title="{% filelabel tissue 'motif2' %}"><i class="fas fa-download"></i></a>{% endif %}</td>
                       {% endif %}
                       <td><a href="{{ tissue.expression }}" title="{% filelabel tissue 'expression' %}"><i class="fas fa-download"></i></a> <a href="{{ tissue.expLink }}" title="{% filelabel tissue 'expLink' %}"><i class="fas fa-link"></i></a></td>
                       <td>{{ tissue.regulator }}</td>
@@ -172,7 +173,7 @@
                       {% endif %}
                       <td><span class="badge rounded-pill bg-primary">D</span></td>
                       {% if tissue.tool == 'OTTER' %}
-                      <td><a href="#"><i class="fas fa-book" data-bs-toggle="modal" data-bs-target="#exampleModal-{{ forloop.counter }}"></i></a></td>
+                      <td><a href="#"><i class="fas fa-book" data-bs-toggle="modal" data-bs-target="#exampleModal-{{ forloop.counter }}"></i></a>{% if tissue.refs3 and tissue.refs3 != '#' %}<a href="{{ tissue.refs3 }}" target="_blank"><i class="fas fa-book"></i></a>{% endif %}</td>
                         <!-- Modal 1-->
                         <div class="modal fade" id="exampleModal-{{ forloop.counter }}" tabindex="-1" aria-labelledby="exampleModalLabel-{{ forloop.counter }}" aria-hidden="true">
                           <div class="modal-dialog">
@@ -191,7 +192,7 @@
                           </div>
                         </div>
                         {% elif tissue.netzoo == 'netZooPy' %}
-                        <td><a href="#"><i class="fas fa-book" data-bs-toggle="modal" data-bs-target="#exampleModal2-{{ forloop.counter }}"></i></a></td>
+                        <td><a href="#"><i class="fas fa-book" data-bs-toggle="modal" data-bs-target="#exampleModal2-{{ forloop.counter }}"></i></a>{% if tissue.refs3 and tissue.refs3 != '#' %}<a href="{{ tissue.refs3 }}" target="_blank"><i class="fas fa-book"></i></a>{% endif %}</td>
                         <!-- Modal 1-->
                         <div class="modal fade" id="exampleModal2-{{ forloop.counter }}" tabindex="-1" aria-labelledby="exampleModalLabel-{{ forloop.counter }}" aria-hidden="true">
                           <div class="modal-dialog">
@@ -210,7 +211,7 @@
                           </div>
                         </div>
                         {% else %}
-                        <td><a href="#"><i class="fas fa-book" data-bs-toggle="modal" data-bs-target="#exampleModal3-{{ forloop.counter }}"></i></a></td>
+                        <td><a href="#"><i class="fas fa-book" data-bs-toggle="modal" data-bs-target="#exampleModal3-{{ forloop.counter }}"></i></a>{% if tissue.refs3 and tissue.refs3 != '#' %}<a href="{{ tissue.refs3 }}" target="_blank"><i class="fas fa-book"></i></a>{% endif %}</td>
                         <!-- Modal 1-->
                         <div class="modal fade" id="exampleModal3-{{ forloop.counter }}" tabindex="-1" aria-labelledby="exampleModalLabel-{{ forloop.counter }}" aria-hidden="true">
                           <div class="modal-dialog">
@@ -865,7 +866,11 @@
 {% elif tool == 'panda' or tool == 'lionessh5'%}
   <script>var offset=520</script>
   {% include "cancerpandasample.html" %}
+    </div>
+  </div>
+</div>
 {% endif %}
+{% include "lungsets.html" %}
 
 
 {% if geo == 'yes' %}

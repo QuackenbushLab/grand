@@ -39,8 +39,8 @@ SAMPLES = {
 
 
 def entry(model, **values):
-    """An entry of a landing page: the fields a test does not name hold a dash."""
-    fields = {field.name: '-' for field in model._meta.fields if field.name != 'id'}
+    """An entry of a landing page: the fields a test does not name hold what the table gives them, or a dash."""
+    fields = {field.name: field.default if field.has_default() else '-' for field in model._meta.fields if field.name != 'id'}
     return networks.Entry(model(**dict(fields, **dict({'samples': 3}, **values))))
 
 
@@ -102,6 +102,12 @@ class TheList(FewNetworks):
     def test_an_aggregate_network_has_the_sex_of_its_samples(self):
         self.assertEqual({network.type: network.sex for network in networks.everything() if network.kind == 'aggregate'},
                          {'Lung': 'both', 'Skeletal muscle': 'female', 'Ovary': 'female'})
+
+    def test_a_sample_of_normal_tissue_is_marked(self):
+        breast = entry(models.Cancerlanding, tcgacode='BRCA')
+        self.assertEqual([networks.note(breast, {'sample': name}) for name in ('TCGA-A7-A0DB-11A', 'TCGA-A7-A0DB-01A', 'GSM110001')],
+                         ['normal tissue next to the tumor', None, None])
+        self.assertIsNone(networks.note(breast))
 
     def test_the_file_of_all_samples_is_not_a_network(self):
         self.assertFalse([network for network in networks.everything() if 'AllSamples' in network.network])

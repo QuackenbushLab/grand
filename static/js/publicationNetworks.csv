@@ -10,5 +10,7 @@ date,publication,networks,data,url
 2021-09-11,"Ben Guebila et al (Cancer, Cell lines)",23,"TCGA, 22 cancers; CCLE cell lines (miRNA): 22 PANDA, 1 DRAGON",https://doi.org/10.1093/nar/gkab778
 2022-02-22,Weighill et al (Cell lines),362,"iPSC, cardiomyocytes and LCL of 119 individuals; K562 and GM12878: 359 EGRET, 3 PANDA",https://doi.org/10.1101/gr.275107.120
 2023-03-09,Ben Guebila et al (Cell lines),1375,"CCLE cell lines: 1,375 LIONESS",https://doi.org/10.1186/s13059-023-02877-1
+2024-08-06,Saha et al (Lung),1810,"Lung and lung adenocarcinoma by sex: GTEx, LGRC, TCGA, GSE68465, East Asian cohort: 1,800 PANDA-LIONESS, 10 PANDA",https://doi.org/10.1186/s13293-024-00634-y
 2024-08-12,"Saha et al (Tissues, Cancer)",754,"GTEx thyroid; breast cancer (miRNA): 653 BONOBO-PANDA, 101 BONOBO",https://doi.org/10.1101/gr.279117.124
+2025-07-09,"Saha et al (Lung, aging)",1631,"Lung and lung adenocarcinoma by sex, first run: GTEx, TCGA with normal tissue, GSE68465: 1,625 PANDA-LIONESS, 6 PANDA",https://doi.org/10.1038/s41514-025-00247-8
 2025-10-20,Fanfani et al (Cancer),4977,"TCGA, 10 cancers: 4,967 PANDA-LIONESS, 10 PANDA",https://doi.org/10.1093/gigascience/giaf126

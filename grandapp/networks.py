@@ -16,7 +16,7 @@ import os
 import re
 import urllib.parse
 
-from . import filelabels, models, phenotypes
+from . import filelabels, lungsets, models, phenotypes
 from .phenotypes import NoSuchValue
 
 
@@ -42,6 +42,7 @@ class Network:
     tool: str
     software: str
     regulators: str             # 'TF' or 'miRNA'
+    note: str                   # what else tells it from the other networks of the same data, and what to know before using it
     publication: str
     doi: str
     page: str                   # its page on the site
@@ -84,7 +85,8 @@ def years(age):
 CELLS = {'ipsc': 'Induced pluripotent stem cells (iPSC)', 'cm': 'Cardiomyocytes made from iPSC', 'lcl': 'Lymphoblastoid cell lines (LCL)',
          'k562': 'K562', 'gm12878': 'GM12878', 'mirna': 'All cancer cell lines'}
 SEX = {'K562': 'female', 'GM12878': 'female', 'All cancer cell lines': 'both'}      # their pages have no samples to tell it
-DATA = {'GGN': 'GEO', 'Banovich et al.': '1000 Genomes'}        # the data under their name in phenotypes.py
+DATA = {'GGN': 'GEO', 'Banovich et al.': '1000 Genomes', 'LGRC': 'GEO: GSE47460 (LGRC)', 'GSE68465': 'GEO: GSE68465',
+        'GIS031': 'East Asian cohort (GIS031)'}                 # the data under their name in phenotypes.py
 
 
 class Entry:
@@ -93,7 +95,7 @@ class Entry:
     def __init__(self, row):
         self.row, self.code, self.network = row, None, row.network
         if isinstance(row, models.Tissuelanding):
-            self.group, self.type, self.source, self.publication = 'tissues', row.tissue, 'GTEx', row.refs3
+            self.group, self.type, self.source, self.publication = 'tissues', row.tissue, row.dataset, row.refs3
             self.landing_page = '/tissues/%s_tissue/' % row.tissue.replace(' ', '_')
             self.page = '/networks/aggregate/%s/' % row.awsname
         elif isinstance(row, models.Cancerlanding):
@@ -143,7 +145,7 @@ LANDING_PAGES = {'gtex': '/tissues/{tissue}_tissue/', 'tcga': '/cancers/{cancer}
 # The single-sample networks.  For each table of phenotypes.py with networks: the variable with their address, what the entry
 # that describes them has, among those of the landing page, and the name of the page of the network, where `file` is
 # the name of its file without the ending.
-LIONESS = {'tool': 'PANDA-LIONESS'}
+LIONESS = {'tool': 'PANDA-LIONESS', 'subset': ''}
 SINGLE_SAMPLE = {
     'gtex':         [('network', LIONESS, '{sample}')],
     'gtex-thyroid': [('network', {'tool': 'BONOBO-PANDA'}, '{file}')],
@@ -162,6 +164,9 @@ SINGLE_SAMPLE = {
     'geo-coad':     [('network', dict(LIONESS, dataset='GEO'), 'COAD_2_{sample}')],
     'geo-gbm':      [('network', dict(LIONESS, dataset='GGN'), 'GBM_3_{sample}')],
 }
+# The lung networks computed for men and for women apart (lungsets.py): the entry and the pages have the name of the set.
+SINGLE_SAMPLE.update({table.name: [('network', {'network': '#card' + table.only['setname']}, lungsets.PREFIX + table.only['setname'] + '_{sample}')]
+                      for table in phenotypes.LUNG})
 
 
 def underscored(text):
@@ -174,7 +179,21 @@ def landingPage(table, sample):
 
 def data(source):
     """'GTEx' for GTEx v6, and so on."""
-    return re.match(r'1000 Genomes|\w+', source)[0]
+    return re.match(r'1000 Genomes|East Asian cohort|\w+', source)[0]
+
+
+def note(entry, sample=None):
+    """What else tells a network from the others of the same data: a sample of normal tissue, which has the type 11 in the
+    barcodes of TCGA, a model for each sex, and the run of data that were run twice.  With the genes to leave out, which the
+    pages of the lung networks computed by sex name too (lungsets.py)."""
+    normal = sample and ((sample.get('sample_type') or '').startswith('Normal') or re.match(r'TCGA-\w\w-\w{4}-11', sample['sample']))
+    bysex  = lungsets.BY_KEY.get((getattr(entry.row, 'cardtissue', '') or getattr(entry.row, 'cardref', '')).replace('#card', ''), {})
+    said   = ['normal tissue next to the tumor' if normal else '',
+              'computed for men and women apart' if getattr(entry.row, 'subset', '') == 'by sex' else '',
+              filelabels.runOf(entry.row),
+              'do not use the gene ' + bysex['firstgene'] if bysex else '',
+              'nor the genes whose expression is the same in all samples' if 'caution' in bysex else '']
+    return ', '.join(filter(None, said)) or None
 
 
 def singleSample(table, sample, address, size, entry, page):
@@ -183,17 +202,19 @@ def singleSample(table, sample, address, size, entry, page):
         network=address, size_mb=float(size.split()[0]), kind='single-sample', group=entry.group, type=entry.type, code=entry.code,
         sample=sample['sample'], name=sample.get('name'), samples=None, sex=sample.get('sex'), age=sample.get('age'), race=race(sample.get('race')),
         stage=stage(sample.get('stage')), vital_status=vital_status(sample.get('vital_status')), data=data(table.source), source=table.source,
-        tool=entry.tool, software=entry.software, regulators=entry.regulators, publication=entry.publication, doi=entry.row.refs,
+        tool=entry.tool, software=entry.software, regulators=entry.regulators, note=note(entry, sample), publication=entry.publication, doi=entry.row.refs,
         page='/networks/aggregate/%s/' % underscored(page.format(sample=sample['sample'], file=file, code=entry.code)), landing_page=entry.landing_page)
 
 
 def aggregate(entry, sexes):
-    """The network of all samples of a type; `sexes` are those of the samples."""
-    sex = SEX.get(entry.type) or ('both' if len(sexes) > 1 else next(iter(sexes), None))
+    """The network of all samples of a type, or of its men or its women; `sexes` are those of the samples."""
+    sex = getattr(entry.row, 'subset', '')
+    if sex not in ('female', 'male'):
+        sex = SEX.get(entry.type) or ('both' if len(sexes) > 1 else next(iter(sexes), None))
     return Network(
         network=entry.network, size_mb=aggregateSizes().get(path(entry.network)), kind='aggregate', group=entry.group, type=entry.type,
         code=entry.code, sample=None, name=None, samples=int(entry.row.samples), sex=sex, age=None, race=None, stage=None, vital_status=None,
-        data=data(entry.source), source=entry.source, tool=entry.tool, software=entry.software, regulators=entry.regulators,
+        data=data(entry.source), source=entry.source, tool=entry.tool, software=entry.software, regulators=entry.regulators, note=note(entry),
         publication=entry.publication, doi=entry.row.refs, page=entry.page, landing_page=entry.landing_page)
 
 

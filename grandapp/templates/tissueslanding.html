@@ -62,6 +62,8 @@
               <p><a href="https://netzoo.github.io/zooanimals/ss/bonobo/" style="text-decoration:none" target="_blank">BONOBO</a> is a single-sample network inference method, which can be used to estimate patient-specific co-expression matrices, which are then fed as input for PANDA to build patient-specific GRNs. To adapt BONOBO-PANDA networks for patient's sex, and in addition to sample-specific co-expression, PANDA's motif prior networks are constructed for each sex (accounting for <a href="https://doi.org/10.1101/gr.279117.124" style="text-decoration:none" target="_blank">sex chromosomes</a>), while the third input (PPI networks) are generic for all patients.
               To download sample-specific networks, you can check <a href="#cardtissue" style="text-decoration:none">the phenotypic information</a> and select the networks by
                                   clinical variables or download all the samples in a single file. {% else %} Check <a href="#cardtissue" style="text-decoration:none" >the phenotypic information</a> for the clinical variables of the samples that were used to reconstruct the network. {% endif %}</p>
+                    {% if lungsets %}<p class="card-text">The entries marked "by sex", "male" and "female" are networks built separately for men and for women: an aggregate <a href="https://netzoo.github.io/zooanimals/panda/" style="text-decoration:none" target="_blank">PANDA</a> network of each sex, and a <a href="https://netzoo.github.io/zooanimals/lioness/" style="text-decoration:none" target="_blank">LIONESS</a> network of each sample, computed from the model of its sex. Their samples are listed further down this page: {% for set in lungsets %}{% if not forloop.first %}; {% endif %}<a href="#card{{ set.key }}" style="text-decoration:none">{{ set.short }}</a>{% endfor %}.</p>{% endif %}
+
                   <table id="tissuestable2" class="table table-hover" width="100%">
                       <thead>
                         <tr>
@@ -125,7 +127,7 @@
                       {% for tissue in tissuelanding %}
                           <tr>
                           <th scope="row">{{ forloop.counter }}</th>
-                          <td><a href="{{ tissue.tissueLink }}" class="text-decoration-none" target="_blank">{{ tissue.tissue }}</a></td>
+                          <td><a href="{{ tissue.tissueLink }}" class="text-decoration-none" target="_blank">{{ tissue.tissue }}</a>{% if tissue.subset %}, {{ tissue.subset }}{% endif %}{% if tissue.dataset != 'GTEx' %} ({{ tissue.dataset }}){% endif %}{% if tissue.run %}<br><small class="text-muted">run of {{ tissue.run }}</small>{% endif %}</td>
                           <td>{{ tissue.tool }}</td>
                           <td>{{ tissue.netzoo }} <a href="{{ tissue.netzooLink }}" class="text-decoration-none" target="_blank">{{ tissue.netzooRel }}</a></td>
                           {% if tissue.tool == 'PANDA-LIONESS' or tissue.tool == 'BONOBO-PANDA'%}
@@ -140,7 +142,7 @@
                           {% else %} 
                               <td><a href="{{ tissue.ppi }}" title="{% filelabel tissue 'ppi' %}"><i class="fas fa-download"></i></a> <a href="{{ tissue.ppiLink }}" title="{% filelabel tissue 'ppiLink' %}" target="_blank"><i class="fas fa-link"></i></a></td>
                           {% endif %}
-                          <td><a href="{{ tissue.motif }}" title="{% filelabel tissue 'motif' %}" class="text-decoration-none">{{ tissue.motifDesc }}</a>{% if tissue.tool == 'BONOBO-PANDA' %}, <a href="{{ tissue.motif2 }}" title="{% filelabel tissue 'motif2' %}" class="text-decoration-none">{{ tissue.motifDesc2 }}</a>{% endif %}</td>
+                          <td><a href="{{ tissue.motif }}" title="{% filelabel tissue 'motif' %}" class="text-decoration-none">{{ tissue.motifDesc }}</a>{% if tissue.motifDesc2 and tissue.motifDesc2 != '-' %}, <a href="{{ tissue.motif2 }}" title="{% filelabel tissue 'motif2' %}" class="text-decoration-none">{{ tissue.motifDesc2 }}</a>{% endif %}</td>
                           <td><a href="{{ tissue.expression }}" title="{% filelabel tissue 'expression' %}"><i class="fas fa-download"></i></a> <a href="{{ tissue.expLink }}" title="{% filelabel tissue 'expLink' %}" target="_blank"><i class="fas fa-link"></i></a></td>
                           <td>{{ tissue.reg }}</td>
                           <td>{{ tissue.tfs }}</td>
@@ -150,17 +152,17 @@
                           {% elif tissue.tool == 'PANDA-LIONESS' or tissue.tool == 'BONOBO-PANDA' %}
                             <td><a href="{{ tissue.cardtissue }}" class="text-decoration-none">{{ tissue.samples }}</a></td>
                           {% else %}
-                            <td><a href="#cardtissue" class="text-decoration-none">{{ tissue.samples }}</a></td>
+                            <td><a href="{{ tissue.cardtissue }}" class="text-decoration-none">{{ tissue.samples }}</a></td>
                           {% endif %}
                           <td><span class="badge bg-primary rounded-pill">D</span></td>
                           {% if tissue.tool == 'PANDA-LIONESS' %}
-                          <td><a href="#"><i class="fas fa-book" data-bs-toggle="modal" data-bs-target="#exampleModal"></i></a></td>
+                          <td><a href="#"><i class="fas fa-book" data-bs-toggle="modal" data-bs-target="#exampleModal-{{ forloop.counter }}"></i></a>{% if tissue.refs2 and tissue.refs2 != '#' %}<a href="{{ tissue.refs2 }}" target="_blank"><i class="fas fa-book"></i></a>{% endif %}</td>
                           <!-- Modal -->
-                          <div class="modal fade" id="exampleModal" tabindex="-1" aria-labelledby="exampleModalLabel" aria-hidden="true">
+                          <div class="modal fade" id="exampleModal-{{ forloop.counter }}" tabindex="-1" aria-labelledby="exampleModalLabel-{{ forloop.counter }}" aria-hidden="true">
                             <div class="modal-dialog">
                               <div class="modal-content">
                                 <div class="modal-header">
-                                  <h5 class="modal-title" id="exampleModalLabel">Publication</h5>
+                                  <h5 class="modal-title" id="exampleModalLabel-{{ forloop.counter }}">Publication</h5>
                                   <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                                 </div>
                                 <div class="modal-body">
@@ -173,13 +175,13 @@
                             </div>
                           </div>
                           {% elif tissue.tool == 'BONOBO-PANDA' %}
-                          <td><a href="#"><i class="fas fa-book" data-bs-toggle="modal" data-bs-target="#exampleModalbom"></i></a></td>
+                          <td><a href="#"><i class="fas fa-book" data-bs-toggle="modal" data-bs-target="#exampleModalbom-{{ forloop.counter }}"></i></a></td>
                           <!-- Modal -->
-                          <div class="modal fade" id="exampleModalbom" tabindex="-1" aria-labelledby="exampleModalLabelbom" aria-hidden="true">
+                          <div class="modal fade" id="exampleModalbom-{{ forloop.counter }}" tabindex="-1" aria-labelledby="exampleModalLabelbom-{{ forloop.counter }}" aria-hidden="true">
                             <div class="modal-dialog">
                               <div class="modal-content">
                                 <div class="modal-header">
-                                  <h5 class="modal-title" id="exampleModalLabelbom">Publication</h5>
+                                  <h5 class="modal-title" id="exampleModalLabelbom-{{ forloop.counter }}">Publication</h5>
                                   <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                                 </div>
                                 <div class="modal-body">
@@ -192,13 +194,13 @@
                             </div>
                           </div>
                           {% elif tissue.tool == 'PUMA' %}
-                          <td><a href="#"><i class="fas fa-book" data-bs-toggle="modal" data-bs-target="#exampleModal2"></i></a><a href="{{ tissue.refs2 }}" target="_blank"><i class="fas fa-book"></i></a></td>
+                          <td><a href="#"><i class="fas fa-book" data-bs-toggle="modal" data-bs-target="#exampleModal2-{{ forloop.counter }}"></i></a>{% if tissue.refs2 and tissue.refs2 != '#' %}<a href="{{ tissue.refs2 }}" target="_blank"><i class="fas fa-book"></i></a>{% endif %}</td>
                           <!-- Modal -->
-                          <div class="modal fade" id="exampleModal2" tabindex="-1" aria-labelledby="exampleModalLabel2" aria-hidden="true">
+                          <div class="modal fade" id="exampleModal2-{{ forloop.counter }}" tabindex="-1" aria-labelledby="exampleModalLabel2-{{ forloop.counter }}" aria-hidden="true">
                             <div class="modal-dialog">
                               <div class="modal-content">
                                 <div class="modal-header">
-                                  <h5 class="modal-title" id="exampleModalLabel2">Publication</h5>
+                                  <h5 class="modal-title" id="exampleModalLabel2-{{ forloop.counter }}">Publication</h5>
                                   <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                                 </div>
                                 <div class="modal-body">
@@ -211,13 +213,13 @@
                             </div>
                           </div> 
                           {% else %}
-                          <td><a href="#"><i class="fas fa-book" data-bs-toggle="modal" data-bs-target="#exampleModal3"></i></a><a href="{{ tissue.refs2 }}" target="_blank"><i class="fas fa-book"></i></a></td>
+                          <td><a href="#"><i class="fas fa-book" data-bs-toggle="modal" data-bs-target="#exampleModal3-{{ forloop.counter }}"></i></a>{% if tissue.refs2 and tissue.refs2 != '#' %}<a href="{{ tissue.refs2 }}" target="_blank"><i class="fas fa-book"></i></a>{% endif %}</td>
                           <!-- Modal -->
-                          <div class="modal fade" id="exampleModal3" tabindex="-1" aria-labelledby="exampleModalLabel3" aria-hidden="true">
+                          <div class="modal fade" id="exampleModal3-{{ forloop.counter }}" tabindex="-1" aria-labelledby="exampleModalLabel3-{{ forloop.counter }}" aria-hidden="true">
                             <div class="modal-dialog">
                               <div class="modal-content">
                                 <div class="modal-header">
-                                  <h5 class="modal-title" id="exampleModalLabel3">Publication</h5>
+                                  <h5 class="modal-title" id="exampleModalLabel3-{{ forloop.counter }}">Publication</h5>
                                   <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                                 </div>
                                 <div class="modal-body">
@@ -413,6 +415,7 @@
 {% if slug2 == 'Thyroid' %}
     {% include "bonobothy.html" %}
 {% endif %}
+{% include "lungsets.html" %}
 </div>
 </div>
 

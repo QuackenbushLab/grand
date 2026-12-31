@@ -12,7 +12,7 @@ from django.db.models import F, FloatField, Q
 from django.db.models.functions import Cast
 from django.db.models.lookups import Exact
 
-from . import models
+from . import lungsets, models
 
 BUCKET = 'https://granddb.s3.us-east-2.amazonaws.com/'
 
@@ -226,6 +226,33 @@ class Table:
         return {variable.name: variable.read(row) for variable in self.variables}
 
 
+def lung(name, key, source, subject, age, *variables):
+    """The samples of the lung networks computed for men and for women apart: a table for each data set and run, as on the
+    pages (grandapp/lungsets.py), with the variables its source has."""
+    entry = lungsets.BY_KEY[key]
+    about = 'Samples of the %s networks computed for men and for women apart' % entry['type'].lower().replace('healthy ', '')
+    return Table(name, models.Lungsample, about + (', run of ' + entry['run'] if entry['run'] else ''), source,
+                 '/%s/' % lungsets.BACK[entry['page']],
+                 [Text('sample', 'sample', 'sample, under the name its file has')]
+                 + ([Text('subject', 'subject', subject)] if subject else []) + [sex('sex'), age, *variables] + network(),
+                 only={'setname': key})
+
+
+DECADE, AGE = GTEX_VARIABLES[1], age('age')
+SMOKING     = Text('smoking', 'smoking', 'smoking history, in the words of the source')
+AJCC_STAGE  = Word('stage', 'stage', 'AJCC tumor stage')
+PATHOLOGIC  = Text('stage', 'stage', 'pathologic stage of the lymph nodes and of the tumor, as pN0pT1')
+LUNG_TISSUE = Text('sample_type', 'sampletype', 'Lung adenocarcinoma, or Normal tissue next to the tumor')
+LUNG = (
+    lung('gtex-lung-2023-08', 'gtex_2023_08', 'GTEx v8', 'GTEx donor (SUBJID)', DECADE),
+    lung('gtex-lung-2023-02', 'gtex_2023_02', 'GTEx v8', 'GTEx donor (SUBJID)', DECADE),
+    lung('geo-lung', 'lgrc', 'GEO: GSE47460 (LGRC)', 'title of the sample in GEO', age('age', 'age, in years'), SMOKING),
+    lung('tcga-luad-2023-08', 'tcga_2023_08', 'TCGA', 'TCGA barcode', AGE, SMOKING, AJCC_STAGE),
+    lung('tcga-luad-2023-02', 'tcga_2023_02', 'TCGA', 'TCGA barcode', AGE, LUNG_TISSUE, SMOKING, AJCC_STAGE),
+    lung('geo-luad-2023-08', 'gse68465_2023_08', 'GEO: GSE68465', 'title of the sample in GEO', AGE, SMOKING, PATHOLOGIC),
+    lung('geo-luad-2023-01', 'gse68465_2023_01', 'GEO: GSE68465', 'title of the sample in GEO', AGE, SMOKING, PATHOLOGIC),
+    lung('gis031-luad', 'gis031', 'East Asian cohort (GIS031)', None, AGE, SMOKING, Text('stage', 'stage', 'tumor stage, I to IV')))
+
 TABLES = {table.name: table for table in (
     Table('gtex', models.Tissuesample, 'Samples of the tissue networks, and of those of the lymphoblastoid and fibroblast cell lines',
           'GTEx v6', '/tissues/',
@@ -301,4 +328,4 @@ TABLES = {table.name: table for table in (
            Number('years_to_event', 'time_to_event', 'time from diagnosis to death or to the last follow-up, in years')] + network()),
     Table('geo-gbm', models.Ggnsample, 'Glioblastoma samples of the German Glioma Network', 'GEO', '/cancers/GBM_cancer/',
           [Text('sample', 'sample', 'GEO sample'), Text('survival', 'survival', 'short-term, intermediate or long-term')] + network()),
-)}
+    *LUNG)}

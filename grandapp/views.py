@@ -13,7 +13,7 @@ from .models import Gobpbygene, Gwascata, Gwascatabygene, Pandaac, Dragonac, Tis
 from .models import Enrichtfs, Enrichgenes, Otterac, Egret, Tissuesampleegret, Tissuesamplethy
 from django.core.mail import BadHeaderError
 from .forms import GeneForm, DiseaseForm, NetForm, BabelForm, TarForm, ClueForm, DocumentForm, CompForm, DiffTarForm
-from . import genenames, netcache, networks, uploads, usage
+from . import genenames, lungsets, netcache, networks, uploads, usage
 from django.conf import settings
 from django.db import transaction
 import csv
@@ -296,6 +296,7 @@ def _networkPage(slug, where, **shown):
     object_key, ssagg, categorynet, regnetdisp, backpage, attr1, attr2, attr3, attr4, attr11, attr12, attr13, attr14, mid, fid = where
     nodes, edges = _placeholderNetwork(mirna=_mirna(slug))
     tftarscore, genetarscore = _placeholderScores()
+    bysex = lungsets.ofPage(slug) or {}
     page = {'netform': NetForm({'dt':'no','topbottom':'Largest','nedges':100,'tfgenesel':'nosel'}),
             'tarform': TarForm({'topbottomtar':'Largest','nedgestar':100,'topbottomtartf':'Largest','nedgestartf':100,'tfgeneseltar':'nosel'}),
             'clueform': ClueForm({'tfgeneselclue':'by gene'}),
@@ -304,7 +305,8 @@ def _networkPage(slug, where, **shown):
             'found': '', 'ngenesfound': 0, 'ngwas': 0, 'problem': '', 'sendto': {},
             'ssagg': ssagg, 'categorynet': categorynet, 'regnetdisp': regnetdisp, 'backpage': backpage,
             'attr1': attr1, 'attr2': attr2, 'attr3': attr3, 'attr4': attr4,
-            'attr11': attr11, 'attr12': attr12, 'attr13': attr13, 'attr14': attr14}
+            'attr11': attr11, 'attr12': attr12, 'attr13': attr13, 'attr14': attr14,
+            'firstgene': bysex.get('firstgene', ''), 'caution': bysex.get('caution', '')}
     page.update(shown)
     if motifKey(slug, where) is None:       # nothing to mark prior edges with
         page['netform'].fields['edgetargeting'].widget.attrs['disabled'] = 'disabled'
@@ -401,8 +403,11 @@ def expressionMeans(object_key, samples=(), samplesInRows=False):
     means   = netcache.readMeans(object_key, part, version)
     if means is None:
         table = fetchNetwork(object_key, sexind=[] if samplesInRows else samples)
-        rows  = table.mean(axis=0 if samplesInRows else 1)
-        means = pd.Series(rows.to_numpy(dtype='float64'), index=pd.Index([str(name) for name in rows.index])), float(table.values.mean())
+        # A table may leave values out: the genes of the Y chromosome have none for the women of the
+        # lung networks built by sex.  Such a gene has a mean of zero, and the mean of the table
+        # is that of the values it has.
+        rows  = table.mean(axis=0 if samplesInRows else 1).fillna(0.0)
+        means = pd.Series(rows.to_numpy(dtype='float64'), index=pd.Index([str(name) for name in rows.index])), float(np.nanmean(table.to_numpy(dtype='float64')))
         netcache.writeMeans(object_key, part, version, *means)
     return means
 
@@ -1123,16 +1128,21 @@ def tissuelanding(request,slug):
     if slug=='Thyroid_tissue':
         nsamples=653
     else:
+        # every entry of sample networks counts: the lung has four
         for model in tissuelanding2:
             if model.tool=='PANDA-LIONESS':
-                nsamples = model.samples
+                nsamples += model.samples
     ndata,nagg=1,3
+    lungshown = lungsets.shown(slug)
+    if lungshown:
+        ndata = len(set(model.dataset for model in tissuelanding2))
+        nagg  = sum(1 for model in tissuelanding2 if model.tool not in ('PANDA-LIONESS', 'BONOBO-PANDA'))
     data = serialize_samples(tissuesample)
     datathy = serialize_samples(tissuesamplethy)
     name= 'yes'
     if slug in TISSUES_WITHOUT_SAMPLE_NETWORKS:
         name='no'
-    return render(request, "tissueslanding.html", {'datathy': datathy, 'tissuesamplethy': tissuesamplethy,'tissuelanding': tissuelanding, 'slug':slug,'tissuesample':tissuesample, 'name':name, 'data':data, 'ndata':ndata, 'nagg':nagg, 'nsamples':nsamples, 'slug2':slug2, 'unavailable_downloads': UNAVAILABLE_DOWNLOADS})
+    return render(request, "tissueslanding.html", {'datathy': datathy, 'tissuesamplethy': tissuesamplethy,'tissuelanding': tissuelanding, 'slug':slug,'tissuesample':tissuesample, 'name':name, 'data':data, 'ndata':ndata, 'nagg':nagg, 'nsamples':nsamples, 'slug2':slug2, 'unavailable_downloads': UNAVAILABLE_DOWNLOADS, 'lungsets': lungshown})
 
 # Tissues with an aggregate network but no single-sample (LIONESS) networks.
 TISSUES_WITHOUT_SAMPLE_NETWORKS = {
@@ -1245,8 +1255,15 @@ def cancerlanding(request,slug):
     elif slug == 'LIHC_cancer':
         tcgasample = Liversample.objects.all()
         nsamples,ndata,nagg,tool=369,1,2,'otter'
+    lungshown = lungsets.shown(slug)
+    if lungshown:
+        # lung adenocarcinoma: the sets built separately for men and for women, next to the TCGA set of 2024
+        nsamples += sum(shown['count'] for shown in lungshown)
+        ndata     = len(set(model.dataset for model in cancerlanding))
+        nagg      = sum(1 for model in cancerlanding if model.tool == 'PANDA')
     returntupl = {'cancerlanding': cancerlanding, 'slug':slug[0:(len(slug)-7)], 'geo':geo, 'tool':tool, 
-                  'geosample':geosample,'tcgasample':tcgasample, 'nsamples':nsamples,'ndata':ndata, 'nagg':nagg, 'data':data, 'data4tfs':data4tfs, 'data4genes':data4genes}
+                  'geosample':geosample,'tcgasample':tcgasample, 'nsamples':nsamples,'ndata':ndata, 'nagg':nagg, 'data':data, 'data4tfs':data4tfs, 'data4genes':data4genes,
+                  'lungsets': lungshown}
     if slug == 'COAD_cancer':
         tcgasample   = Tcgasample.objects.all()
         geosample    = Geosample.objects.all()
@@ -2321,6 +2338,9 @@ def mapObjectkey(slug,modality='network',how='',sex=''):
 
 
 def _mapObjectkey(slug,modality='network',how='',sex=''):
+    if slug.startswith(lungsets.PREFIX):
+        # the lung networks built separately for men and for women: their sets say where their files are
+        return lungsets.where(slug, modality)
     regnetdisp='Transcription factor'
     dict_tiss = {'LUAD': 'lung', 'LUSC': 'lungsquamous', 'KIRC':'kidney', 'PAAD':'pancreas', 'PRAD':'prostate', 'SKCM':'skin', 'STAD': 'stomach', 'LIHC':'liver', 'BRCA':'breast', 'COAD':'colon'}
     attr1,attr2,attr3,attr4,attr11,attr12,attr13,attr14,fid,mid='','','','','','','','','',''

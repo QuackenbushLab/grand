@@ -22,6 +22,7 @@ download where the ETag could not be recomputed. The tables of the next section 
 | GTEx LIONESS, 8,279 sample files | the tissue tables | Python, `tissues/generateSingleSample.py` | samples of two tissues identical |
 | the 193 GTEx pancreas sample files | `pancreas.RData` of the 4-decimal export of the 38 tissues; lab storage, archived (Glacier Deep Archive, hours to retrieve) | R, `tissues/convertLionessRdata.r`, last block | 193 of 193 identical |
 | GTEx BONOBO, 653 thyroid networks | lab storage, 376 of the 653 archived; or the expression, priors and PPI of the bucket | Python, `tissues/convertBonoboThyroid.py`; from the public inputs, `tissues/reproduceBonoboThyroid.py` | one network identical; from the public inputs see "The scripts behind the Code buttons" |
+| Lung and lung adenocarcinoma, networks of men and of women: 3,425 PANDA-LIONESS and 16 PANDA, eight sets | what the runs wrote; lab storage, archived (Glacier Deep Archive). Or the expression, priors and PPI of the bucket | Python, `convertLungNetworks.py`; from the public inputs, `reproduceLungNetworks.py` | all of them against the publications' targeting scores; from the public inputs, the 16 PANDA networks and one sample network each: see "The lung networks of men and of women" |
 | Colon cancer, PANDA and LIONESS | the two tables of all samples, in the bucket | Python, `cancer/ColontcgaGEOSamples.py` | aggregates and six samples identical |
 | Glioblastoma LIONESS, 3 data sets | `data/net_{ggn,tcga1,tcga2}.RData` of the bucket | R, `cancer/glioblastoma.r` | 70 of 70, and six samples of the two TCGA sets, identical |
 | Glioblastoma PANDA, 3 networks | motif, PPI and expression of each data set, in the bucket | MATLAB: netZooM 0.1 `panda_run`, then `cancer/convertgbm.m` | in MATLAB R2024b: the three networks come out the same to 10 decimals, the three expression files byte for byte |
@@ -74,6 +75,7 @@ the upload replaced by a comparison with the published object.
 | `tissues/networks/lioness/singleSample/`, 8,279 sample networks | `generateSingleSample.py`; `regenSingleSamples.py` writes chosen samples only | the table of the tissue | Thyroid, six samples: see "Number format" below |
 | the 193 `Pancreas_tissue_sample_*` files of that folder | `convertLionessRdata.r`, last block | `pancreas.RData` of the 4-decimal export of the 38 tissues (12,072,713,061 bytes); lab storage, in Glacier Deep Archive | 193 of 193 identical (28.4 GB), in R 4.4.2. `generateSingleSample.py` would write them from `Pancreas_AllSamples.csv`, another export, whose values differ |
 | `tissues/networks/panda_bonobo/`, 653 thyroid networks | `convertBonoboThyroid.py` | `s3://jqlabusers/esaha/LIGER/BONOBO_2023/networks/BonoboPanda_GTEx_thyroid/single_panda/` (376 of the 653 are in deep archive) | one network: identical |
+| `tissues/networks/lung_{gtex,lgrc}_panda_lioness*/`: 1,270 sample networks (`.h5`), 6 aggregate networks, the expression tables and, for LGRC, the two priors | `convertLungNetworks.py`, which uses `lionessMatrix.py` | what the runs of the authors wrote (netZooPy 0.9.10, text); lab storage, in Glacier Deep Archive | see "The lung networks of men and of women" below |
 
 `buildTissueDf.r` (rest), `augmentgtexdf.py` and `addcleangtexname.py` build the tissue and sample
 tables of the site.
@@ -88,6 +90,7 @@ tables of the site.
 | `glioblastoma_cancer/networks/panda/gbm_cancer_{TCGA1,TCGA2,ggn}.csv`; the three expression files | `convertgbm.m` labels `AgNet`, the network netZooM 0.1 `panda_run` computes from `glioblastoma_cancer/cancer_glioblastoma_{d1,d2,v}_{motif,ppi,expression}.txt` | those nine files | run in MATLAB R2024b: netZooM 0.1 `panda_run` on those files, then `convertgbm.m`, gives the three published networks, rows and columns in the same order, largest difference 1.6e-11 over the 6,955,650 (TCGA1, TCGA2) and 6,785,350 (GGN) edges, and the three expression files byte for byte. `AgNet` itself is stored nowhere. (GNU Octave, same functions: largest difference 1.1e-13) |
 | `pancreas_cancer/networks/lioness/`, 150 samples and `Pancreas_cancer_AllSamples.txt` | `pancreas_cancer.r` | `data/lioness_pdac.RData`; `static/data/pancreas_tcga.csv` of the site | 151 of 151 identical |
 | `breast_cancer/bonobo/networks/`, miRNA networks | `bonobo/convert_bonobo.py`; `bonobo/rebuildBonoboMirna.py` for single samples | source matrices in `s3://jqlabusers/` | `rebuildBonoboMirna.py test` gives the published files byte for byte |
+| `lung_cancer/lung_adenocarcinoma_{tcga,gse68465,gis031}_panda_lioness*/`: 2,155 sample networks (`.h5`), 10 aggregate networks, the expression tables and, for GSE68465 and GIS031, the priors | `convertLungNetworks.py`, which uses `lionessMatrix.py` | what the runs of the authors wrote (netZooPy 0.9.10, text); lab storage, in Glacier Deep Archive | see "The lung networks of men and of women" below |
 | `{breast,cervix,liver}_cancer/cancer_<tissue>_otter_{network,motif,ppi}.csv`, `cancer_<tissue>_expression_tcga.csv` | the networks were computed by the authors of OTTER. `otter/annotateOTTERnetworks.m` (the breast network; motif, PPI and expression of the three) and `otter/annotateLiverNetwork.r` (the liver and cervix networks) put the names on their files, in January 2021. | the authors' files of the tumour samples (`otter<tissue>Tumor.csv`, `motif_prior_matrix_<tissue>Tumor_otter.txt`, `PPI_matrix_<tissue>Tumor_otter.txt`, `tcga_<tissue>Tumor_TPM_withHeader_otter.txt`, the two lists of names): lab storage, not public. For cervix the served network, motif, PPI and expression are those files value for value (compared in December 2026). The supplementary data of the publication (`s3://netzoo/supData/otter/`, public) are another version: for liver 27,081 genes and 424 samples, against 27,386 and 374 here, with the same PPI | the labelling scripts were not run (no input). The networks were computed again in MATLAB R2024b: `otter` of netZooM 0.5.2 with its default parameters, on the published motif (transposed to TFs by genes), the published PPI and `corrcoef` of the published expression, gives the served networks of liver and breast: the same 982 TFs without any edge, and every other value within 1e-6 of the served one (17,937,830 and 20,373,775 values; largest absolute difference 7e-18 and 1.4e-17). For cervix it gives the same 982 empty rows and, for half of the other values, the served value within 0.05 % (12,392,252 of 19,727,945 within 0.1 %; correlation 0.985 over all edges), but not the rows of the TFs that have no target in the prior and get their edges through the PPI (BBX, SOX30, ATOH8, TCFL5, CIC, NAIF1 and others): the served weights of those six are 14 to 62 times larger, and follow neither the rows of their PPI partners nor the expression (looked at in GNU Octave, whose cervix network is the MATLAB one to rounding, largest relative difference 6e-9; single precision gives the same). The same holds for the 384 genes that have no edge in the prior (and 3 that have 3, 15 and 22): their served values are 10 to 40 times larger than `otter` gives, and those of a gene are the larger the weaker the gene's co-expression with the other genes (looked at in Python). The other 29,732 genes come out as served: the served values are those of the 60th and last step of `otter` (median relative difference 2.6e-4). The authors' folders hold no script and no log of the run, so how the served cervix network was computed, beyond that, is not known. `otter` of release 0.5.1, which the site named until migration 0277, gives another network (tried on liver) |
 | `<cancer>/lioness_tcga_<code>/`, the ten TCGA sets of 2024, and `aggnets/networks/panda_tcga_<code>.csv` | none here: built with [tcga-data-nf](https://github.com/QuackenbushLab/tcga-data-nf); `tcgadatanf/cleanfilenames.py` renamed the files and built the sample tables | | |
 | `aggnets/networks/panda_<CODE>.csv`, 26 aggregate TCGA networks of April 2021, and `aggnets/expression/expression_tcga_<CODE>.txt` | none here: written by the run itself (netZooR 0.9 `panda`, `write.csv` of the network), see the notebook [tcga_networks](https://github.com/netZoo/netbooks/blob/main/netbooks/netZooR/tcga_networks.ipynb) | GDC counts of September 2018, normalized with qsmooth; `tissues/motif/tissues_motif.txt` and `tissues/ppi/tissues_ppi.txt` | files identical to those of the folder of the run (size and ETag, 26 and 26) |
@@ -144,6 +147,8 @@ signature id with `-`, `.` and `:` replaced by `_`.
   repaired files.
 - `createReproScript.py` writes the "reproduce this network" scripts of `<class>/scripts/` from the site's tables and
   `reproduceGrandNetwork.m`, the body of every such script: see "The scripts behind the Code buttons".
+- `convertLungNetworks.py`, `lionessMatrix.py`, `reproduceLungNetworks.py`, `lungSiteTables.py`: the
+  lung networks of men and of women, see below.
 - `cleanGO.py`, `convertTissueExp.py`: the gene set tables of the enrichment tools and the tissue
   expression and targeting tables.
 - `publicationChart.py` writes `static/js/publicationNetworks.csv`, the data of the chart on the help
@@ -151,7 +156,7 @@ signature id with `-`, `.` and `:` replaced by `_`.
   database (an aggregate network once, sample-specific networks once per sample). Run it after
   networks are added, or with `--check` to see whether the chart still agrees with the database. An
   entry whose reference fits none of its publications stops it. On the database of December 2026:
-  18,703 networks in 13 publications.
+  22,144 networks in 15 publications.
 - `aggregateSizes.py` writes `grandapp/aggregatesizes.json`, the size of each aggregate network for the
   search page and `/api/v1/networks/`, asked from the bucket without a download. Run it when an
   aggregate network is added or replaced. A new table of samples with networks also needs a line in
@@ -166,13 +171,14 @@ The Code button of an entry leads to what computes its network from the inputs t
 | computed with netZooM: 143 tissue entries, 13 cancer entries, the 33 CCLE entries | a MATLAB script of the bucket, `<class>/scripts/reproduce*.m`, written by `createReproScript.py` |
 | Thyroid BONOBO-PANDA (GTEx) | `tissues/reproduceBonoboThyroid.py` |
 | Breast cancer BONOBO (GSE19783) | `cancer/bonobo/reproduceBonoboBreast.py` |
+| Lung and Lung adenocarcinoma, networks of men and of women (24 entries) | `reproduceLungNetworks.py` |
 | EGRET and PANDA of iPSC, iPSC-CM and LCL (six entries) | `cells/reproduceEgretBanovich.R` |
 | EGRET of GM12878 and K562 (two entries) | `cells/reproduceEgretCellLines.R` |
 | small molecules (all the drug pages) | `drugs/reproduceDrugNetwork.ipynb`, a notebook: the network of one drug sample from the motif, PPI and expression files of the page |
 | TCGA 2024 (20 entries); the netZooR entries of TCGA and of pancreatic cancer; DRAGON | a workflow of [tcga-data-nf](https://github.com/QuackenbushLab/tcga-data-nf) or a notebook of [netbooks](https://github.com/netZoo/netbooks). Not checked here. |
 
-The four scripts of this folder are linked by the address of a commit (migration 0279), so that an
-address keeps the script as it was checked. Each downloads its inputs by plain https, computes the
+The five scripts of this folder are linked by the address of a commit (migrations 0279 and 0284), so
+that an address keeps the script as it was checked. Each downloads its inputs by plain https, computes the
 network, and prints the largest difference with the served network. What was checked is at the top
 of each.
 
@@ -285,6 +291,62 @@ Three things found while checking:
 - The EGRET entry of LCL linked the QBiC table of GM12878 and K562. Its own table,
   `cells/qbic/qbic_banovich_LCL_allModels_smart1.txt`, is in the bucket since 2026-12-29, and the
   entry links it (migration 0280).
+
+## The lung networks of men and of women
+
+Two publications computed the networks of men and those of women apart: Saha et al. 2024 (Biology of
+Sex Differences) and Saha et al. 2025 (npj Aging). GRAND serves them in eight sets, three on the Lung
+page and five on the Lung adenocarcinoma page: `python src/builddbDf/convertLungNetworks.py sets`
+lists them. GTEx, TCGA and GSE68465 were run twice, and the month of the run is in the names of the
+files; the first runs are those of the survival analysis of the second publication.
+
+**The runs.** netZooPy 0.9.10, `Panda` with `modeProcess='intersection'` and alpha 0.1 on all the samples
+of one sex, then `Lioness` for each of them, in single precision on a GPU. All were given GRAND's
+`tissues/ppi/ppi_Gencode_p5.txt`. GTEx and TCGA were given GRAND's `tissues/motif/MotifPriorGencode_p5.txt`
+(men) and `MotifPriorGencode_p5_female_PARonX.txt` (women, 0 for the genes and the regulators of the Y
+chromosome): the prior written in their aggregate networks is that of these files, pair for pair. The
+other sets name their genes by symbol and were given a version of these priors with symbols that was not
+kept; the `_motif.tsv` files of the bucket were read back from their aggregate networks. The women of
+GIS031 were run with the prior of the men.
+
+**The conversion.** `convertLungNetworks.py` gives the bare matrix of a sample its names and writes it as
+pandas' HDF5, in single precision, as it was computed: no number is changed. Before a file is written,
+the targeting scores of the network (the sum of each gene's edges) must be those the publication's table
+has for that sample. They are for all 3,425 (largest difference 0.005, in tables made from rounded
+numbers; 5e-11 for the sets whose table was made from the full numbers), and each file was read back.
+
+**The first gene is not to be used.** In this mode netZooPy up to 0.9.10 writes what it was given for the
+genes it leaves out (those missing from the prior or from the expression) over the first gene of the
+network: TSPAN6 (ENSG00000000003) in GTEx and TCGA, A1BG-AS1 in LGRC, A1CF in GSE68465, A1BG in GIS031. It
+has edges of nearly every regulator in its prior and is the most targeted gene of each of the 16
+aggregate networks. Release 0.9.11 (November 2022) corrected it. The networks are served as they were
+published, and their pages say it. The other networks of GRAND computed with netZooPy are of later
+releases.
+
+**Computed again from the public inputs.** `reproduceLungNetworks.py`, run from end to end in December
+2026 with the release, in single precision, for the 16 aggregate networks and for one sample network of
+each: the largest difference with the served network and the correlation. The edges of the aggregate
+networks run from about -10 to 25, those of the sample networks from about -900 to 460.
+
+| Set | Men: all samples | Men: one sample | Women: all samples | Women: one sample |
+|---|---|---|---|---|
+| `gtex_2023_08` | 0.0021 (r 1.0000000) | GTEX-1QP29-1226-SM-E6CQ1: 0.12 (r 0.9999980) | 0.0024 (r 1.0000000) | GTEX-POMQ-0526-SM-3GADD: 0.11 (r 0.9999996) |
+| `gtex_2023_02` | 0.0022 (r 1.0000000) | GTEX-1QP2A-1226-SM-EVR3I: 0.11 (r 0.9999967) | 0.0024 (r 1.0000000) | GTEX-Q2AG-1026-SM-33HBW: 0.12 (r 0.9999951) |
+| `lgrc` | 0.00042 (r 1.0000000) | GSM1150167: 0.015 (r 1.0000000) | 0.00075 (r 1.0000000) | GSM1150405: 0.0091 (r 0.9999999) |
+| `tcga_2023_08` | 0.0019 (r 1.0000000) | ae918f29-8e24-4e88-94f7-805b781d507b: 0.15 (r 0.9999996) | 0.0021 (r 1.0000000) | bc2362c6-f123-49d9-a916-49ba7f37a06f: 0.24 (r 1.0000000) |
+| `tcga_2023_02` | 0.0019 (r 1.0000000) | ae1a34a7-e41e-445e-9ca4-f03a52b3d042: 0.079 (r 0.9999994) | 0.0021 (r 1.0000000) | b6466d8a-6cd3-4c90-b1fc-72ebdd93ae47: 0.19 (r 0.9999993) |
+| `gse68465_2023_08` | 0.00041 (r 1.0000000) | GSM1672609: 0.036 (r 0.9999997) | 0.00042 (r 1.0000000) | GSM1672534: 0.029 (r 0.9999997) |
+| `gse68465_2023_01` | 0.0005 (r 1.0000000) | GSM1672609: 0.04 (r 0.9999997) | 0.00044 (r 1.0000000) | GSM1672534: 0.031 (r 0.9999997) |
+| `gis031` | 0.56 (r 0.9999986) | A264: 42 (r 0.9961915) | 1.2 (r 0.9999979) | A282: 114 (r 0.9860302) |
+
+In GIS031, 127 genes of the men and 151 of the women have one expression value in all the samples. Their
+correlations are rounding noise, and so are part of their edges: they differ by up to 1.2,
+or 114 in the network of one sample, where LIONESS multiplies them by the number of samples. The edges of
+all the other genes agree to 0.0025, or 0.21. The pages of this set say to leave these genes out.
+
+**The tables of the site.** `lungSiteTables.py` writes the two files migration 0284 loads: the samples,
+with what their sources publish about them (GTEx's open table, recount3, GEO, cBioPortal; nothing of the
+protected data of GTEx), and the 24 entries of the two pages.
 
 ## drugs/lincs/
 

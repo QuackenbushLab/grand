@@ -7,7 +7,8 @@ what the pages and the API call them.  The rule for naming a new file has the sa
 the same order; it is in src/builddbDf/README.md.
 
 Two entries that would read the same (the two PUMA networks of a tissue, a cancer built with two
-releases) each get, after the tool, what tells them apart: "PANDA (netZooM 0.1)".
+releases, data that were run twice) each get, after the tool, what tells them apart:
+"PANDA (netZooM 0.1)".
 """
 import time
 
@@ -68,14 +69,20 @@ def regulator(entry):
     return getattr(entry, 'regulator', None) or getattr(entry, 'reg', None) or ''
 
 
+def subject(name, entry):
+    """'Lung, male' for an entry about the men among the samples of the lung."""
+    subset = str(getattr(entry, 'subset', '') or '').strip()
+    return '%s, %s' % (name, subset) if subset else name
+
+
 def entryParts(entry):
     """What an entry of the landing tables is about, where its data come from, and its tool."""
     table = type(entry).__name__
     if table == 'Tissuelanding':
-        # No field holds the source: every tissue network is built from GTEx.
-        return entry.tissue, 'GTEx', entry.tool
+        # Built from GTEx, but for the healthy lungs of the Lung Genomics Research Consortium.
+        return subject(entry.tissue, entry), getattr(entry, 'dataset', '') or 'GTEx', entry.tool
     if table == 'Cancerlanding':
-        return entry.cancer, entry.dataset, entry.tool
+        return subject(entry.cancer, entry), entry.dataset, entry.tool
     if table == 'Celllanding':
         return ('All cell lines' if entry.cancer == 'All' else entry.cancer), entry.dataset, entry.tool
     if table == 'Druglanding':
@@ -89,6 +96,12 @@ def namedPrior(entry):
     return '' if named in NOTHING or named.lower().startswith('motif') else '%s prior' % named
 
 
+def runOf(entry):
+    """'run of August 2023' for networks of data that were run twice."""
+    run = str(getattr(entry, 'run', '') or '').strip()
+    return '' if run in NOTHING else 'run of %s' % run
+
+
 def release(entry):
     return ' '.join(part for part in (str(entry.netzoo or '').strip(), str(entry.netzooRel or '').strip()) if part not in NOTHING)
 
@@ -99,7 +112,7 @@ def sampleCount(entry):
 
 
 # What can tell apart two entries that would read the same, in the order it is tried.
-TELLS = (namedPrior, release, sampleCount)
+TELLS = (namedPrior, runOf, release, sampleCount)
 
 
 def distinguish(entries):
