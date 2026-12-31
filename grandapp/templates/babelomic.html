@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static widget_tweaks humanize %}
+{% load static widget_tweaks humanize entries %}
 
 {% block title %}CCLE map | GRAND{% endblock %}
 
@@ -204,7 +204,7 @@
                     The network was built using data from the <a href="https://sites.broadinstitute.org/ccle" style="text-decoration: none" target="_blank">CCLE</a>, <a href="https://depmap.org/portal/" style="text-decoration: none" target="_blank">DepMap</a>, project <a href="https://ocg.cancer.gov/node/1071" style="text-decoration: none" target="_blank">ACHILLES</a>, and <a href="https://www.theprismlab.org/" style="text-decoration: none" target="_blank">PRISM</a> projects that characterized several omic layers in more than 1700 cancer cell lines.
                     Connecting the components of the network using Pearson Correlation Coefficient can result in spurious correlations that are not biologically meaningful. Approaches such as Gaussian Graphical Models (GGMs) compute partial correlations
                     to find direct regulatory interactions by conditioning the associations on all other variables of the system. In particular, computing partial correlations between two omic layers that have different structure can bias the estimation towards one or the other.
-                    Therefore, we built a multi-tiered genotype to phenotype map as a hypothesis generation tool using a novel method called DRAGON, that estimates partial correlations using a <a href="https://www.sciencedirect.com/science/article/abs/pii/S187493991930224X" style="text-decoration: none" target="_blank">covariance shrinkage approach</a> that allows to take into account disparate data structures in multi-omic data. 
+                    Therefore, we built a multi-tiered genotype to phenotype map as a hypothesis generation tool using a novel method called {{ 'DRAGON'|methods }}, that estimates partial correlations using a <a href="https://www.sciencedirect.com/science/article/abs/pii/S187493991930224X" style="text-decoration: none" target="_blank">covariance shrinkage approach</a> that allows to take into account disparate data structures in multi-omic data. 
                     CCLE map provides a data-driven resource that connects genotype to cellular phenotypes to mine biological associations in cancer cell lines.
                     For each pair of layers that it connects, the map keeps the 2,000 largest and the 2,000 smallest partial correlations.
                     In the six pairs that involve methylation, miRNA or protein levels, a measurement is left out when it is missing in more than half of the cell lines or has the same value in more than 95% of them.

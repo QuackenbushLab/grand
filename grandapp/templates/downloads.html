@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static entries %}
 
 {% block title %}Downloads | GRAND{% endblock %}
 
@@ -23,6 +23,7 @@
       </tr>
     </thead>
     <tbody>
+{% filter methodsofrows %}
         <tr>
 		    <td>Small-molecule drugs · Connectivity Map · PANDA-LIONESS · gene targeting scores</td>
             <td>Drugs_Gene_Targeting_AllSamples.csv</td>
@@ -457,6 +458,7 @@
         </tr>
         
 
+{% endfilter %}
     </tbody>
   </table>
 
@@ -474,6 +476,7 @@
       </tr>
     </thead>
     <tbody>
+{% filter methodsofrows %}
         <tr>
 		    <td>Adrenocortical carcinoma · TCGA · PANDA (netZooR 0.9) · network</td>
             <td>panda_ACC.csv</td>
@@ -682,6 +685,7 @@
             <td>335 MB</td>
             <td><a href="https://granddb.s3.us-east-2.amazonaws.com/cancer/aggnets/networks/panda_UVM.csv"><i class="fas fa-file-download"></i></a></td>
         </tr>
+{% endfilter %}
     </tbody>
 </table>
 

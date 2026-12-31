@@ -13,14 +13,13 @@ from .models import Gobpbygene, Gwascata, Gwascatabygene, Pandaac, Dragonac, Tis
 from .models import Enrichtfs, Enrichgenes, Otterac, Egret, Tissuesampleegret, Tissuesamplethy
 from django.core.mail import BadHeaderError
 from .forms import GeneForm, DiseaseForm, NetForm, BabelForm, TarForm, ClueForm, DocumentForm, CompForm, DiffTarForm
-from . import genenames, lungsets, netcache, networks, uploads, usage
+from . import genenames, lungsets, netcache, networks, results, uploads, usage
 from django.conf import settings
 from django.db import transaction
 import csv
 import hashlib
 import json
 import os
-import random
 import tempfile
 import time
 from django.core import serializers
@@ -119,9 +118,9 @@ def _placeholderNetwork(mirna=False):
                           'arrows': ['to'], 'dispval': [1]})
     return nodes.to_json(orient='records'), edges.to_json(orient='records')
 
-def _placeholderScores():
-    """The one-row tables a page shows before targeting scores are asked for (TFs and genes as JSON)."""
-    tfs   = pd.DataFrame({'TF': ['TF'], 'tar': [1]})
+def _placeholderScores(regulator='TF'):
+    """The one-row tables a page shows before targeting scores are asked for (regulators and genes as JSON)."""
+    tfs   = pd.DataFrame({'TF': [regulator], 'tar': [1]})
     genes = pd.DataFrame({'index': ['Gene'], 'tar': [1]})
     return tfs.to_json(orient='records'), genes.to_json(orient='records')
 
@@ -294,14 +293,15 @@ def _networkPage(slug, where, **shown):
     """What networksagg.html needs, as on a page where nothing has been asked for yet; `where` is
     what mapObjectkey says of the network and `shown` is what a request worked out."""
     object_key, ssagg, categorynet, regnetdisp, backpage, attr1, attr2, attr3, attr4, attr11, attr12, attr13, attr14, mid, fid = where
+    regulator = 'miRNA' if _mirna(slug) else 'TF'
     nodes, edges = _placeholderNetwork(mirna=_mirna(slug))
-    tftarscore, genetarscore = _placeholderScores()
+    tftarscore, genetarscore = _placeholderScores(regulator)
     bysex = lungsets.ofPage(slug) or {}
     page = {'netform': NetForm({'dt':'no','topbottom':'Largest','nedges':100,'tfgenesel':'nosel'}),
             'tarform': TarForm({'topbottomtar':'Largest','nedgestar':100,'topbottomtartf':'Largest','nedgestartf':100,'tfgeneseltar':'nosel'}),
             'clueform': ClueForm({'tfgeneselclue':'by gene'}),
             'nodes': nodes, 'edges': edges, 'tftarscore': tftarscore, 'genetarscore': genetarscore,
-            'slug': slug, 'activetab': '', 'tfgeneseltar': 'nosel',
+            'slug': slug, 'regulator': regulator, 'activetab': '', 'tfgeneseltar': 'nosel',
             'found': '', 'ngenesfound': 0, 'ngwas': 0, 'problem': '', 'sendto': {},
             'ssagg': ssagg, 'categorynet': categorynet, 'regnetdisp': regnetdisp, 'backpage': backpage,
             'attr1': attr1, 'attr2': attr2, 'attr3': attr3, 'attr4': attr4,
@@ -954,59 +954,21 @@ def disease(request):
              contentdf = pd.DataFrame(data, columns = ['Gene'])
              try:
                  result  = tfEnrichmentResults(contentdf)
-                 randid  = random.randint(1,1000000)
                  max_display=100
-                 newID   = usage.next_result_slot()
-                 rows    = []
-                 for i, found in enumerate(result['phenotypes'][:max_display]):
-                     disease = Disease.objects.get(idd=i+1, nuser=newID)
-                     disease.disease  =found['disease']
-                     disease.count    =found['count']
-                     disease.intersect=found['intersect']
-                     disease.pval     =round(found['pval'],5)
-                     disease.qval     =round(found['qval'],5)
-                     disease.hpoId    ='https://hpo.jax.org/app/browse/term/' + found['hpoId']
-                     disease.query    =randid
-                     rows.append(disease)
-                 for i, found in enumerate(result['gwas']):
-                     gwas   = Gwas.objects.get(idd=i+1, nuser=newID)
-                     gwas.disease     =SHORT_GWAS_NAMES.get(found['disease'], found['disease'])
-                     gwas.count       =found['count']
-                     gwas.intersect   =found['intersect']
-                     gwas.pval        =round(found['pval'],5)
-                     gwas.qval        =round(found['qval'],5)
-                     gwas.query       =randid
-                     rows.append(gwas)
-                 for i, found in enumerate(result['tissue_expression']):
-                     tissueex   = TissueEx.objects.get(idd=i+1, nuser=newID)
-                     tissueex.tissue      = found['tissue']
-                     tissueex.count       = found['count']
-                     tissueex.intersect   = found['intersect']
-                     tissueex.pval        = round(found['pval'],5)
-                     tissueex.qval        = round(found['qval'],5)
-                     tissueex.tissueLink  = found['tissueLink']
-                     tissueex.query       =randid
-                     rows.append(tissueex)
-                 for i, found in enumerate(result['tissue_targeting']):
-                     tissuett   = TissueTar.objects.get(idd=i+1, nuser=newID)
-                     tissuett.tissue      = found['tissue']
-                     tissuett.count       = found['count']
-                     tissuett.intersect   = found['intersect']
-                     tissuett.pval        = round(found['pval'],5)
-                     tissuett.qval        = round(found['qval'],5)
-                     tissuett.tissueLink  = found['tissueLink']
-                     tissuett.query       = randid
-                     rows.append(tissuett)
-                 accessKey = randid
-                 param=Params.objects.get(id=newID)
-                 param.genesdownin   =result['recognized']
-                 param.genesupin     =result['submitted']
-                 param.query         =randid
-                 # One transaction for the whole result, instead of one per row.
-                 with transaction.atomic():
-                     for row in rows:
-                         row.save()
-                     param.save()
+                 def tested(found, **named):
+                     """A row of a result table: the numbers of a test, as the pages show them, and what it is about."""
+                     pval = round(found['pval'],5)
+                     return dict(named, count=found['count'], intersect=found['intersect'], pval=pval,
+                                 qval=round(found['qval'],5), logpval=logPvalue(pval))
+                 accessKey = results.keep({
+                     Disease:   [tested(found, disease=found['disease'], hpoId='https://hpo.jax.org/app/browse/term/' + str(found['hpoId']))
+                                 for found in result['phenotypes'][:max_display]],
+                     Gwas:      [tested(found, disease=gwasName(found)) for found in result['gwas']],
+                     TissueEx:  [tested(found, tissue=found['tissue'], tissueLink=found['tissueLink'])
+                                 for found in result['tissue_expression']],
+                     TissueTar: [tested(found, tissue=found['tissue'], tissueLink=found['tissueLink'])
+                                 for found in result['tissue_targeting']]},
+                     genesupin=result['submitted'], genesdownin=result['recognized'])
                  usage.increment(usage.GENE_SETS_ANALYZED)
              except BadHeaderError: #find a better exception
                  return HttpResponse('Invalid header found.')
@@ -1485,42 +1447,18 @@ def analysis(request):
              own = (pasted(ownup), pasted(owndown)) if ownup.strip() or owndown.strip() else None
              try:
                  result  = clueregResults(gene,sampleUp,sampleDown,brd,max_display,combin,own)
-                 randid  = random.randint(1,1000000)
-                 newID   = usage.next_result_slot()
-                 rowsUp,rowsDown,rowsCombUp,rowsCombDown=[],[],[],[]
-                 for i in range(max_display):
-                     for model, found, rows in ((DrugResultUp, result['similar'][i], rowsUp),
-                                                (DrugResultDown, result['reverse'][i], rowsDown)):
-                         drug = model.objects.get(idd=i+1, nuser=newID)
-                         for field, value in found.items():
-                             setattr(drug, field, value)
-                         drug.query = randid
-                         rows.append(drug)
-                     if combin=='on':
-                         for model, combs, rows in ((Drugcombsup, result['combup'], rowsCombUp),
-                                                    (Drugcombsdown, result['combdown'], rowsCombDown)):
-                             drugcomb = model.objects.get(idd=i+1, nuser=newID)
-                             drugcomb.drug1 = combs['drug1'].iloc[i]
-                             drugcomb.drug2 = combs['drug2'].iloc[i]
-                             drugcomb.cosine= round(combs['cosine'].iloc[i],4)
-                             drugcomb.abscosine= np.abs(drugcomb.cosine)
-                             drugcomb.query = randid
-                             rows.append(drugcomb)
-                 accessKey = randid
-                 param  = Params.objects.get(id=newID)
-                 param.genesupin   = result['stats'][0]
-                 param.genesdownin = result['stats'][1]
-                 param.genesup     = result['stats'][2]
-                 param.genesdown   = result['stats'][3]
-                 param.query       = randid
-                 param.combin     = combin
-                 # Also when there is none: the row served an earlier query, which may have had one.
-                 param.own        = json.dumps(dict(result['own'], name=form.cleaned_data['ownname'].strip())) if own else ''
-                 # One transaction for the whole result, instead of one per row.
-                 with transaction.atomic():
-                     for row in rowsUp+rowsDown+rowsCombUp+rowsCombDown:
-                         row.save()
-                     param.save()
+                 def pairs(combs):
+                     """The rows of a table of combinations; none when they were not asked for."""
+                     if combin!='on':
+                         return []
+                     return [{'drug1': drug1, 'drug2': drug2, 'cosine': round(cosine,4), 'abscosine': np.abs(round(cosine,4))}
+                             for drug1, drug2, cosine in combs[['drug1','drug2','cosine']].iloc[:max_display].itertuples(index=False)]
+                 stats = result['stats']
+                 accessKey = results.keep({
+                     DrugResultUp: result['similar'], DrugResultDown: result['reverse'],
+                     Drugcombsup: pairs(result['combup']), Drugcombsdown: pairs(result['combdown'])},
+                     genesupin=stats[0], genesdownin=stats[1], genesup=stats[2], genesdown=stats[3], combin=combin,
+                     own=json.dumps(dict(result['own'], name=form.cleaned_data['ownname'].strip())) if own else '')
                  usage.increment(usage.GENE_SETS_ANALYZED)
                  if own:
                      usage.increment(usage.OWN_COMPOUNDS_SCORED)
@@ -1556,15 +1494,22 @@ SHORT_GWAS_NAMES = {
         'Primary tooth to first tooth eruption',
 }
 
+def gwasName(found):
+    """A row of the GWAS library as the result page names it.  A trait studied in people of several ancestries
+    has a set of TFs, and a row, for each."""
+    return '%s (%s)' % (SHORT_GWAS_NAMES.get(found['disease'], found['disease']), found['ancestry'])
+
+def logPvalue(pval):
+    """The -log10 p-value the result pages plot.  A p-value that rounded to 0 has no logarithm; cap it, or
+    the page embeds an Infinity that the browser cannot parse as JSON and the plot does not appear."""
+    return -np.log10(pval) if pval > 0 else 10
+
 def setLogpvals(rows):
-    """Fill in the -log10 p-value the result pages plot, writing only the rows that need it.
-    A p-value that rounded to 0 has no logarithm; cap it, or the page embeds an Infinity that
-    the browser cannot parse as JSON and the plot does not appear."""
+    """Fill in the logPvalue of rows that lack it: those of results kept before December 2026, when a
+    page's first visit wrote it."""
     changed = []
     for row in rows:
-        logpval = -np.log10(row.pval) if row.pval > 0 else 10
-        if np.isinf(logpval):
-            logpval = 10
+        logpval = logPvalue(row.pval)
         if row.logpval != logpval:
             row.logpval = logpval
             changed.append(row)
@@ -1632,6 +1577,11 @@ def thanks(request):
 
 ENRICHMENT_TFS = 'src/diseaseEnr/TF_names_v_1.01.csv'
 
+# The GWAS traits and their TFs, written by src/diseaseEnr/gwasAncestry.py: a set for each trait and ancestry.
+GWAS_LIBRARY = 'src/diseaseEnr/GWAS_traits.csv'
+# The ancestry of the people a trait was studied in, as Table S4 of Lambert et al., Cell, 2018 abbreviates it.
+GWAS_ANCESTRIES = {'EU': 'European', 'AS': 'Asian', 'AA': 'African American', 'EU+AA+AS+HA': 'all ancestries'}
+
 def enrichmentTfNames():
     """The human TFs the enrichment tests draw from (Lambert et al., Cell, 2018).  One name in the
     file, PHF19, is followed by a blank, which kept a query from ever matching it."""
@@ -1651,8 +1601,7 @@ def enrichDisease(tflist):
 
     # 1. GWAS
     #Read TF db
-    tfdbgwas = pd.read_csv('src/diseaseEnr/TF-disease-data_Fig4_GWAS.csv')
-    tfdbgwas = tfdbgwas.iloc[:170,:]
+    tfdbgwas = pd.read_csv(GWAS_LIBRARY, keep_default_na=False)
 
     #Compute p-values
     pvalVec = np.zeros(len(tfdbgwas))
@@ -1662,8 +1611,8 @@ def enrichDisease(tflist):
     nSubset = nQueryTfs#size of subset
     #nCond   = #n condition in subset
     for i in range(len(tfdbgwas)):
-        totCond       = tfdbgwas.iloc[i,3]
-        gt            = tfSet(tfdbgwas.iloc[i, 4])
+        totCond       = tfdbgwas['Count'].iloc[i]
+        gt            = tfSet(tfdbgwas['TFs'].iloc[i])
         nCond         = len(gt.intersection(queryTfs))
         nCondVec[i]   = nCond
         pvalVec[i]    = stats.hypergeom.sf(nCond - 1,totPop,totCond,nSubset)
@@ -1758,9 +1707,9 @@ def tfEnrichmentResults(tflist):
     name, count, tfs, hpoId = (tfdb.iloc[:,column].values for column in (0, 3, 4, 5))
     phenotypes = [{'disease': name[i], 'count': count[i], 'intersect': nCondVec[i], 'pval': pvalVec[i],
                    'qval': qval[i], 'hpoId': hpoId[i], 'tfs': tfs[i]} for i in range(len(qval))]
-    name, count, tfs = (tfdb1.iloc[:,column].values for column in (0, 3, 4))
-    gwas       = [{'disease': name[i], 'count': count[i], 'intersect': nCondVec1[i], 'pval': pvalVec1[i],
-                   'qval': qval1[i], 'tfs': tfs[i]} for i in range(len(qval1))]
+    name, ancestry, count, tfs = (tfdb1[column].values for column in ('Trait', 'Ancestry', 'Count', 'TFs'))
+    gwas       = [{'disease': name[i], 'ancestry': GWAS_ANCESTRIES[ancestry[i]], 'count': count[i], 'intersect': nCondVec1[i],
+                   'pval': pvalVec1[i], 'qval': qval1[i], 'tfs': tfs[i]} for i in range(len(qval1))]
     tissueex   = []
     for i in range(len(qvalTE)):
         tissue = tfdbTE['Tissues'].iloc[i].replace('_',' ')

@@ -1,0 +1,5 @@
+samples,genes,cancer,tfs,reg,search
+1376,18560,Cancer cells,1132,TFs,LIONESS
+437,30243,Normal cells,644,TFs/miRNA,Normal
+359,31815,Genotype-specific,687,TFs,genotype-specific
+938,19174,Cancer miRNA,734,miRNA,Cancer miRNA

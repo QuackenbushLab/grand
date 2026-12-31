@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static filelabels %}
+{% load static filelabels entries %}
 
 {% block title %}{{ slug2|capfirst }} | Tissue networks | GRAND{% endblock %}
 
@@ -56,13 +56,13 @@
           <div class="card">
                   <div class="card-body">
                   <h5 class="card-title">Tool description</h5>
-                  <p class="card-text"><a href="https://netzoo.github.io/zooanimals/panda/" style="text-decoration:none" target="_blank">PANDA</a> reconstructs a gene regulatory network using TF PPI, TF DNA binding motif as regulation prior, and gene expression samples.
-                                <a href="https://netzoo.github.io/zooanimals/puma/" style="text-decoration:none" target="_blank">PUMA</a> reconstructs a gene regulatory network with miRNA as regulators using gene expression samples and miRNA predicted targets by <a href="http://cbio.mskcc.org/microrna_data/manual.html" style="text-decoration:none" target="_blank">miRanda</a> or <a href="http://www.targetscan.org/vert_72/" style="text-decoration:none" target="_blank">TargetScan</a> as regulation priors. The Regulator-regulator interaction matrix is set to the identity matrix in the algorithm.
-              {% if name == 'yes' %} <a href="https://netzoo.github.io/zooanimals/lioness/" style="text-decoration:none" target="_blank">LIONESS</a> reconstructs patient-specific <a href="https://netzoo.github.io/zooanimals/panda/" style="text-decoration:none" target="_blank">PANDA</a> networks for each gene expression sample. 
-              <p><a href="https://netzoo.github.io/zooanimals/ss/bonobo/" style="text-decoration:none" target="_blank">BONOBO</a> is a single-sample network inference method, which can be used to estimate patient-specific co-expression matrices, which are then fed as input for PANDA to build patient-specific GRNs. To adapt BONOBO-PANDA networks for patient's sex, and in addition to sample-specific co-expression, PANDA's motif prior networks are constructed for each sex (accounting for <a href="https://doi.org/10.1101/gr.279117.124" style="text-decoration:none" target="_blank">sex chromosomes</a>), while the third input (PPI networks) are generic for all patients.
+                  <p class="card-text"><a href="https://netzoo.github.io/zooanimals/panda/panda/" style="text-decoration:none" target="_blank">PANDA</a> reconstructs a gene regulatory network using TF PPI, TF DNA binding motif as regulation prior, and gene expression samples.
+                                <a href="https://netzoo.github.io/zooanimals/panda/puma/" style="text-decoration:none" target="_blank">PUMA</a> reconstructs a gene regulatory network with miRNA as regulators using gene expression samples and miRNA predicted targets by <a href="https://doi.org/10.1093/nar/gkm995" style="text-decoration:none" target="_blank">miRanda</a> or <a href="https://www.targetscan.org/vert_71/" style="text-decoration:none" target="_blank">TargetScan</a> as regulation priors. The Regulator-regulator interaction matrix is set to the identity matrix in the algorithm.
+              {% if name == 'yes' %} <a href="https://netzoo.github.io/zooanimals/ss/lioness/" style="text-decoration:none" target="_blank">LIONESS</a> reconstructs patient-specific <a href="https://netzoo.github.io/zooanimals/panda/panda/" style="text-decoration:none" target="_blank">PANDA</a> networks for each gene expression sample. 
+              <p><a href="https://netzoo.github.io/zooanimals/ss/bonobo/" style="text-decoration:none" target="_blank">BONOBO</a> is a single-sample network inference method, which can be used to estimate patient-specific co-expression matrices, which are then fed as input for {{ 'PANDA'|methods }} to build patient-specific GRNs. To adapt BONOBO-PANDA networks for patient's sex, and in addition to sample-specific co-expression, PANDA's motif prior networks are constructed for each sex (accounting for <a href="https://doi.org/10.1101/gr.279117.124" style="text-decoration:none" target="_blank">sex chromosomes</a>), while the third input (PPI networks) are generic for all patients.
               To download sample-specific networks, you can check <a href="#cardtissue" style="text-decoration:none">the phenotypic information</a> and select the networks by
                                   clinical variables or download all the samples in a single file. {% else %} Check <a href="#cardtissue" style="text-decoration:none" >the phenotypic information</a> for the clinical variables of the samples that were used to reconstruct the network. {% endif %}</p>
-                    {% if lungsets %}<p class="card-text">The entries marked "by sex", "male" and "female" are networks built separately for men and for women: an aggregate <a href="https://netzoo.github.io/zooanimals/panda/" style="text-decoration:none" target="_blank">PANDA</a> network of each sex, and a <a href="https://netzoo.github.io/zooanimals/lioness/" style="text-decoration:none" target="_blank">LIONESS</a> network of each sample, computed from the model of its sex. Their samples are listed further down this page: {% for set in lungsets %}{% if not forloop.first %}; {% endif %}<a href="#card{{ set.key }}" style="text-decoration:none">{{ set.short }}</a>{% endfor %}.</p>{% endif %}
+                    {% if lungsets %}<p class="card-text">The entries marked "by sex", "male" and "female" are networks built separately for men and for women: an aggregate <a href="https://netzoo.github.io/zooanimals/panda/panda/" style="text-decoration:none" target="_blank">PANDA</a> network of each sex, and a <a href="https://netzoo.github.io/zooanimals/ss/lioness/" style="text-decoration:none" target="_blank">LIONESS</a> network of each sample, computed from the model of its sex. Their samples are listed further down this page: {% for set in lungsets %}{% if not forloop.first %}; {% endif %}<a href="#card{{ set.key }}" style="text-decoration:none">{{ set.short }}</a>{% endfor %}.</p>{% endif %}
 
                   <table id="tissuestable2" class="table table-hover" width="100%">
                       <thead>
@@ -88,7 +88,14 @@
                             data-bs-content="You can directly download the TF-TF PPI prior used for the generation of the network and check the link to the original PPI database and its version.
                             If the entry is missing, it is set to the identity matrix of size nReg in the corresponding tool e.g., PUMA.">
                           </i></th>
-                          <th scope="col">Regulation prior</th>
+                          <th scope="col">Regulation prior<br><i class="far fa-question-circle"
+                            data-bs-toggle="popover"
+                            data-bs-trigger="hover"
+                            data-bs-animation="false"
+                            data-bs-placement="top"
+                            title="Data sources"
+                            data-bs-content="Directly download the regulation prior used for the generation of the network. The link leads to the database it was made from, and names its version.">
+                          </i></th>
                           <th scope="col">Expression<br><i class="far fa-question-circle"
                             data-bs-toggle="popover"
                             data-bs-trigger="hover"
@@ -118,7 +125,7 @@
                             data-bs-animation="false"
                             data-bs-placement="top"
                             title="Computation precision"
-                            data-bs-content="S=Single, D=Double">
+                            data-bs-content="The precision the tool was run with: S=Single, D=Double">
                           </i></th>
                           <th scope="col">Reference</th>
                         </tr>
@@ -128,7 +135,7 @@
                           <tr>
                           <th scope="row">{{ forloop.counter }}</th>
                           <td><a href="{{ tissue.tissueLink }}" class="text-decoration-none" target="_blank">{{ tissue.tissue }}</a>{% if tissue.subset %}, {{ tissue.subset }}{% endif %}{% if tissue.dataset != 'GTEx' %} ({{ tissue.dataset }}){% endif %}{% if tissue.run %}<br><small class="text-muted">run of {{ tissue.run }}</small>{% endif %}</td>
-                          <td>{{ tissue.tool }}</td>
+                          <td>{{ tissue.tool|methods }}</td>
                           <td>{{ tissue.netzoo }} <a href="{{ tissue.netzooLink }}" class="text-decoration-none" target="_blank">{{ tissue.netzooRel }}</a></td>
                           {% if tissue.tool == 'PANDA-LIONESS' or tissue.tool == 'BONOBO-PANDA'%}
                               <td><div class="btn-group-sm" role="group" aria-label="{% entrylabel tissue %}">
@@ -140,9 +147,9 @@
                           {% if tissue.tool == 'PUMA' %}
                               <td>{{ tissue.ppi }}</td>
                           {% else %} 
-                              <td><a href="{{ tissue.ppi }}" title="{% filelabel tissue 'ppi' %}"><i class="fas fa-download"></i></a> <a href="{{ tissue.ppiLink }}" title="{% filelabel tissue 'ppiLink' %}" target="_blank"><i class="fas fa-link"></i></a></td>
+                              <td><a href="{{ tissue.ppi }}" title="{% filelabel tissue 'ppi' %}"><i class="fas fa-download"></i></a> {% priorsource tissue 'ppi' %}</td>
                           {% endif %}
-                          <td><a href="{{ tissue.motif }}" title="{% filelabel tissue 'motif' %}" class="text-decoration-none">{{ tissue.motifDesc }}</a>{% if tissue.motifDesc2 and tissue.motifDesc2 != '-' %}, <a href="{{ tissue.motif2 }}" title="{% filelabel tissue 'motif2' %}" class="text-decoration-none">{{ tissue.motifDesc2 }}</a>{% endif %}</td>
+                          <td><a href="{{ tissue.motif }}" title="{% filelabel tissue 'motif' %}" class="text-decoration-none">{{ tissue.motifDesc }}</a>{% if tissue.motifDesc2 and tissue.motifDesc2 != '-' %}, <a href="{{ tissue.motif2 }}" title="{% filelabel tissue 'motif2' %}" class="text-decoration-none">{{ tissue.motifDesc2 }}</a>{% endif %} {% priorsource tissue 'motif' %}</td>
                           <td><a href="{{ tissue.expression }}" title="{% filelabel tissue 'expression' %}"><i class="fas fa-download"></i></a> <a href="{{ tissue.expLink }}" title="{% filelabel tissue 'expLink' %}" target="_blank"><i class="fas fa-link"></i></a></td>
                           <td>{{ tissue.reg }}</td>
                           <td>{{ tissue.tfs }}</td>
@@ -154,7 +161,7 @@
                           {% else %}
                             <td><a href="{{ tissue.cardtissue }}" class="text-decoration-none">{{ tissue.samples }}</a></td>
                           {% endif %}
-                          <td><span class="badge bg-primary rounded-pill">D</span></td>
+                          <td>{% precision tissue %}</td>
                           {% if tissue.tool == 'PANDA-LIONESS' %}
                           <td><a href="#"><i class="fas fa-book" data-bs-toggle="modal" data-bs-target="#exampleModal-{{ forloop.counter }}"></i></a>{% if tissue.refs2 and tissue.refs2 != '#' %}<a href="{{ tissue.refs2 }}" target="_blank"><i class="fas fa-book"></i></a>{% endif %}</td>
                           <!-- Modal -->
@@ -256,7 +263,7 @@
     <div class="card" id="cardtissue">
             <div class="card-body">
             <h5 class="card-title">Variable description</h5>
-            <p class="card-text"><a href="https://netzoo.github.io/zooanimals/panda/" style="text-decoration:none" target="_blank">PANDA</a>-LIONESS networks are single-sample networks generated by first estimating an aggregate PANDA network then deriving patient-specific LIONESS networks. {% if name == 'yes' %}You can either download all the networks to get a matrix of size the number of samples by the number of edges. The number of edges
+            <p class="card-text">{{ 'PANDA-LIONESS'|methods }} networks are single-sample networks generated by first estimating an aggregate PANDA network then deriving patient-specific LIONESS networks. {% if name == 'yes' %}You can either download all the networks to get a matrix of size the number of samples by the number of edges. The number of edges
 			    is 644 * 30243 (number of miRNA/TFs * number of genes) (~ 10<sup>6</sup>). Otherwise, you can specify the sample network to download and you will get a miRNA/TF-by-gene
             		    matrix named after  the GTEx sample reference{% else %} This is a description of the primary clinical variables of the gene expression samples that were used to generate the gene regulatory network{% endif %}.</p>
             <p class="mb-4">

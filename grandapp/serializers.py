@@ -1,20 +1,30 @@
 from rest_framework import serializers
 
-from . import filelabels
+from . import filelabels, priors
 from .models import Disease, Cell, Tissue, Tissuelanding, Druglanding, Cancerlanding, Genelanding, Gobp, Gwascata
 
 class Labelled(serializers.ModelSerializer):
         """An entry with its label: what it is about, where its data come from and its tool, in
-        the words the pages use for the entry (grandapp/filelabels.py)."""
+        the words the pages use for the entry (grandapp/filelabels.py); and with the versions of the
+        databases its priors were made from (grandapp/priors.py)."""
         label = serializers.SerializerMethodField(help_text='What the entry is: what it is about, the source of its data and its tool, in that order.')
+        precision = serializers.CharField(help_text='Precision the tool was run with: D for double, S for single.')
+        ppiVersion = serializers.SerializerMethodField(help_text='Database the PPI prior was made from, and its version; empty for a tool without a PPI prior.')
+        motifVersion = serializers.SerializerMethodField(help_text='Database the regulation prior (TF motifs or miRNA targets) was made from, and its version.')
 
         def get_label(self, entry):
                 return filelabels.entryLabel(entry, filelabels.apart(entry))
 
+        def get_ppiVersion(self, entry):
+                return priors.name(entry.ppi)
+
+        def get_motifVersion(self, entry):
+                return priors.name(entry.motif)
+
 class TissuelandingSerializer(Labelled):
         class Meta:
                 model = Tissuelanding
-                fields = ('label','tissue','tissueLink','tool','netzoo','netzooLink','netzooRel','network','ppi','ppiLink','motif','expression','expLink','tfs','genes','refs','refs2','samples')
+                fields = ('label','tissue','tissueLink','tool','netzoo','netzooLink','netzooRel','network','ppi','ppiLink','ppiVersion','motif','motifVersion','expression','expLink','tfs','genes','refs','refs2','samples','precision')
 
         def to_representation(self, instance):
                 data = super().to_representation(instance)
@@ -50,7 +60,7 @@ class GwaslandingSerializer(serializers.ModelSerializer):
 class CancerlandingSerializer(Labelled):
         class Meta:
                 model = Cancerlanding
-                fields = ('label','cancer','cancerLink','tool','netzoo','netzooLink','netzooRel','network','ppi','ppiLink','motif','expression','expLink','tfs','genes','refs','refs2','samples')
+                fields = ('label','cancer','cancerLink','tool','netzoo','netzooLink','netzooRel','network','ppi','ppiLink','ppiVersion','motif','motifVersion','expression','expLink','tfs','genes','refs','refs2','samples','precision')
 
         def to_representation(self, instance):
                 data = super().to_representation(instance)
@@ -59,7 +69,7 @@ class CancerlandingSerializer(Labelled):
 class DruglandingSerializer(Labelled):
         class Meta:
                 model  = Druglanding
-                fields = ('label','number','drug','tool','netzoo','netzooRel','network','ppi','motif','expression','tfs','genes','ppiLink','refs','samples','expLink','nnets','druglink','nsamples','avgtftar','avggenetar','moa','indication')
+                fields = ('label','number','drug','tool','netzoo','netzooRel','network','ppi','motif','expression','tfs','genes','ppiLink','ppiVersion','motifVersion','precision','refs','samples','expLink','nnets','druglink','nsamples','avgtftar','avggenetar','moa','indication')
 
         def to_representation(self, instance):
                 data = super().to_representation(instance)

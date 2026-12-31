@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static filelabels %}
+{% load static filelabels entries %}
 
 {% block title %}{{ drugdesc.pert_iname }} | Small molecule networks | GRAND{% endblock %}
 
@@ -114,7 +114,7 @@
   <h5 class="card-header">Networks</h5>
   <div class="card-body">
     <h5 class="card-title">Tool description</h5>
-    <p class="card-text"><a href="https://netzoo.github.io/zooanimals/panda/" style="text-decoration:none" target="_blank">PANDA</a> reconstructs a gene regulatory network using TF PPI, TF DNA binding motif, and gene expression samples. <a href="https://netzoo.github.io/zooanimals/lioness/" style="text-decoration:none" target="_blank">LIONESS</a> reconstructs sample-specific <a href="https://netzoo.github.io/zooanimals/panda/" style="text-decoration:none" target="_blank">PANDA</a> networks for each gene expression sample. 
+    <p class="card-text"><a href="https://netzoo.github.io/zooanimals/panda/panda/" style="text-decoration:none" target="_blank">PANDA</a> reconstructs a gene regulatory network using TF PPI, TF DNA binding motif, and gene expression samples. <a href="https://netzoo.github.io/zooanimals/ss/lioness/" style="text-decoration:none" target="_blank">LIONESS</a> reconstructs sample-specific <a href="https://netzoo.github.io/zooanimals/panda/panda/" style="text-decoration:none" target="_blank">PANDA</a> networks for each gene expression sample. 
 			    To download sample-specific TF and gene targeting profiles i.e., the TF weighted outdegrees and gene weighted indgrees within the regulatory network, please refer to <a href='#carddrug' style="text-decoration:none">the phenotypic information</a> section. You can also select the networks by
                             variables such as cell line, drug dose, and sampling time point or download all samples in a single file.</p>
         <table data-step="6" data-intro="This table contains additional information about the inference method."  id="drugstable" class="table table-hover" style="width: 100%">
@@ -140,7 +140,14 @@
                       title="Data sources"
                       data-bs-content="Directly download the PPI prior used for the generation of the network and check the link to the original PPI database and its version.">
                     </i></th>
-                    <th scope="col">Motif</th>
+                    <th scope="col">Motif<br><i class="far fa-question-circle"
+                      data-bs-toggle="popover"
+                      data-bs-trigger="hover"
+                      data-bs-animation="false"
+                      data-bs-placement="top"
+                      title="Data sources"
+                      data-bs-content="Directly download the regulation prior used for the generation of the network. The link leads to the database it was made from, and names its version.">
+                    </i></th>
                     <th scope="col">Expression</th>
                     <th scope="col">TFs</th>
                     <th scope="col">Genes</th>
@@ -151,7 +158,7 @@
                       data-bs-animation="false"
                       data-bs-placement="top"
                       title="Computation precision"
-                      data-bs-content="S=Single, D=Double">
+                      data-bs-content="The precision the tool was run with: S=Single, D=Double">
                     </i></th>
                     <th scope="col">Reference</th>
                   </tr>
@@ -161,17 +168,17 @@
 		    <tr>
 		    <th scope="row">{{ drug.number }}</th>
 		    <td><a href = "{{ drug.refs }}" class="text-decoration-none" target="_blank">{{ drug.drug }}</a></td>
-		    <td data-step="7" data-intro="The inference method is specified in this column." >{{ drug.tool }}</td>
+		    <td data-step="7" data-intro="The inference method is specified in this column." >{{ drug.tool|methods }}</td>
 		    <td data-step="8" data-intro="Here, the code and the specific code release is mentioned to enable reproducible network reconstruction." >{{ drug.netzoo }} <a href="https://github.com/netZoo/netZooM/releases" class="text-decoration-none" target="_blank">{{ drug.netzooRel }}</a>, <a href="https://github.com/QuackenbushLab/grand/blob/master/src/builddbDf/drugs/reproduceDrugNetwork.ipynb" class="text-decoration-none" target="_blank">Python notebook</a></td>
                     <td><div class="btn-group" role="group" aria-label="{% entrylabel drug %}"><a href="#carddrug" class="btn btn-outline-primary position-relative" role="button" data-step="11" data-intro="Additional phenotypic information about gene targeting and TF targeting scores can be accessed here." >gt/tt<span class="position-absolute top-0 start-0 translate-middle badge rounded-pill bg-primary"><i class="fas fa-download"></i></span></a>
                     <a href="https://github.com/QuackenbushLab/grand/blob/master/src/builddbDf/drugs/reproduceDrugNetwork.ipynb" title="{% filelabel drug 'script' 'https://github.com/QuackenbushLab/grand/blob/master/src/builddbDf/drugs/reproduceDrugNetwork.ipynb' %}" class="btn btn-outline-danger" role="button" target="_blank" data-step="9" data-intro="This notebook computes the network of a sample from the motif, PPI and expression files." >Code</a><a data-step="10" data-intro="The targeting scores can be visualized using this tab."  href="#carddrug" class="btn btn-outline-success" role="button">Vis</a></div></td>
-	            <td data-step="12" data-intro="All the input data to reconstruct the network is available for download as well." ><a href="{{ drug.ppi }}" title="{% filelabel drug 'ppi' %}"><i class="fas fa-download"></i></a> <a href="{{ drug.ppiLink }}" title="{% filelabel drug 'ppiLink' %}"><i class="fas fa-link"></i></a></td>
-                    <td><a href="{{ drug.motif }}" title="{% filelabel drug 'motif' %}"><i class="fas fa-download"></i></a></td>
+	            <td data-step="12" data-intro="All the input data to reconstruct the network is available for download as well." ><a href="{{ drug.ppi }}" title="{% filelabel drug 'ppi' %}"><i class="fas fa-download"></i></a> {% priorsource drug 'ppi' %}</td>
+                    <td><a href="{{ drug.motif }}" title="{% filelabel drug 'motif' %}"><i class="fas fa-download"></i></a> {% priorsource drug 'motif' %}</td>
                     <td><a href="{{ drug.expression }}" title="{% filelabel drug 'expression' %}"><i class="fas fa-download"></i></a> <a href="{{ drug.expLink}}" title="{% filelabel drug 'expLink' %}"><i class="fas fa-link"></i></a></td>
                     <td>{{ drug.tfs }}</td>
                     <td data-step="13" data-intro="The Connectivity Map project sequenced 1000 genes using the L1000 technology, however an additional set of genes were inferred using machine learning. This set can be accessed here." ><a href="/genes" class="text-decoration-none">{{ drug.genes }}</a></td>
                     <td data-step="15" data-intro="Clicking samples shows the individual experiments done using this small molecule (different doses and cell lines)." ><a href="#carddrug" class="text-decoration-none">{{ drug.samples }}</a> </td>
-                    <td data-step="14" data-intro="Since we had to build gene regulatory networks for large number of experiments (~170k), we used single precision computation to speedup the process." ><span class="badge rounded-pill bg-success">S</span></td>
+                    <td data-step="14" data-intro="Since we had to build gene regulatory networks for large number of experiments (~170k), we used single precision computation to speedup the process." >{% precision drug %}</td>
 		    <td><a href="#" data-bs-toggle="modal" data-bs-target="#publication" aria-label="Publication"><i class="fas fa-book"></i></a></td>
                     </tr>
 		 {% endfor %}
@@ -377,7 +384,7 @@
 
 {% block scripts %}
 <!-- Load tour components-->
-<script src="{% static 'js/tourenrich.js' %}"></script> 
+<script src="{% static 'js/tourenrich.js' %}?v=1"></script> 
 
 <script>
 

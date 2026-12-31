@@ -1,4 +1,4 @@
-<div class="modal fade" id="changelogModal" tabindex="-1" aria-labelledby="changelogModalLabel" aria-hidden="true">
+{% load entries %}<div class="modal fade" id="changelogModal" tabindex="-1" aria-labelledby="changelogModalLabel" aria-hidden="true">
   <div class="modal-dialog modal-dialog-scrollable">
     <div class="modal-content">
       <div class="modal-header">
@@ -7,21 +7,21 @@
       </div>
       <div class="modal-body">
         <ul class="list-unstyled changelog mb-0">
-          <li><a href="{{ GRAND_GITHUB_URL }}/releases/tag/1.9.0">v1.9.0</a> Lung and lung adenocarcinoma networks computed separately for men and for women: 3,425 sample networks from five data sets. The new <a href="/search/">Search</a> page finds networks across all tissues, cancers and cell lines. The API serves the phenotypic variables of the samples, and the pages fit phones and tablets</li>
+          <li><a href="{{ GRAND_GITHUB_URL }}/releases/tag/1.9.0">v1.9.0</a> Lung and lung adenocarcinoma networks computed separately for men and for women: 3,425 sample networks from five data sets. The new <a href="/search/">Search</a> page finds networks across all tissues, cancers and cell lines. The API serves the phenotypic variables of the samples and its documentation can be searched, the pages give the version of the PPI and motif databases of each network, and they fit phones and tablets</li>
           <li><a href="{{ GRAND_GITHUB_URL }}/releases/tag/1.8.6">v1.8.6</a> Code buttons open the code that computes each network, the contact form works again, the lymphoblastoid cell line page lists its own input files, and fixes to the cancer, cell line, and network pages</li>
-          <li><a href="{{ GRAND_GITHUB_URL }}/releases/tag/1.8.5">v1.8.5</a> New version of the CCLE map and of the DRAGON miRNA network of cell lines. Errors were corrected in the files listed in the release notes</li>
+          <li><a href="{{ GRAND_GITHUB_URL }}/releases/tag/1.8.5">v1.8.5</a> New version of the CCLE map and of the {{ 'DRAGON'|methods }} miRNA network of cell lines. Errors were corrected in the files listed in the release notes</li>
           <li><a href="{{ GRAND_GITHUB_URL }}/releases/tag/1.8.4">v1.8.4</a> Fixed download and visualization links</li>
           <li><a href="{{ GRAND_GITHUB_URL }}/releases/tag/1.8.3">v1.8.3</a> TF lists accept the current symbol of a gene stored under an older name, and the gene set counter names both tools it counts</li>
           <li><a href="{{ GRAND_GITHUB_URL }}/releases/tag/1.8.2">v1.8.2</a> Faster CLUEreg queries, CLUEreg q-value now a false discovery rate over every compound searched, corrected TF lists and gene set size in the enrichment analysis, and gene and TF names matched to the databases</li>
           <li><a href="{{ GRAND_GITHUB_URL }}/releases/tag/1.8.1">v1.8.1</a> Update to CLUEreg p-value computation</li>
           <li><a href="{{ GRAND_GITHUB_URL }}/releases/tag/1.8.0">v1.8.0</a> Data migration complete, website refresh, GTEx phenotype downloads</li>
           <li><a href="{{ GRAND_GITHUB_URL }}/releases/tag/1.7.0">v1.7.0</a> tcga-data-nf networks</li>
-          <li><a href="{{ GRAND_GITHUB_URL }}/releases/tag/1.6.0">v1.6.0</a> BONOBO networks</li>
-          <li><a href="{{ GRAND_GITHUB_URL }}/releases/tag/1.5.0">v1.5.0</a> EGRET networks</li>
+          <li><a href="{{ GRAND_GITHUB_URL }}/releases/tag/1.6.0">v1.6.0</a> {{ 'BONOBO'|methods }} networks</li>
+          <li><a href="{{ GRAND_GITHUB_URL }}/releases/tag/1.5.0">v1.5.0</a> {{ 'EGRET'|methods }} networks</li>
           <li><a href="{{ GRAND_GITHUB_URL }}/releases/tag/1.4.0">v1.4.0</a> CCLE multi-omic map</li>
           <li><a href="{{ GRAND_GITHUB_URL }}/releases/tag/1.3.1">v1.3.1</a> Guided tours</li>
           <li><a href="{{ GRAND_GITHUB_URL }}/releases/tag/1.3">v1.3</a> Network comparison</li>
-          <li><a href="{{ GRAND_GITHUB_URL }}/releases/tag/1.2.2">v1.2.2</a> DRAGON miRNA network</li>
+          <li><a href="{{ GRAND_GITHUB_URL }}/releases/tag/1.2.2">v1.2.2</a> {{ 'DRAGON'|methods }} miRNA network</li>
           <li><a href="{{ GRAND_GITHUB_URL }}/releases/tag/1.2.1">v1.2.1</a> Gene targeting table</li>
           <li><a href="{{ GRAND_GITHUB_URL }}/releases/tag/1.2">v1.2</a> User upload network</li>
           <li><a href="{{ GRAND_GITHUB_URL }}/releases/tag/1.1">v1.1</a> Cell line networks</li>

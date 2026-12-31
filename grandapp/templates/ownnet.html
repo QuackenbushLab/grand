@@ -653,7 +653,7 @@ First upload the file in the first tab. Then, in the second tab, please click on
 <script src="https://cdn.datatables.net/buttons/1.5.6/js/buttons.print.min.js"></script>
 
 <!-- Load tour components-->
-<script src="{% static 'js/tourenrich.js' %}"></script> 
+<script src="{% static 'js/tourenrich.js' %}?v=1"></script> 
 
 <script type="text/javascript">
   // Show the tab the request came from: the network after "2. Visualize Network", the scores after "3. Compute targeting".
@@ -759,7 +759,7 @@ First upload the file in the first tab. Then, in the second tab, please click on
 var tftarscore = JSON.parse("{{tftarscore|escapejs}}");  
 var genetarscore = JSON.parse("{{genetarscore|escapejs}}"); 
 </script>
-<script src="{% static 'js/bartar.js' %}"></script>
+<script src="{% static 'js/bartar.js' %}?v=1"></script>
 
 <script>
   $(document).ready(function() {

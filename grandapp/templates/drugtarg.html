@@ -560,7 +560,7 @@ Please click on the submit button after selecting the parameters to retrieve the
 <script src="https://cdn.datatables.net/buttons/1.5.6/js/buttons.print.min.js"></script>
 
 <!-- Load tour components-->
-<script src="{% static 'js/tourenrich.js' %}"></script> 
+<script src="{% static 'js/tourenrich.js' %}?v=1"></script> 
 
 <script>
   var slug="{{ slug }}";
@@ -626,7 +626,7 @@ Please click on the submit button after selecting the parameters to retrieve the
 var tftarscore = JSON.parse("{{tftarscore|escapejs}}");  
 var genetarscore = JSON.parse("{{genetarscore|escapejs}}"); 
 </script>
-<script src="{% static 'js/bartar.js' %}"></script>
+<script src="{% static 'js/bartar.js' %}?v=1"></script>
 
 </script> 
 

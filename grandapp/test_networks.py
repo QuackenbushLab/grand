@@ -36,6 +36,9 @@ SAMPLES = {
         dict(depmap='ACH-000019', stripcellname='MCF7', sex='Female', age='69', race='caucasian', disease='Breast Cancer', size='359.0 MB'),
         dict(depmap='ACH-000020', stripcellname='XYZ', sex='-', disease='Colon/Colorectal Cancer', size='359.0 MB')],
 }
+# Two persons of 1000 Genomes with an EGRET network each, which is that of a genotype
+PERSONS = [dict(sample='NA18486', net='lcl', sex='male', reflink='EGRET_LCL_', size1='127 MB'),
+           dict(sample='NA18502', net='lcl', sex='female', reflink='EGRET_LCL_', size1='127 MB')]
 
 
 def entry(model, **values):
@@ -121,6 +124,34 @@ class TheList(FewNetworks):
         networks.everything.cache_clear()
         with mock.patch.object(networks, 'entries', lambda: [one for one in entries() if one.code != 'LUAD']), self.assertRaisesMessage(LookupError, 'tcga'):
             networks.everything()
+
+
+class Genotypes(FewNetworks):
+    """The networks of EGRET: one for each person, or the one of a cell line, which has no table of samples."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        lines = [entry(models.Celllanding, cancer='LCL', cancerref='lcl', tool='EGRET', dataset='Banovich et al.', reg='TF', network='#cardtissueegret'),
+                 entry(models.Celllanding, cancer='K562', cancerref='k562', tool='EGRET', dataset='GTEx', reg='TF', network=BUCKET + 'data/EGRET_K562.csv')]
+        for patch in (mock.patch.dict(SAMPLES, {'1000genomes': PERSONS}), mock.patch.object(networks, 'entries', lambda: entries() + lines)):
+            patch.start()
+            cls.addClassCleanup(patch.stop)
+        networks.everything.cache_clear()
+        networks.types.cache_clear()
+
+    def test_they_are_a_kind_of_their_own(self):
+        self.assertEqual(self.found('kind=genotype-specific'), ['K562', 'NA18486', 'NA18502'])
+        self.assertEqual(self.found('kind=genotype-specific&sex=female&type=LCL'.replace('LCL', networks.CELLS['lcl'].replace(' ', '+'))), ['NA18502'])
+        self.assertFalse(set(self.found('kind=single-sample') + self.found('kind=aggregate')) & {'K562', 'NA18486', 'NA18502'})
+
+    def test_the_network_of_a_cell_line_is_not_said_to_be_of_many_samples(self):
+        line = next(network for network in networks.everything() if network.sample == 'K562')
+        self.assertEqual((line.kind, line.samples, line.network), ('genotype-specific', None, BUCKET + 'data/EGRET_K562.csv'))
+
+    def test_the_numbers_beside_the_filter(self):
+        search = networks.Search(QueryDict(''))
+        self.assertEqual(search.counts('kind'), {'single-sample': 9, 'genotype-specific': 3, 'aggregate': 3})
 
 
 class TheTables(SimpleTestCase):

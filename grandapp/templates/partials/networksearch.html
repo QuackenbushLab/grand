@@ -1,4 +1,4 @@
-{% load humanize %}{% comment %}
+{% load humanize entries %}{% comment %}
 What changes with a search: the filters with their numbers, and the results. js/networksearch.js puts it into the form of
 search.html anew at every change; without the script, the form works with its button.
 {% endcomment %}
@@ -109,7 +109,7 @@ for (address in head(networks$network, 3))      # the first 3{% if count > 3 %};
             <td>{{ network.sex|default:"" }}</td>
             <td class="text-nowrap">{{ network.age|default_if_none:"" }}</td>
             <td>{{ network.source }}</td>
-            <td>{{ network.tool }}{% if network.regulators == 'miRNA' %}, miRNA{% endif %} <span class="text-muted text-nowrap">{{ network.software }}</span>{% if network.note %}<br><span class="text-muted">{{ network.note }}</span>{% endif %}</td>
+            <td>{{ network.tool|methods }}{% if network.regulators == 'miRNA' %}, miRNA{% endif %} <span class="text-muted text-nowrap">{{ network.software }}</span>{% if network.note %}<br><span class="text-muted">{{ network.note }}</span>{% endif %}</td>
             <td><a class="text-decoration-none" href="{{ network.doi }}" target="_blank" rel="noopener">{{ network.publication }}</a></td>
             <td><a class="btn btn-outline-primary btn-sm text-nowrap" href="{{ network.network }}" title="Download the network of {{ network.sample|default:network.type }}"><i class="fas fa-download" aria-hidden="true"></i> {% if network.size_mb %}{{ network.size_mb|floatformat:0 }} MB{% else %}File{% endif %}</a></td>
           </tr>
