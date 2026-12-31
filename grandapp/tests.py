@@ -31,7 +31,7 @@ from django.test import RequestFactory, SimpleTestCase, override_settings
 from django.template import Context, Template, loader
 from django.urls import resolve, reverse
 
-from . import api_views, compounds, filelabels, genenames, identifiers, models, netcache, phenotypes, serializers, tables, targeting, uploads, views
+from . import api_views, compounds, filelabels, genenames, identifiers, models, netcache, neighbourhood, phenotypes, serializers, tables, targeting, uploads, views
 
 
 class RequestParsing(SimpleTestCase):
@@ -2171,3 +2171,117 @@ def _frame(shift=0.0):
     tfs = targeting.named('gtex', 'tf')[0][:40]
     values = np.linspace(0.1, 1.0, len(tfs) * len(genes)).reshape(len(tfs), len(genes)) + shift
     return pd.DataFrame(values, index=tfs, columns=genes)
+
+
+class Neighbourhood(SimpleTestCase):
+    """The part of a network around the names a visitor entered (neighbourhood.py)."""
+
+    def network(self):
+        # four regulators over six genes; the weights make each regulator prefer a different pair
+        weights = np.array([[9., 8., 1., 1., 1., 1.],
+                            [1., 1., 9., 8., 1., 1.],
+                            [1., 1., 1., 1., 9., 8.],
+                            [7., 1., 1., 1., 1., 1.]])
+        return pd.DataFrame(weights, index=['TF1', 'TF2', 'TF3', 'TF4'],
+                            columns=['G1', 'G2', 'G3', 'G4', 'G5', 'G6'])
+
+    def test_a_radius_of_one_keeps_the_gene_its_regulators_and_their_genes(self):
+        small, genes, regulators = neighbourhood.around(self.network(), genes=['G1'], radius=1, edges=2)
+        self.assertEqual(sorted(small.index), ['TF1', 'TF4'])       # the two that target G1 most
+        self.assertEqual(sorted(small.columns), ['G1', 'G2'])       # and the genes those two prefer
+        self.assertEqual((genes, regulators), (2, 2))
+
+    def test_a_second_step_reaches_further(self):
+        small, genes, _ = neighbourhood.around(self.network(), genes=['G1'], radius=2, edges=2)
+        self.assertGreater(genes, 2)
+
+    def test_a_regulator_is_a_starting_point_too(self):
+        small, genes, regulators = neighbourhood.around(self.network(), regulators=['TF2'], radius=1, edges=2)
+        self.assertEqual(list(small.index), ['TF2'])
+        self.assertEqual(sorted(small.columns), ['G3', 'G4'])
+
+    def test_a_name_the_network_does_not_have_is_left_out(self):
+        small, genes, regulators = neighbourhood.around(self.network(), genes=['G1', 'NOTAGENE'], radius=1, edges=2)
+        self.assertEqual(genes, 2)
+
+    def test_with_no_name_in_the_network_it_is_returned_whole(self):
+        network = self.network()
+        small, genes, regulators = neighbourhood.around(network, genes=['NOTAGENE'], radius=1)
+        self.assertIs(small, network)
+        self.assertEqual((genes, regulators), (0, 0))
+
+    def test_the_sets_stop_growing_at_the_caps(self):
+        many = pd.DataFrame(np.random.rand(120, 500),
+                            index=['TF%d' % i for i in range(120)],
+                            columns=['G%d' % i for i in range(500)])
+        small, genes, regulators = neighbourhood.around(many, genes=['G1'], radius=3, edges=20)
+        self.assertLessEqual(genes, neighbourhood.MOST_GENES)
+        self.assertLessEqual(regulators, neighbourhood.MOST_REGULATORS)
+
+    def test_the_radius_entered_is_read_as_a_small_whole_number(self):
+        self.assertEqual(neighbourhood.asked('2'), 2)
+        self.assertEqual(neighbourhood.asked(''), 0)          # nothing typed
+        self.assertEqual(neighbourhood.asked(None), 0)
+        self.assertEqual(neighbourhood.asked('-4'), 0)        # never below zero
+        self.assertEqual(neighbourhood.asked('9'), 3)         # nor above the most the form allows
+        self.assertEqual(neighbourhood.asked('two'), 0)
+
+    def test_the_network_view_keeps_a_radius_of_zero_as_it_was(self):
+        network = self.network()
+        small, found, nasked, nfound = views.selectgenes(network, 'by gene', 'G1', '', '', '', radius=0)
+        self.assertEqual(list(small.columns), ['G1'])                  # the gene with every regulator
+        self.assertEqual(list(small.index), list(network.index))
+        self.assertEqual((found, nasked, nfound), ('found', 1, 1))
+
+    def bigger(self):
+        # ten regulators over twenty genes, where the first five regulators hold the first five genes
+        weights = np.ones((10, 20))
+        weights[:5, :5] = 9.0
+        return pd.DataFrame(weights, index=['TF%d' % i for i in range(10)],
+                            columns=['G%d' % i for i in range(20)])
+
+    def test_the_network_view_grows_the_selection_with_a_radius(self):
+        small, found, nasked, nfound = views.selectgenes(self.bigger(), 'by gene', 'G0', '', '', '', radius=1)
+        self.assertEqual(sorted(small.index), ['TF0', 'TF1', 'TF2', 'TF3', 'TF4'])
+        self.assertEqual(sorted(small.columns), ['G0', 'G1', 'G2', 'G3', 'G4'])
+        self.assertEqual(nfound, 1)                                    # one name was entered and found
+
+    def test_the_network_view_grows_around_a_regulator_too(self):
+        small, found, nasked, nfound = views.selectgenes(self.bigger(), 'by tf', '', 'TF0', '', '', radius=1)
+        self.assertEqual(list(small.index), ['TF0'])
+        self.assertEqual(sorted(small.columns), ['G0', 'G1', 'G2', 'G3', 'G4'])
+
+
+class RegulatorsOfATargetingTable(SimpleTestCase):
+    """The targeting tab now selects regulators as well as genes."""
+
+    def table(self):
+        return pd.DataFrame({'TF': ['TF1', 'TF2', 'TF3'], 'tar': [3.0, 2.0, 1.0]})
+
+    def test_nothing_selected_leaves_the_table_whole(self):
+        table, found, nasked, nfound = views.selecttfstar(self.table(), 'nosel', 'TF1')
+        self.assertEqual(len(table), 3)
+        self.assertEqual((found, nasked, nfound), ('', 0, 0))
+
+    def test_the_regulators_entered_are_kept(self):
+        table, found, nasked, nfound = views.selecttfstar(self.table(), 'by tf', 'TF1\nTF3\n')
+        self.assertEqual(list(table['TF']), ['TF1', 'TF3'])
+        self.assertEqual((found, nasked, nfound), ('found', 2, 2))
+
+    def test_a_name_the_network_does_not_have_is_counted_but_not_kept(self):
+        table, found, nasked, nfound = views.selecttfstar(self.table(), 'by tf', 'TF1\nNOTATF')
+        self.assertEqual(list(table['TF']), ['TF1'])
+        self.assertEqual((found, nasked, nfound), ('found', 2, 1))
+
+    def test_with_none_of_them_found_the_table_stays_whole(self):
+        table, found, nasked, nfound = views.selecttfstar(self.table(), 'by tf', 'NOTATF')
+        self.assertEqual(len(table), 3)
+        self.assertEqual((found, nasked, nfound), ('not found', 1, 0))
+
+    def test_the_targeting_view_passes_the_regulators_on(self):
+        network = pd.DataFrame(np.array([[2., 1.], [4., 3.], [6., 5.]]),
+                               index=['TF1', 'TF2', 'TF3'], columns=['G1', 'G2'])
+        table, found, nasked, nfound = views.computetargeting(network, False, 'Largest', 10, 'tf', 'nosel',
+                                                              '', '', '', tfsel='by tf', tfform='TF2')
+        self.assertEqual(list(table.iloc[:, 0]), ['TF2'])
+        self.assertEqual((found, nasked, nfound), ('found', 1, 1))

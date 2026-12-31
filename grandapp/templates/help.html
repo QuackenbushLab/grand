@@ -249,6 +249,18 @@
     <img class="img-fluid" src="https://granddb.s3.us-east-2.amazonaws.com/gifs/targeting.gif" width="500" height="250">
     </div>
   </div>
+    <h4 class="text-primary" id="selection">Selecting part of a network</h4>
+    <p align="justify">The network view draws the heaviest edges of a network, which on a whole tissue network are rarely
+    the ones you came for. Genes can be selected by name, by GO biological process or by GWAS trait, TFs by name, and the
+    box under them sets how far around those names the drawing reaches. Every TF-gene pair has a weight in these networks,
+    so a step follows the five strongest edges of a node: at 0 steps the view shows the names entered with their strongest
+    edges, which is what it has always done; at 1 step it adds the genes that share a strongest regulator with them; at 2
+    steps the regulators of those genes. At most 300 genes and 100 TFs are kept, and the number of edges still decides how
+    many of the edges between them are drawn.</p>
+    <p align="justify">The targeting view ranks genes and TFs separately, so each has its own selection: the gene list, the
+    GO term or the GWAS trait applies to the gene bars, and the TF list under the TF slider applies to the TF bars. TF names
+    are matched as they are typed, as the network view matches them, because a miRNA name is not something gene lookup
+    knows. The banner at the top of the page says how many of the names entered are in the network.</p>
     <h4 class="text-primary" id="targeting">Targeting differences</h4>
     <p align="justify">The bars of the targeting view rank the genes and the TFs of one network. The volcano plot under them
     compares that network with the networks that were built the same way: the 38 aggregate GTEx tissue networks, the 26
@@ -271,6 +283,23 @@
     <br><br>
 
     <p><h3 id="wiki" class="text-primary">5. Wiki</h3>
+    <h4 id="intro">Genes, TFs and networks</h4>
+    <p align="justify">A gene is a stretch of DNA that is copied into RNA, and the amount of that RNA in a sample is what
+    the expression data behind these networks measure. A transcription factor, or TF, is itself a gene, but its protein
+    binds DNA near other genes and raises or lowers how much they are expressed, so one TF acts on hundreds of genes at
+    once. A microRNA is a short RNA that lowers expression by binding the RNA of its target genes; it takes the place of
+    the TF in the networks built with PUMA and DRAGON.</p>
+    <p align="justify">A gene regulatory network here is bipartite: TFs (or miRNAs) on one side, genes on the other, and
+    every TF-gene pair carries a weight that says how strongly the method believes that TF regulates that gene in the
+    tissue, cancer, cell line or sample of the page. The weight is a score and not a yes or no, so the edges of one network
+    are read against each other rather than against another network's. PANDA and the methods built on it start from a motif
+    network, which says where a TF could bind, from expression, which says which genes move together, and from a PPI
+    network, which says which TFs work together, and they return a weight for every pair, including pairs that no motif
+    proposed.</p>
+    <p align="justify">Targeting sums those weights at a node: the weighted indegree for a gene, the sum of the edges that
+    reach it, and the weighted outdegree for a TF, the sum of the edges leaving it. A gene whose targeting is high in one
+    tissue and low in another is regulated differently in the two, which is what the targeting view and its volcano plot
+    are for. Gene/TF/miRNA targeting below gives the definition and the paper it comes from.</p>
     <h4>{{ 'PANDA'|methods }}</h4>
     PANDA is a method that allows the inference of a TF to gene bipartite gene regulatory network by integrating three data sources: 1) gene coexpression, 2) TF PPI network, and 3) TF motif network. Details and examples can be found <a href="https://netzoo.github.io/zooanimals/panda/panda/" class="text-decoration-none" target="_blank">here</a>.
     PANDA was compared to <a href='https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0064832' class="text-decoration-none" target="_blank">four other inference methods</a> using ChIP-ChIP data in yeast in three conditions: TF knockout (KO), cell cycle (CC), and stress response (SR).
