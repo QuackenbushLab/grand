@@ -8,6 +8,7 @@ _NAV_SECTIONS = {
     '': 'home',
     'drugs': 'networks', 'cancers': 'networks', 'tissues': 'networks',
     'cell': 'networks', 'networks': 'networks',
+    'search': 'search',
     'cluereg': 'analysis', 'disease': 'analysis', 'drugresult': 'analysis',
     'diseaseresult': 'analysis', 'ownnet': 'analysis', 'ownnetar': 'analysis',
     'upload': 'analysis', 'netcomp': 'analysis', 'cclemap': 'analysis',

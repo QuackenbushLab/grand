@@ -1,0 +1,4 @@
+{% load humanize %}<a class="bar" href="?{{ bar.query }}" rel="nofollow" data-search data-bs-toggle="tooltip" title="{{ bar.value }}: {{ bar.female|intcomma }} female, {{ bar.male|intcomma }} male{% if bar.other %}, {{ bar.other|intcomma }} both or not known{% endif %}">
+  <span class="bar-name">{{ bar.value }}</span>
+  <span class="bar-track"><span class="bar-length" style="--share: {{ bar.width|stringformat:".2f" }}">{% if bar.female %}<span class="bar-female" style="flex-grow: {{ bar.female }}"></span>{% endif %}{% if bar.male %}<span class="bar-male" style="flex-grow: {{ bar.male }}"></span>{% endif %}{% if bar.other %}<span class="bar-other" style="flex-grow: {{ bar.other }}"></span>{% endif %}</span><span class="bar-total">{{ bar.total|intcomma }}</span></span>
+</a>

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Search networks | GRAND{% endblock %}
+{% comment %} One page for the search engines, not one for each combination of filters {% endcomment %}
+{% block extra_head %}{% if query %}<meta name="robots" content="noindex, nofollow">{% endif %}{% endblock %}
+
+{% block content %}
+<div class="col-12 offset-md-1 col-md-10 px-3 px-md-0 mt-4 mt-md-5 mb-5">
+  <h1 class="h3 mb-1">Search</h1>
+  <p class="text-muted mb-4">Find networks across all tissues, cancers and cell lines, by sex, age and other attributes of the samples.</p>
+  <form id="networksearch" action="{% url 'search' %}" method="get" autocomplete="off">
+    {% include "partials/networksearch.html" %}
+  </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'js/networksearch.js' %}?v=1"></script>
+{% endblock %}
