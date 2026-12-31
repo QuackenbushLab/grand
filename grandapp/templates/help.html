@@ -283,23 +283,14 @@
     <br><br>
 
     <p><h3 id="wiki" class="text-primary">5. Wiki</h3>
-    <h4 id="intro">Genes, TFs and networks</h4>
-    <p align="justify">A gene is a stretch of DNA that is copied into RNA, and the amount of that RNA in a sample is what
-    the expression data behind these networks measure. A transcription factor, or TF, is itself a gene, but its protein
-    binds DNA near other genes and raises or lowers how much they are expressed, so one TF acts on hundreds of genes at
-    once. A microRNA is a short RNA that lowers expression by binding the RNA of its target genes; it takes the place of
-    the TF in the networks built with PUMA and DRAGON.</p>
-    <p align="justify">A gene regulatory network here is bipartite: TFs (or miRNAs) on one side, genes on the other, and
-    every TF-gene pair carries a weight that says how strongly the method believes that TF regulates that gene in the
-    tissue, cancer, cell line or sample of the page. The weight is a score and not a yes or no, so the edges of one network
-    are read against each other rather than against another network's. PANDA and the methods built on it start from a motif
-    network, which says where a TF could bind, from expression, which says which genes move together, and from a PPI
-    network, which says which TFs work together, and they return a weight for every pair, including pairs that no motif
-    proposed.</p>
-    <p align="justify">Targeting sums those weights at a node: the weighted indegree for a gene, the sum of the edges that
-    reach it, and the weighted outdegree for a TF, the sum of the edges leaving it. A gene whose targeting is high in one
-    tissue and low in another is regulated differently in the two, which is what the targeting view and its volcano plot
-    are for. Gene/TF/miRNA targeting below gives the definition and the paper it comes from.</p>
+    <h4 id="intro">Gene regulatory networks</h4>
+    <p align="justify">Gene expression is the amount of RNA copied from a gene, and it is controlled by networks of
+    interacting factors in the cell, the most common of which are transcription factors (TFs) and microRNAs (miRNAs). A TF
+    is a protein that binds DNA near a gene and changes how much it is expressed; a miRNA is a short RNA that lowers the
+    expression of the genes it binds. GRAND models these interactions as bipartite networks between TFs (or miRNAs) and
+    their target genes, with a weight on each TF-gene pair that the method computes for a given tissue, cancer, cell line,
+    or sample. Targeting sums these weights at a node: the weighted outdegree for TFs and the weighted indegree for
+    genes.</p>
     <h4>{{ 'PANDA'|methods }}</h4>
     PANDA is a method that allows the inference of a TF to gene bipartite gene regulatory network by integrating three data sources: 1) gene coexpression, 2) TF PPI network, and 3) TF motif network. Details and examples can be found <a href="https://netzoo.github.io/zooanimals/panda/panda/" class="text-decoration-none" target="_blank">here</a>.
     PANDA was compared to <a href='https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0064832' class="text-decoration-none" target="_blank">four other inference methods</a> using ChIP-ChIP data in yeast in three conditions: TF knockout (KO), cell cycle (CC), and stress response (SR).
