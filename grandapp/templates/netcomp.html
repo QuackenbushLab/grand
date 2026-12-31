@@ -5,6 +5,18 @@
 
 {% block content %}
 {% include 'partials/problem.html' %}
+{% if tfseltar == 'by tf' %}
+<div class="container alert alert-warning alert-dismissible fade show" role="alert">
+  <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+  <p class="mb-1">
+    {% if tffound == 'found' %}
+      {{ regulator }}s found in this network: {{ ntfsfound }} of the {{ ntfsasked }} entered
+    {% else %}
+      {{ regulator }} list not found, showing the targeting of every {{ regulator }}
+    {% endif %}
+  </p>
+</div>
+{% endif %}
 {% if tfgeneseltar != 'nosel' %}
 <div class="container alert alert-warning alert-dismissible fade show" role="alert">
   <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close">
@@ -258,6 +270,17 @@ Please click on the submit button after selecting the parameters to retrieve the
                       {{ netform.tfform }}
                       <br>
                       <div style="float: left;">
+                        <small>within <a href="#"
+                          data-bs-toggle="popover"
+                          data-bs-animation="false"
+                          data-bs-placement="top"
+                          data-bs-html="true"
+                          data-bs-content="Steps around the gene or the {{ regulator }} selected above. Every pair has a weight in these networks, so a step follows the five strongest edges of a node: 0 shows the names entered with their strongest edges, 1 adds the genes that share a strongest {{ regulator }} with them, 2 the {{ regulator }}s of those genes. At most 300 genes and 100 {{ regulator }}s are kept.">
+                        steps</a></small>
+                        {{ netform.radius }}
+                      </div>
+                      <br>
+                      <div style="float: left;">
                         {{ netform.tfgenesel.3 }} <small data-step="13" data-intro="Nodes belonging to specific pathways can be selected by entering the GO biological process for a pathway of interest.">by <a href="#"
                           data-bs-toggle="popover"
                           data-bs-animation="false"
@@ -466,6 +489,25 @@ Please click on the submit button after selecting the parameters to retrieve the
                           {% for radio in tarform.topbottomtartf %}
                             <small>{{ radio }}</small>
                           {% endfor %}
+                        </div>
+                        <div class='row'>
+                          <div class='col-md-10 offset-md-2'>
+                            <div style="float: left;">
+                              {{ tarform.tfseltar.0 }} <small>No selection</small>
+                            </div>
+                            <br>
+                            <div style="float: left;">
+                              {{ tarform.tfseltar.1 }} <small>by <a href="#"
+                                data-bs-toggle="popover"
+                                data-bs-animation="false"
+                                data-bs-placement="top"
+                                data-bs-html="true"
+                                data-bs-content="Enter {{ regulator }} names as the network spells them, one in a new line. They are matched as typed.">
+                              {{ regulator }}</a></small>
+                            </div>
+                            <br>
+                            {{ tarform.tfformtar }}
+                          </div>
                         </div>
                         <div class='row'>
                           <div class='col-md-10 offset-md-2'>

@@ -72,6 +72,13 @@ class NetForm(forms.ModelForm):
         widget=forms.Textarea(attrs={'rows':3, 'cols':7}),
         label="tf"
     )
+    # How far around the genes or the regulators named the view reaches (neighbourhood.py).
+    radius = forms.IntegerField(
+        required=False,
+        widget=forms.NumberInput(attrs={'type':'number', 'min':'0', 'max':'3', 'step':'1', 'value':'0',
+                                        'style':'width:4rem', 'id':'myRadius'}),
+        label="radius"
+    )
     goform = forms.CharField(
         required=False,
         widget=forms.Textarea(attrs={'rows':1, 'cols':7}),
@@ -114,6 +121,14 @@ class TarForm(forms.ModelForm):
         required=False,
         widget=forms.Textarea(attrs={'rows':1, 'cols':7}),
         label="gwastar"
+    )
+    # The regulators of the targeting view are chosen on their own: the selection above applies to the
+    # genes, which are a table of their own.
+    tfseltar = forms.ChoiceField(choices=[('nosel',''),('by tf','')], widget=forms.RadioSelect)
+    tfformtar = forms.CharField(
+        required=False,
+        widget=forms.Textarea(attrs={'rows':3, 'cols':7}),
+        label="tftar"
     )
     class Meta:
         model = tarmod
@@ -186,6 +201,13 @@ class CompForm(forms.ModelForm):
         widget=forms.Textarea(attrs={'rows':3, 'cols':7}),
         label="tf"
     )
+    # How far around the genes or the regulators named the view reaches (neighbourhood.py).
+    radius = forms.IntegerField(
+        required=False,
+        widget=forms.NumberInput(attrs={'type':'number', 'min':'0', 'max':'3', 'step':'1', 'value':'0',
+                                        'style':'width:4rem', 'id':'myRadius'}),
+        label="radius"
+    )
     goform = forms.CharField(
         required=False,
         widget=forms.Textarea(attrs={'rows':1, 'cols':7}),
@@ -232,6 +254,14 @@ class DiffTarForm(forms.ModelForm):
         required=False,
         widget=forms.Textarea(attrs={'rows':1, 'cols':7}),
         label="gwastar"
+    )
+    # The regulators of the targeting view are chosen on their own: the selection above applies to the
+    # genes, which are a table of their own.
+    tfseltar = forms.ChoiceField(choices=[('nosel',''),('by tf','')], widget=forms.RadioSelect)
+    tfformtar = forms.CharField(
+        required=False,
+        widget=forms.Textarea(attrs={'rows':3, 'cols':7}),
+        label="tftar"
     )
     class Meta:
         model = difftarmod

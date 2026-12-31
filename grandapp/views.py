@@ -13,7 +13,7 @@ from .models import Gobpbygene, Gwascata, Gwascatabygene, Pandaac, Dragonac, Tis
 from .models import Enrichtfs, Enrichgenes, Otterac, Egret, Tissuesampleegret, Tissuesamplethy
 from django.core.mail import BadHeaderError
 from .forms import GeneForm, DiseaseForm, NetForm, BabelForm, TarForm, ClueForm, DocumentForm, CompForm, DiffTarForm
-from . import compounds, genenames, lungsets, netcache, networks, profiles, results, signatures, uploads, usage, identifiers, targeting
+from . import compounds, genenames, lungsets, netcache, neighbourhood, networks, profiles, results, signatures, uploads, usage, identifiers, targeting
 from django.conf import settings
 from django.db import transaction
 import csv
@@ -284,7 +284,7 @@ def _ownnetPage(slug, **shown):
     nodes, edges = _placeholderNetwork()
     tftarscore, genetarscore = _placeholderScores()
     page = {'netform': NetForm({'dt':'no','topbottom':'Largest','nedges':100,'tfgenesel':'nosel'}),
-            'tarform': TarForm({'topbottomtar':'Largest','nedgestar':100,'topbottomtartf':'Largest','nedgestartf':100,'tfgeneseltar':'nosel'}),
+            'tarform': TarForm({'topbottomtar':'Largest','nedgestar':100,'topbottomtartf':'Largest','nedgestartf':100,'tfgeneseltar':'nosel','tfseltar':'nosel'}),
             'clueform': ClueForm({'tfgeneselclue':'by gene'}), 'docform': DocumentForm(),
             'nodes': nodes, 'edges': edges, 'tftarscore': tftarscore, 'genetarscore': genetarscore,
             'slug': slug, 'document': uploads.find(slug), 'activetab': 'uptab', 'tfgeneseltar': 'nosel',
@@ -302,7 +302,7 @@ def _networkPage(slug, where, **shown):
     tftarscore, genetarscore = _placeholderScores(regulator)
     bysex = lungsets.ofPage(slug) or {}
     page = {'netform': NetForm({'dt':'no','topbottom':'Largest','nedges':100,'tfgenesel':'nosel'}),
-            'tarform': TarForm({'topbottomtar':'Largest','nedgestar':100,'topbottomtartf':'Largest','nedgestartf':100,'tfgeneseltar':'nosel'}),
+            'tarform': TarForm({'topbottomtar':'Largest','nedgestar':100,'topbottomtartf':'Largest','nedgestartf':100,'tfgeneseltar':'nosel','tfseltar':'nosel'}),
             'clueform': ClueForm({'tfgeneselclue':'by gene'}),
             'nodes': nodes, 'edges': edges, 'tftarscore': tftarscore, 'genetarscore': genetarscore,
             'slug': slug, 'regulator': regulator, 'regulatorplural': regulator + 's',
@@ -323,7 +323,7 @@ def _netcompPage(slug, **shown):
     nodes, edges = _placeholderNetwork()
     tftarscore, genetarscore = _placeholderScores()
     page = {'netform': CompForm({'dt':'no','topbottom':'Largest','nedges':100,'tfgenesel':'nosel'}),
-            'tarform': DiffTarForm({'topbottomtar':'Largest','nedgestar':100,'topbottomtartf':'Largest','nedgestartf':100,'tfgeneseltar':'nosel'}),
+            'tarform': DiffTarForm({'topbottomtar':'Largest','nedgestar':100,'topbottomtartf':'Largest','nedgestartf':100,'tfgeneseltar':'nosel','tfseltar':'nosel'}),
             'clueform': ClueForm({'tfgeneselclue':'by gene'}),
             'nodes': nodes, 'edges': edges, 'tftarscore': tftarscore, 'genetarscore': genetarscore,
             'slug': slug, 'activetab': '', 'tfgeneseltar': 'nosel',
@@ -847,7 +847,7 @@ def networksagg(request,slug):
             sizes = (df.sum(axis=1), df.sum(axis=0))
         elif dt=='dee':
             sizes = pageExpression(slug, df.index)
-        df,found,ngwas,ngenesfound=selectgenes(df,tfgenesel,geneform,tfform,goform,gwasform)
+        df,found,ngwas,ngenesfound=selectgenes(df,tfgenesel,geneform,tfform,goform,gwasform,radius=neighbourhood.asked(request.POST.get('radius')))
         motif = None
         if edgetargeting == 'on':
             motif_key = motifKey(slug, where)
@@ -889,7 +889,7 @@ def netcomp(request,slug):
         # compute differential network
         df = _comparedNetworks(comp1, comp2)
         sizes = (df.sum(axis=1), df.sum(axis=0)) if dt=='dtt' else None
-        df,found,ngwas,ngenesfound=selectgenes(df,tfgenesel,geneform,tfform,goform,gwasform)
+        df,found,ngwas,ngenesfound=selectgenes(df,tfgenesel,geneform,tfform,goform,gwasform,radius=neighbourhood.asked(request.POST.get('radius')))
         # The edges a motif supports are looked up for the edges drawn, not for every edge of the network.
         motif = motifEdges(COMPARISON_MOTIF) if edgetargeting == 'on' else None
         # miRNA networks
@@ -947,7 +947,7 @@ def ownnet(request,slug):
             page.update(problem=str(problem), activetab='uptab')
         else:
             sizes = (df.sum(axis=1), df.sum(axis=0)) if dt=='dtt' else None
-            df,found,ngwas,ngenesfound=selectgenes(df,tfgenesel,geneform,tfform,goform,gwasform)
+            df,found,ngwas,ngenesfound=selectgenes(df,tfgenesel,geneform,tfform,goform,gwasform,radius=neighbourhood.asked(request.POST.get('radius')))
             nodes, edges = _drawing(df, nedges, topbottom, absval, brd, dt, sizes=sizes)
             if nodes is None:
                 page['problem'] = NO_EDGES
@@ -999,9 +999,10 @@ def drugtarg(request,slug):
     activetab='tar'
     sendto = {}
     if request.method == 'GET':
-        form = TarForm({'topbottomtar':'Largest','nedgestar':100,'topbottomtartf':'Largest','nedgestartf':100,'tfgeneseltar':'nosel'})
+        form = TarForm({'topbottomtar':'Largest','nedgestar':100,'topbottomtartf':'Largest','nedgestartf':100,'tfgeneseltar':'nosel','tfseltar':'nosel'})
         clueform = ClueForm({'tfgeneselclue':'by gene'})
         tfgeneseltar,found, ngwas, ngenesfound='nosel','',0,0
+        tfseltar,tffound,ntfsasked,ntfsfound='nosel','',0,0
         object_keytf,ssagg,categorynet,regnetdisp,backpage,attr1,attr2,attr3,attr4,attr11,attr12,attr13,attr14,_,_=mapObjectkey(slug,how='tf')
         slug2=backpage[1]
         backpage=backpage[0]
@@ -1018,6 +1019,8 @@ def drugtarg(request,slug):
         geneformtar   = request.POST.get('geneformtar', False)
         goformtar     = request.POST.get('goformtar', False)
         gwasformtar   = request.POST.get('gwasformtar', False)
+        tfseltar      = request.POST.get('tfseltar', 'nosel')
+        tfformtar     = request.POST.get('tfformtar', '') or ''
         if form.is_valid():
             absvaltar      = request.POST.get('absvaltar', False)
             absvaltartf    = request.POST.get('absvaltartf', False)
@@ -1033,7 +1036,7 @@ def drugtarg(request,slug):
             object_keygene,ssaggss,categorynetss,regnetdispss,backpagess,attr1,attr2,attr3,attr4,attr11,attr12,attr13,attr14,_,_=mapObjectkey(slug,how='gene')
             dfgene=fetchNetwork(object_keygene, how='sig')
             genetarscore, found, ngwas, ngenesfound        = computetargeting(dfgene,absvaltar,topbottomtar,nedgestar,'gene',tfgeneseltar,geneformtar,goformtar,gwasformtar,modality='precompute')
-            tftarscore, foundslug, ngwasslug, ngenesfoundslug  = computetargeting(dftf,absvaltartf,topbottomtartf,nedgestartf,'tf',tfgeneseltar,geneformtar,goformtar,gwasformtar,modality='precompute')
+            tftarscore, tffound, ntfsasked, ntfsfound  = computetargeting(dftf,absvaltartf,topbottomtartf,nedgestartf,'tf',tfgeneseltar,geneformtar,goformtar,gwasformtar,modality='precompute',tfsel=tfseltar,tfform=tfformtar)
             _set_first_column_name(tftarscore, 'TF')
             _set_first_column_name(genetarscore, 'index')
             # what the enrichment and CLUEreg buttons send
@@ -1055,7 +1058,8 @@ def drugtarg(request,slug):
         dataset=''
     print('slug is')
     #slug=int(slug)
-    outputDict = {'cancerType': cancerType, 'dataset':dataset, 'tarform':form,'activetab':activetab, 'tftarscore':tftarscore, 'genetarscore':genetarscore, 'clueform':clueform, 'slug':slug, 'tfgeneseltar':tfgeneseltar, 'found':found, 'ngenesfound':ngenesfound, 'ngwas':ngwas, 'ssagg':ssagg, 'categorynet':categorynet,'regnetdisp':regnetdisp, 'backpage':backpage, 'slug2':slug2, 'attr1':attr1,'attr2':attr2,'attr3':attr3,'attr4':attr4,'attr11':attr11,'attr12':attr12,'attr13':attr13,'attr14':attr14, 'sendto':sendto}
+    outputDict = {'cancerType': cancerType, 'dataset':dataset, 'tarform':form,'activetab':activetab, 'tftarscore':tftarscore, 'genetarscore':genetarscore, 'clueform':clueform, 'slug':slug, 'tfgeneseltar':tfgeneseltar, 'found':found, 'ngenesfound':ngenesfound, 'ngwas':ngwas,
+                  'tfseltar':tfseltar, 'tffound':tffound, 'ntfsfound':ntfsfound, 'ntfsasked':ntfsasked, 'ssagg':ssagg, 'categorynet':categorynet,'regnetdisp':regnetdisp, 'backpage':backpage, 'slug2':slug2, 'attr1':attr1,'attr2':attr2,'attr3':attr3,'attr4':attr4,'attr11':attr11,'attr12':attr12,'attr13':attr13,'attr14':attr14, 'sendto':sendto}
     page='drugtarg.html'
     return render(request, page, outputDict)
 
@@ -1072,6 +1076,8 @@ def taragg(request,slug):
         geneformtar    = request.POST.get('geneformtar', False)
         goformtar      = request.POST.get('goformtar', False)
         gwasformtar    = request.POST.get('gwasformtar', False)
+        tfseltar       = request.POST.get('tfseltar', 'nosel')
+        tfformtar      = request.POST.get('tfformtar', '') or ''
         absvaltar      = request.POST.get('absvaltar', False)
         absvaltartf    = request.POST.get('absvaltartf', False)
         topbottomtar   = request.POST['topbottomtar']
@@ -1081,7 +1087,7 @@ def taragg(request,slug):
         # fetch network
         df = fetchNetwork(where[0], keep=True)
         genetarscore, found, ngwas, ngenesfound = computetargeting(df,absvaltar,topbottomtar,nedgestar,'gene',tfgeneseltar,geneformtar,goformtar,gwasformtar)
-        tftarscore, foundslug, ngwasslug, negensfoundslug    = computetargeting(df,absvaltartf,topbottomtartf,nedgestartf,'tf',tfgeneseltar,geneformtar,goformtar,gwasformtar)
+        tftarscore, foundslug, ngwasslug, negensfoundslug    = computetargeting(df,absvaltartf,topbottomtartf,nedgestartf,'tf',tfgeneseltar,geneformtar,goformtar,gwasformtar,tfsel=tfseltar,tfform=tfformtar)
         _set_first_column_name(tftarscore, 'TF')
         _set_first_column_name(genetarscore, 'index')
         # what the enrichment and CLUEreg buttons send
@@ -1090,7 +1096,8 @@ def taragg(request,slug):
         if len(genetarscore) and genetarscore['index'].iloc[0][0:4] == 'ENSG':
             genetarscore['index'] = geneSymbols(genetarscore['index'])
         page.update(tftarscore=tftarscore.to_json(orient='records'), genetarscore=genetarscore.to_json(orient='records'),
-                    tfgeneseltar=tfgeneseltar, found=found, ngenesfound=ngenesfound, ngwas=ngwas)
+                    tfgeneseltar=tfgeneseltar, found=found, ngenesfound=ngenesfound, ngwas=ngwas,
+                    tfseltar=tfseltar, tffound=foundslug, ntfsfound=negensfoundslug, ntfsasked=ngwasslug)
         page.update(volcanoes(df, where[0]))
     return render(request, 'networksagg.html', _networkPage(slug, where, **page))
 
@@ -1106,6 +1113,8 @@ def difftaragg(request,slug):
         geneformtar    = request.POST.get('geneformtar', False)
         goformtar      = request.POST.get('goformtar', False)
         gwasformtar    = request.POST.get('gwasformtar', False)
+        tfseltar       = request.POST.get('tfseltar', 'nosel')
+        tfformtar      = request.POST.get('tfformtar', '') or ''
         absvaltar      = request.POST.get('absvaltar', False)
         absvaltartf    = request.POST.get('absvaltartf', False)
         topbottomtar   = request.POST['topbottomtar']
@@ -1117,7 +1126,7 @@ def difftaragg(request,slug):
         # fetch network
         df, df1, key1, df2, key2 = _comparedNetworks(comp1, comp2, apart=True)
         genetarscore, found, ngwas, ngenesfound = computetargeting(df,absvaltar,topbottomtar,nedgestar,'gene',tfgeneseltar,geneformtar,goformtar,gwasformtar)
-        tftarscore, foundslug, ngwasslug, negensfoundslug    = computetargeting(df,absvaltartf,topbottomtartf,nedgestartf,'tf',tfgeneseltar,geneformtar,goformtar,gwasformtar)
+        tftarscore, foundslug, ngwasslug, negensfoundslug    = computetargeting(df,absvaltartf,topbottomtartf,nedgestartf,'tf',tfgeneseltar,geneformtar,goformtar,gwasformtar,tfsel=tfseltar,tfform=tfformtar)
         _set_first_column_name(tftarscore, 'TF')
         _set_first_column_name(genetarscore, 'index')
         # what the enrichment and CLUEreg buttons send
@@ -1126,7 +1135,8 @@ def difftaragg(request,slug):
         if len(genetarscore) and genetarscore['index'].iloc[0][0:4] == 'ENSG':
             genetarscore['index'] = geneSymbols(genetarscore['index'])
         page.update(tftarscore=tftarscore.to_json(orient='records'), genetarscore=genetarscore.to_json(orient='records'),
-                    tfgeneseltar=tfgeneseltar, found=found, ngenesfound=ngenesfound, ngwas=ngwas)
+                    tfgeneseltar=tfgeneseltar, found=found, ngenesfound=ngenesfound, ngwas=ngwas,
+                    tfseltar=tfseltar, tffound=foundslug, ntfsfound=negensfoundslug, ntfsasked=ngwasslug)
         page.update(volcanoes(df1, key1, other=(df2, key2)))
     return render(request, 'netcomp.html', _netcompPage(slug, **page))
 
@@ -1145,6 +1155,8 @@ def owntaragg(request,slug):
         geneformtar    = request.POST.get('geneformtar', False)
         goformtar      = request.POST.get('goformtar', False)
         gwasformtar    = request.POST.get('gwasformtar', False)
+        tfseltar       = request.POST.get('tfseltar', 'nosel')
+        tfformtar      = request.POST.get('tfformtar', '') or ''
         absvaltar      = request.POST.get('absvaltar', False)
         absvaltartf    = request.POST.get('absvaltartf', False)
         topbottomtar   = request.POST['topbottomtar']
@@ -1157,13 +1169,14 @@ def owntaragg(request,slug):
             page.update(problem=str(problem), activetab='uptab')
         else:
             genetarscore, found, ngwas, ngenesfound = computetargeting(df,absvaltar,topbottomtar,nedgestar,'gene',tfgeneseltar,geneformtar,goformtar,gwasformtar)
-            tftarscore, foundslug, ngwasslug, ngenesfoundslug  = computetargeting(df,absvaltartf,topbottomtartf,nedgestartf,'tf',tfgeneseltar,geneformtar,goformtar,gwasformtar)
+            tftarscore, foundslug, ngwasslug, ngenesfoundslug  = computetargeting(df,absvaltartf,topbottomtartf,nedgestartf,'tf',tfgeneseltar,geneformtar,goformtar,gwasformtar,tfsel=tfseltar,tfform=tfformtar)
             _set_first_column_name(tftarscore, 'TF')
             _set_first_column_name(genetarscore, 'index')
             # what the enrichment and CLUEreg buttons send
             page['sendto'] = _sendto(tftarscore, genetarscore)
             page.update(tftarscore=tftarscore.to_json(orient='records'), genetarscore=genetarscore.to_json(orient='records'),
-                        tfgeneseltar=tfgeneseltar, found=found, ngenesfound=ngenesfound, ngwas=ngwas)
+                        tfgeneseltar=tfgeneseltar, found=found, ngenesfound=ngenesfound, ngwas=ngwas,
+                    tfseltar=tfseltar, tffound=foundslug, ntfsfound=ngenesfoundslug, ntfsasked=ngwasslug)
     return render(request, 'ownnet.html', _ownnetPage(slug, **page))
 
 def drug(request):
@@ -2383,7 +2396,8 @@ def volcanoes(df, key, other=None):
     return page
 
 
-def computetargeting(df,absvaltartf,topbottomtartf,nedgestartf,how,tfgenesel,geneform,goform,gwasform,modality='compute'):
+def computetargeting(df,absvaltartf,topbottomtartf,nedgestartf,how,tfgenesel,geneform,goform,gwasform,modality='compute',
+                     tfsel='nosel',tfform=''):
     found,ngwas,ngenesfound='',0,0
     if modality == 'compute':
         if how=='gene':
@@ -2405,6 +2419,8 @@ def computetargeting(df,absvaltartf,topbottomtartf,nedgestartf,how,tfgenesel,gen
     tftarscore = tftarscore.reset_index()
     if how=='gene':
         tftarscore,found,ngwas,ngenesfound=selectgenestar(tftarscore,tfgenesel,geneform,goform,gwasform)
+    elif how=='tf':
+        tftarscore,found,ngwas,ngenesfound=selecttfstar(tftarscore,tfsel,tfform)
     if absvaltartf==False:
         if topbottomtartf=='Largest':
             tftarscore=tftarscore.iloc[0:nedgestartf]
@@ -2419,7 +2435,9 @@ def computetargeting(df,absvaltartf,topbottomtartf,nedgestartf,how,tfgenesel,gen
             tftarscore=tftarscore.iloc[-nedgestartf:]
     return tftarscore, found, ngwas, ngenesfound
 
-def selectgenes(df,tfgenesel,geneform,tfform,goform,gwasform):
+def selectgenes(df,tfgenesel,geneform,tfform,goform,gwasform,radius=0):
+    """The part of a network a visitor asked for: by gene, by regulator, by GO term or by GWAS trait,
+    and, for a gene or a regulator, the network within `radius` steps of it (neighbourhood.py)."""
     found,ngwas, ngenesfound='',0,0
     if tfgenesel=='by gene':
         geneform=[gene.strip() for gene in geneform.splitlines() if gene.strip()]
@@ -2438,7 +2456,10 @@ def selectgenes(df,tfgenesel,geneform,tfform,goform,gwasform):
         ngenesfound = intergenes.size
         if intergenes.size > 0:
             found='found'
-            df=df.loc[:,intergenes]
+            if radius > 0:
+                df,_,_ = neighbourhood.around(df,genes=intergenes,radius=radius)
+            else:
+                df=df.loc[:,intergenes]
     elif tfgenesel=='by tf':
         # Regulators are matched by the names typed, as they always were: they are not looked up
         # at mygene.info, which knows no miRNA names.
@@ -2448,7 +2469,10 @@ def selectgenes(df,tfgenesel,geneform,tfform,goform,gwasform):
         ngenesfound = intertfs.size
         if intertfs.size> 0:
             found='found'
-            df=df.loc[intertfs]
+            if radius > 0:
+                df,_,_ = neighbourhood.around(df,regulators=intertfs,radius=radius)
+            else:
+                df=df.loc[intertfs]
     elif tfgenesel=='by GO':
         goform=str.split(goform,'\r\n')
         try:
@@ -2612,6 +2636,21 @@ def selectgenestar(genetarscore,tfgenesel,geneform,goform,gwasform):
             print('no intersection')
             found='not found'
     return genetarscore, found, ngwas, ngenesfound
+
+def selecttfstar(tftarscore,tfsel,tfform):
+    """The rows of a targeting table of regulators that a visitor asked for by name.
+
+    Regulators are matched by the names typed, as in selectgenes: they are not looked up at
+    mygene.info, which knows no miRNA names."""
+    if tfsel!='by tf':
+        return tftarscore,'',0,0
+    wanted = [name.strip() for name in tfform.splitlines() if name.strip()]
+    nasked = len(wanted)
+    found = np.intersect1d(wanted,tftarscore.iloc[:,0])
+    if found.size==0:
+        return tftarscore,'not found',nasked,0
+    return tftarscore.loc[tftarscore.iloc[:,0].isin(found)],'found',nasked,found.size
+
 
 def mapObjectkey(slug,modality='network',how='',sex=''):
     """What a network id refers to: its S3 key, the page it belongs to and the sample's
