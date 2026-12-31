@@ -31,7 +31,7 @@ from django.test import RequestFactory, SimpleTestCase, override_settings
 from django.template import Context, Template, loader
 from django.urls import resolve, reverse
 
-from . import api_views, compounds, filelabels, genenames, identifiers, models, netcache, phenotypes, serializers, tables, uploads, views
+from . import api_views, compounds, filelabels, genenames, identifiers, models, netcache, phenotypes, serializers, tables, targeting, uploads, views
 
 
 class RequestParsing(SimpleTestCase):
@@ -2066,3 +2066,108 @@ class PubchemIds(SimpleTestCase):
             with open(os.path.join(os.path.dirname(__file__), 'templates', page)) as handle:
                 self.assertIn("/^\\d+$/.test(dd[12])", handle.read(), page)       # no link where there is no id
 
+
+
+class TargetingVolcano(SimpleTestCase):
+    """The plot that says how far a network's targeting sits from the networks like it."""
+
+    def test_the_reference_holds_the_five_families(self):
+        held = targeting.reference()
+        for family in targeting.FAMILIES:
+            self.assertIn('%s|networks' % family, held, family)
+            for side in ('gene', 'tf'):
+                names, total, squares, count = targeting.named(family, side)
+                self.assertEqual(len(names), len(total))
+                self.assertEqual(len(names), len(squares))
+                self.assertEqual(count, len(held['%s|networks' % family]))
+        self.assertEqual(len(held['gtex|networks']), 38)
+        self.assertEqual(len(held['tcga_2021|networks']), 26)
+        self.assertEqual(len(held['tcga_2024|networks']), 10)
+
+    def test_a_network_is_placed_by_the_file_it_was_read_from(self):
+        self.assertEqual(targeting.familyOf('tissues/networks/Lung.csv'), 'gtex')
+        self.assertEqual(targeting.familyOf('cancer/aggnets/networks/panda_LUAD.csv'), 'tcga_2021')
+        self.assertEqual(targeting.familyOf('tissues/networks/puma/Lung_miRanda_PUMA.csv'), 'puma_miranda')
+        self.assertIsNone(targeting.familyOf('cells/networks/ccle/ACH-000001.csv'))   # nothing like it
+        self.assertIsNone(targeting.familyOf('tissues/networks/lioness/GTEX-1117F.csv'))
+
+    def test_a_network_is_left_out_of_the_family_it_is_compared_with(self):
+        names, total, squares, count = targeting.named('gtex', 'gene')
+        held = names[:4]
+        mine = np.array([2.0, 0.0, -1.0, 0.5])
+        kept, difference, spread, freedom = targeting.deviations(held, mine, 'gtex', leaveOut=True)
+        self.assertEqual(freedom, count - 2)
+        others = (total[:4] - mine) / (count - 1)
+        self.assertTrue(np.allclose(difference, mine - others))
+        # and with the network counted in, the mean moves and the degrees of freedom with it
+        kept, inside, spread, freedom = targeting.deviations(held, mine, 'gtex', leaveOut=False)
+        self.assertEqual(freedom, count - 1)
+        self.assertFalse(np.allclose(difference, inside))
+
+    def test_names_the_family_does_not_hold_are_dropped(self):
+        names, total, squares, count = targeting.named('gtex', 'gene')
+        asked = np.array([names[0], 'NOTAGENE', names[1]])
+        kept, difference, spread, freedom = targeting.deviations(asked, np.array([1.0, 1.0, 1.0]), 'gtex')
+        self.assertEqual(kept.tolist(), [names[0], names[1]])
+
+    def test_the_correction_is_that_of_benjamini_and_hochberg(self):
+        pvalues = np.array([0.001, 0.008, 0.039, 0.041, 0.042, 0.06, 0.074, 0.205])
+        corrected = targeting.corrected(pvalues)
+        self.assertTrue(np.all(np.diff(corrected) >= 0))            # it keeps the order of the P-values
+        self.assertTrue(np.all(corrected >= pvalues))
+        self.assertAlmostEqual(corrected[0], 0.008)
+        self.assertAlmostEqual(corrected[-1], 0.205)
+
+    def test_the_plot_draws_at_most_six_thousand_points_and_counts_the_rest(self):
+        deviation = np.concatenate([np.linspace(-6, 6, 25000), np.array([40.0])])
+        drawn, every = targeting.thinned(deviation, 6000)
+        self.assertLessEqual(len(drawn), 6000)
+        self.assertEqual(drawn[0], len(deviation) - 1)              # the one that deviates most is drawn
+        self.assertGreater(every, 1)
+        few, every = targeting.thinned(np.array([1.0, -2.0]), 6000)
+        self.assertEqual(sorted(few.tolist()), [0, 1])
+        self.assertEqual(every, 1)
+
+    def test_a_network_of_no_family_gets_no_plot(self):
+        names = np.array(['A', 'B', 'C'])
+        self.assertIsNone(targeting.plot(names, np.array([1.0, 2.0, 3.0]), 'cells/networks/ccle/ACH-000001.csv'))
+        self.assertIsNone(targeting.plot(np.array([]), np.array([]), 'tissues/networks/Lung.csv'))
+
+    def test_the_page_of_such_a_network_says_so_instead(self):
+        self.assertIn('no set of networks like it', views.NO_VOLCANO)
+        self.assertIn('novolcano', views.volcanoes(_frame(), 'cells/networks/ccle/ACH-000001.csv'))
+
+    def test_what_the_canvas_is_given(self):
+        found = views.volcanoes(_frame(), 'tissues/networks/Lung.csv')
+        for side in ('gene', 'tf'):
+            plot = found['%svolcano' % side]
+            self.assertEqual(len(plot['x']), len(plot['y']))
+            self.assertEqual(len(plot['x']), len(plot['name']))
+            self.assertEqual(plot['family'], 'the 38 aggregate GTEx tissue networks')
+            self.assertEqual(plot['about'], 'than in the 38 aggregate GTEx tissue networks')
+            self.assertTrue(all(value >= 0 for value in plot['y']))
+            self.assertEqual(json.loads(found['%svolcanojson' % side])['tested'], plot['tested'])
+        self.assertEqual(found['volcanohalf'], views.VOLCANO_POINTS // 2)
+
+    def test_the_comparison_tab_subtracts_two_networks(self):
+        found = views.volcanoes(_frame(), 'tissues/networks/Lung.csv',
+                                other=(_frame(shift=0.5), 'cancer/aggnets/networks/panda_LUAD.csv'))
+        self.assertEqual(found['genevolcano']['about'],
+                         'between the two networks, each of them against the networks of its own kind')
+        self.assertEqual(found['tfvolcano']['family'], 'the 26 aggregate TCGA cancer networks of 2021')
+
+    def test_both_pages_draw_it(self):
+        for page in ('networksagg.html', 'netcomp.html'):
+            with open(os.path.join(os.path.dirname(__file__), 'templates', page)) as handle:
+                shown = handle.read()
+            self.assertIn("js/volcano.js", shown, page)
+            self.assertIn('which=\'genevolcano\'', shown, page)
+            self.assertIn('which=\'tfvolcano\'', shown, page)
+
+
+def _frame(shift=0.0):
+    """A small network of real names, for the tests above: the first genes and TFs of the GTEx family."""
+    genes = targeting.named('gtex', 'gene')[0][:300]
+    tfs = targeting.named('gtex', 'tf')[0][:40]
+    values = np.linspace(0.1, 1.0, len(tfs) * len(genes)).reshape(len(tfs), len(genes)) + shift
+    return pd.DataFrame(values, index=tfs, columns=genes)

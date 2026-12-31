@@ -13,7 +13,7 @@ from .models import Gobpbygene, Gwascata, Gwascatabygene, Pandaac, Dragonac, Tis
 from .models import Enrichtfs, Enrichgenes, Otterac, Egret, Tissuesampleegret, Tissuesamplethy
 from django.core.mail import BadHeaderError
 from .forms import GeneForm, DiseaseForm, NetForm, BabelForm, TarForm, ClueForm, DocumentForm, CompForm, DiffTarForm
-from . import genenames, lungsets, netcache, networks, results, uploads, usage, identifiers
+from . import genenames, lungsets, netcache, networks, results, uploads, usage, identifiers, targeting
 from django.conf import settings
 from django.db import transaction
 import csv
@@ -303,7 +303,8 @@ def _networkPage(slug, where, **shown):
             'tarform': TarForm({'topbottomtar':'Largest','nedgestar':100,'topbottomtartf':'Largest','nedgestartf':100,'tfgeneseltar':'nosel'}),
             'clueform': ClueForm({'tfgeneselclue':'by gene'}),
             'nodes': nodes, 'edges': edges, 'tftarscore': tftarscore, 'genetarscore': genetarscore,
-            'slug': slug, 'regulator': regulator, 'activetab': '', 'tfgeneseltar': 'nosel',
+            'slug': slug, 'regulator': regulator, 'regulatorplural': regulator + 's',
+            'activetab': '', 'tfgeneseltar': 'nosel',
             'found': '', 'ngenesfound': 0, 'ngwas': 0, 'problem': '', 'sendto': {},
             'ssagg': ssagg, 'categorynet': categorynet, 'regnetdisp': regnetdisp, 'backpage': backpage,
             'attr1': attr1, 'attr2': attr2, 'attr3': attr3, 'attr4': attr4,
@@ -328,22 +329,28 @@ def _netcompPage(slug, **shown):
     page.update(shown)
     return page
 
-def comparedNetwork(name, cancerFirst=False):
+def comparedNetwork(name, cancerFirst=False, withKey=False):
     """An aggregate network of the comparison lists, by the name the lists give it: a tissue's
     (Liver) or a cancer's (LIHC).  It is looked up among the tissues first, or among the cancers
-    first, the way each list of the form is ordered."""
+    first, the way each list of the form is ordered.  With `withKey`, the object key it was read
+    from comes with it, which says which networks it is one of."""
     keys = ['tissues/networks/' + name + '.csv', 'cancer/aggnets/networks/panda_' + name + '.csv']
     try:
-        return fetchNetwork(keys[cancerFirst], keep=True)
+        key = keys[cancerFirst]
+        df = fetchNetwork(key, keep=True)
     except Exception:
-        return fetchNetwork(keys[not cancerFirst], keep=True)
+        key = keys[not cancerFirst]
+        df = fetchNetwork(key, keep=True)
+    return (df, key) if withKey else df
 
-def _comparedNetworks(first, second):
-    """The second aggregate network minus the first, on the genes both have."""
-    df1 = comparedNetwork(first)
-    df2 = comparedNetwork(second, cancerFirst=True)
+def _comparedNetworks(first, second, apart=False):
+    """The second aggregate network minus the first, on the genes both have; with `apart`, the two
+    networks and their object keys as well, for the plot that measures each against its own kind."""
+    df1, key1 = comparedNetwork(first, withKey=True)
+    df2, key2 = comparedNetwork(second, cancerFirst=True, withKey=True)
     intergenes = np.intersect1d(df1.columns, df2.columns)
-    return df2[intergenes] - df1[intergenes]
+    difference = df2[intergenes] - df1[intergenes]
+    return (difference, df1, key1, df2, key2) if apart else difference
 
 def motifEdges(object_key):
     """The edges a motif file gives a value above zero, as a netcache.Support, which says for the
@@ -866,6 +873,7 @@ def taragg(request,slug):
             genetarscore['index'] = geneSymbols(genetarscore['index'])
         page.update(tftarscore=tftarscore.to_json(orient='records'), genetarscore=genetarscore.to_json(orient='records'),
                     tfgeneseltar=tfgeneseltar, found=found, ngenesfound=ngenesfound, ngwas=ngwas)
+        page.update(volcanoes(df, where[0]))
     return render(request, 'networksagg.html', _networkPage(slug, where, **page))
 
 def difftaragg(request,slug):
@@ -889,7 +897,7 @@ def difftaragg(request,slug):
         comp1          = request.POST.get('comp11', False)
         comp2          = request.POST.get('comp22', False)
         # fetch network
-        df = _comparedNetworks(comp1, comp2)
+        df, df1, key1, df2, key2 = _comparedNetworks(comp1, comp2, apart=True)
         genetarscore, found, ngwas, ngenesfound = computetargeting(df,absvaltar,topbottomtar,nedgestar,'gene',tfgeneseltar,geneformtar,goformtar,gwasformtar)
         tftarscore, foundslug, ngwasslug, negensfoundslug    = computetargeting(df,absvaltartf,topbottomtartf,nedgestartf,'tf',tfgeneseltar,geneformtar,goformtar,gwasformtar)
         _set_first_column_name(tftarscore, 'TF')
@@ -901,6 +909,7 @@ def difftaragg(request,slug):
             genetarscore['index'] = geneSymbols(genetarscore['index'])
         page.update(tftarscore=tftarscore.to_json(orient='records'), genetarscore=genetarscore.to_json(orient='records'),
                     tfgeneseltar=tfgeneseltar, found=found, ngenesfound=ngenesfound, ngwas=ngwas)
+        page.update(volcanoes(df1, key1, other=(df2, key2)))
     return render(request, 'netcomp.html', _netcompPage(slug, **page))
 
 def owntaragg(request,slug):
@@ -2110,6 +2119,40 @@ def buildNxGraph(nodes,edges,brd):
         nodesbs = nx.betweenness_centrality(G)
     nodes['value']=list(nodesbs.values())
     return nodes
+
+# How many points a volcano plot draws, and what the page says about the ones it leaves out.
+VOLCANO_POINTS = 6000
+NO_VOLCANO = ('This network has no set of networks like it to be compared with, so the plot of targeting '
+              'differences is only drawn for the aggregate tissue, cancer and PUMA networks. The '
+              '<a class="text-decoration-none" href="/networks/comparison/">network comparison</a> tab compares '
+              'any two networks.')
+
+
+def volcanoes(df, key, other=None):
+    """What the two volcano plots of a targeting tab draw, as the page's context holds it.
+
+    df, key: the network of the page and its object key.  other: (df, key) of a second network, when
+    the tab compares two.  The dicts are passed to the page twice, once for the sentence under each
+    plot and once as JSON for the canvas."""
+    page = {}
+    try:
+        for side, names, sums, those in (('gene', df.columns, df.sum(axis=0), None if other is None else
+                                          (other[0].columns, other[0].sum(axis=0), other[1])),
+                                         ('tf', df.index, df.sum(axis=1), None if other is None else
+                                          (other[0].index, other[0].sum(axis=1), other[1]))):
+            found = targeting.plot(np.asarray(names), np.asarray(sums), key, how=side,
+                                   symbols=geneSymbols if side == 'gene' else None, other=those,
+                                   most=VOLCANO_POINTS)
+            page['%svolcano' % side] = found
+            page['%svolcanojson' % side] = json.dumps(found) if found else ''
+    except Exception as problem:      # a plot is never worth a page that does not open
+        print('GRAND: no volcano for %s: %s' % (key, str(problem)[:300]), file=sys.stderr)
+        return {}
+    page['volcanohalf'] = VOLCANO_POINTS // 2
+    if not page.get('genevolcano') and not page.get('tfvolcano'):
+        page['novolcano'] = NO_VOLCANO
+    return page
+
 
 def computetargeting(df,absvaltartf,topbottomtartf,nedgestartf,how,tfgenesel,geneform,goform,gwasform,modality='compute'):
     found,ngwas,ngenesfound='',0,0

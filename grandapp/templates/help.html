@@ -220,7 +220,7 @@
     <p align="justify">The two result tables give the same overlap, cosine, P-value, Q-value, Tau and Z for each compound. A compound of the database entered as your own gets the overlap, the cosine, the P-value and the Tau of its row in the table. Only the scores of your compound are stored with the result, not its lists. The same can be done through the <a class="text-decoration-none" href="#api">API</a>, with <code>own_up</code> and <code>own_down</code> (see Tutorial 3).</p>
 
     <h4>Making the targeting profile of a compound</h4>
-    <p align="justify">The profiles of the database were made as follows. For each compound, one {{ 'PANDA'|methods }} network was built from all its expression profiles in <a class="text-decoration-none" href="https://clue.io" target="_blank">CLUE</a>, across cell lines, doses and time points. The targeting of each TF (the sum of the weights of its edges) and of each gene (the sum of the weights of the edges that reach it) was taken from that network, and standardised across the 19,812 compounds. The TFs and genes more than 2 standard deviations above the mean are the high-targeted ones of a compound; the ones more than 2 below the mean are its low-targeted ones.</p>
+    <p align="justify">The profiles of the database were made as follows. For each compound, one {{ 'PANDA'|methods }} network was built from all its expression profiles in <a class="text-decoration-none" href="https://clue.io" target="_blank">CLUE</a>, across cell lines, doses and time points. The targeting of each TF (the sum of the weights of its edges) and of each gene (the sum of the weights of the edges that reach it) was taken from that network, and standardized across the 19,812 compounds. The TFs and genes more than 2 standard deviations above the mean are the high-targeted ones of a compound; the ones more than 2 below the mean are its low-targeted ones.</p>
     <p align="justify">For a compound of your own, with the expression profiles of treated samples and of control samples:</p>
     <ol>
       <li>Build a {{ 'PANDA'|methods }} network from the treated samples and another one from the control samples, with the same motif and protein-protein interaction data and the same genes, for example with <a class="text-decoration-none" href="https://netzoo.github.io" target="_blank">netZooPy, netZooR or netZooM</a>.</li>
@@ -249,6 +249,22 @@
     <img class="img-fluid" src="https://granddb.s3.us-east-2.amazonaws.com/gifs/targeting.gif" width="500" height="250">
     </div>
   </div>
+    <h4 class="text-primary" id="targeting">Targeting differences</h4>
+    <p align="justify">The bars of the targeting view rank the genes and the TFs of one network. The volcano plot under them
+    compares that network with the networks that were built the same way: the 38 aggregate GTEx tissue networks, the 26
+    aggregate TCGA cancer networks of 2021, the 10 of 2024, and the two sets of 38 PUMA networks. Targeting is standardized
+    within each network first, as in the bars. For a gene <code>g</code> in network <code>i</code>, the plot shows the
+    difference <code>d = z(g,i) - mean z(g)</code> on the x axis, where the mean is taken over the other networks of the set,
+    and <code>-log10</code> of the corrected p-value on the y axis. The p-value is that of a two-sided t-test of
+    <code>d</code> divided by the standard deviation of <code>z(g)</code> over those same networks, with the degrees of
+    freedom the set leaves, and the correction is that of Benjamini and Hochberg over all the genes tested. The network of
+    the page is left out of the mean and of the standard deviation, so that it is never compared with itself. In the network
+    comparison tab, the plot shows the difference between the two networks, each of them measured against the networks of
+    its own kind, which gives a spread of <code>sqrt(2)</code>.</p>
+    <p align="justify">The networks of a set share their motif and PPI priors, so their targeting is close and a small
+    difference can reach a low p-value; the x axis says how large the difference is. The plot draws at most 6,000 points,
+    the 3,000 that differ most and a regular sample of the others, and says underneath how many genes or TFs were tested. A
+    network with no set like it, a single sample, an uploaded network or a drug network, gets no plot.</p>
     </p>
 
 
