@@ -896,7 +896,7 @@ _NETWORK_FIELDS = {
     'race': _string(), 'stage': _string('Stage of the tumor, without its letter.'), 'vital_status': _string('`alive` or `dead`.'),
     'data': _string('Source of the expression data.'), 'source': _string('The same with its version or series.'),
     'tool': _string('Method.'), 'software': _string('netZoo package and its version.'), 'regulators': _string('`TF` or `miRNA`.'),
-    'note': _string('What else tells it from the other networks of the same data (normal tissue next to a tumor, a model for each sex, the run), and the genes not to use.'),
+    'note': _string('What else tells it from the other networks of the same data (normal tissue next to a tumor, a model for each sex, the run), and the genes whose estimates are not reliable.'),
     'publication': _string(), 'doi': _string('Link of the publication.'),
     'page': _string('Page that draws the network.'), 'landing_page': _string('Page of the tissue, cancer or cells, with the input data.'),
 }

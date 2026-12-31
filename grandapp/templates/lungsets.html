@@ -15,7 +15,7 @@
             <h5 class="card-title">Sample description</h5>
             <p class="card-text">{{ set.lead }} {% for study in set.studies %}{% if not forloop.first %} and {% endif %}<a href="{{ study.link }}" style="text-decoration:none" target="_blank">{{ study.name }}</a>{% endfor %}. {{ set.note }} <a href="https://netzoo.github.io/zooanimals/panda/panda/" style="text-decoration:none" target="_blank">PANDA</a>-<a href="https://netzoo.github.io/zooanimals/ss/lioness/" style="text-decoration:none" target="_blank">LIONESS</a> networks were computed for the men and for the women apart, {{ set.priors }}, so a sample has the network of the model of its sex.
               Each file is the weighted adjacency matrix of a sample, transcription factors by genes, in the binary <code>.h5</code> format (in Python, <code>pandas.read_hdf</code> reads it).</p>
-            <p class="card-text"><strong>Do not use the gene {{ set.firstgene }}.</strong> It is the first gene of these networks, and the release of netZooPy they were computed with (0.9.10) wrote the data of other genes over it.{% if set.caution %} {{ set.caution }}{% endif %}</p>
+            <p class="card-text">Estimates of {{ set.firstgene }} in these networks are not reliable: see the <a href="https://netzoo.github.io/#changes-that-may-affect-results" style="text-decoration:none" target="_blank">2022 PANDA bug note</a>.{% if set.caution %} {{ set.caution }}{% endif %}</p>
             <table id="lungtable_{{ set.key }}" class="table table-hover small lungtable" style="width: 100%">
                 <thead>
                   <tr>
