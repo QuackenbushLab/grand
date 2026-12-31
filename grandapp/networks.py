@@ -16,7 +16,7 @@ import os
 import re
 import urllib.parse
 
-from . import filelabels, lungsets, models, phenotypes
+from . import filelabels, lungsets, models, phenotypes, priors
 from .phenotypes import NoSuchValue
 
 
@@ -42,6 +42,12 @@ class Network:
     tool: str
     software: str
     regulators: str             # 'TF' or 'miRNA'
+    version: int                # 1, or the next number for networks that were computed or labeled again
+    version_date: str           # the day the files of this version were added to the bucket
+    motif: str                  # the regulation prior it was built from, in the words of priors.py, and the file
+    motif_file: str
+    ppi: str                    # the same for the PPI
+    ppi_file: str
     note: str                   # what else tells it from the other networks of the same data, and what to know before using it
     publication: str
     doi: str
@@ -200,6 +206,18 @@ def genotypeSpecific(entry):
     return entry.tool == 'EGRET'
 
 
+def built(entry, sex=None):
+    """The version of the networks of an entry, and the priors they were built from: for networks computed for men and for
+    women apart, those of the sex."""
+    row  = entry.row
+    said = {'version': row.version, 'version_date': row.versionDate and row.versionDate.isoformat()}
+    for name, record, address in (('motif', priors.motif(row, sex), row.motif), ('ppi', priors.prior(row.ppi), row.ppi)):
+        if record and priors.path(address) not in record.files:         # the prior of the women
+            address = priors.address(record.files[0])
+        said.update({name: record and priors.words(record), name + '_file': address if record else None})
+    return said
+
+
 def singleSample(table, sample, address, size, entry, page):
     file = re.sub(r'\.\w+$', '', address.rsplit('/', 1)[1])
     return Network(
@@ -207,7 +225,8 @@ def singleSample(table, sample, address, size, entry, page):
         group=entry.group, type=entry.type, code=entry.code, sample=sample['sample'], name=sample.get('name'), samples=None,
         sex=sample.get('sex'), age=sample.get('age'), race=race(sample.get('race')),
         stage=stage(sample.get('stage')), vital_status=vital_status(sample.get('vital_status')), data=data(table.source), source=table.source,
-        tool=entry.tool, software=entry.software, regulators=entry.regulators, note=note(entry, sample), publication=entry.publication, doi=entry.row.refs,
+        tool=entry.tool, software=entry.software, regulators=entry.regulators, **built(entry, sample.get('sex')),
+        note=note(entry, sample), publication=entry.publication, doi=entry.row.refs,
         page='/networks/aggregate/%s/' % underscored(page.format(sample=sample['sample'], file=file, code=entry.code)), landing_page=entry.landing_page)
 
 
@@ -222,7 +241,7 @@ def aggregate(entry, sexes):
         network=entry.network, size_mb=aggregateSizes().get(path(entry.network)), kind='genotype-specific' if genotype else 'aggregate',
         group=entry.group, type=entry.type, code=entry.code, sample=entry.type if genotype else None, name=None,
         samples=None if genotype else int(entry.row.samples), sex=sex, age=None, race=None, stage=None, vital_status=None,
-        data=data(entry.source), source=entry.source, tool=entry.tool, software=entry.software, regulators=entry.regulators, note=note(entry),
+        data=data(entry.source), source=entry.source, tool=entry.tool, software=entry.software, regulators=entry.regulators, **built(entry), note=note(entry),
         publication=entry.publication, doi=entry.row.refs, page=entry.page, landing_page=entry.landing_page)
 
 
@@ -247,6 +266,16 @@ def everything():
     found += [aggregate(entry, sexes[entry.landing_page, data(entry.source)])
               for entry in itertools.chain.from_iterable(described.values()) if entry.aggregate]
     return sorted(found, key=lambda network: (GROUPS.index(network.group), network.type.lower(), network.kind != 'aggregate'))
+
+
+@functools.lru_cache(maxsize=1)
+def pages():
+    return {network.page: network for network in everything()}
+
+
+def ofPage(slug):
+    """The network that the page /networks/aggregate/<slug>/ draws; None for a page of no network of the list."""
+    return pages().get('/networks/aggregate/%s/' % underscored(slug))
 
 
 # ------------------------------------------------------------------------------------------------ the filters

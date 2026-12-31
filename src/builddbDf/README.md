@@ -452,11 +452,23 @@ To write new files, use pandas 3, or `float_precision='round_trip'` before it.
 - `tissues/buildTissueDf.r`, `cancer/buildcancerpage.py`, `cancer/addPhenoVar.r` and others have
   absolute paths under `/Users/mab8354/granddb/` or `~/Downloads/`.
 
-## Versions of the priors
+## Versions
 
-The pages say, when the pointer is on a PPI or a motif link, which database the file was made from and in
-which version, and the API gives it as `ppiVersion` and `motifVersion`. Both read it from
-`grandapp/priors.py`: a new prior needs a line there, or its link says nothing.
+A file in the bucket is never written over. A network, a motif prior or a PPI that is made again is a new file: it keeps
+the name of the first one and goes into a folder named by the day it was made, and the first one stays where it is:
+
+    cells/motif/regMatCont2ProcessedEdges.csv
+    cells/motif/2027-01-15/regMatCont2ProcessedEdges.csv
+
+- A prior: add its record to `grandapp/priors.py`, with the next version and the name of the first file. The page of
+  versions (`/priors/`), the pop-ups of the pages and the API (`ppiVersion`, `motifVersion`) read it there; a prior
+  without a record says nothing.
+- A network: a migration gives its entry the address of the new file, the next `version` and its `versionDate`, and the
+  motif and the PPI it was made from.
+- A file of the Downloads page: change its address and its version in the table of the page.
+
+`python manage.py check_versions` compares the records with the bucket: a prior by its ETag, an aggregate network by its
+date. It only reads.
 
 ## Naming a new file
 

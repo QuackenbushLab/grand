@@ -11,6 +11,8 @@ class Labelled(serializers.ModelSerializer):
         precision = serializers.CharField(help_text='Precision the tool was run with: D for double, S for single.')
         ppiVersion = serializers.SerializerMethodField(help_text='Database the PPI prior was made from, and its version; empty for a tool without a PPI prior.')
         motifVersion = serializers.SerializerMethodField(help_text='Database the regulation prior (TF motifs or miRNA targets) was made from, and its version.')
+        version = serializers.IntegerField(help_text='Version of the network.')
+        versionDate = serializers.DateField(help_text='Day the files of this version were added to GRAND.')
 
         def get_label(self, entry):
                 return filelabels.entryLabel(entry, filelabels.apart(entry))
@@ -24,7 +26,7 @@ class Labelled(serializers.ModelSerializer):
 class TissuelandingSerializer(Labelled):
         class Meta:
                 model = Tissuelanding
-                fields = ('label','tissue','tissueLink','tool','netzoo','netzooLink','netzooRel','network','ppi','ppiLink','ppiVersion','motif','motifVersion','expression','expLink','tfs','genes','refs','refs2','samples','precision')
+                fields = ('label','tissue','tissueLink','tool','netzoo','netzooLink','netzooRel','network','ppi','ppiLink','ppiVersion','motif','motifVersion','expression','expLink','tfs','genes','refs','refs2','samples','precision','version','versionDate')
 
         def to_representation(self, instance):
                 data = super().to_representation(instance)
@@ -60,7 +62,7 @@ class GwaslandingSerializer(serializers.ModelSerializer):
 class CancerlandingSerializer(Labelled):
         class Meta:
                 model = Cancerlanding
-                fields = ('label','cancer','cancerLink','tool','netzoo','netzooLink','netzooRel','network','ppi','ppiLink','ppiVersion','motif','motifVersion','expression','expLink','tfs','genes','refs','refs2','samples','precision')
+                fields = ('label','cancer','cancerLink','tool','netzoo','netzooLink','netzooRel','network','ppi','ppiLink','ppiVersion','motif','motifVersion','expression','expLink','tfs','genes','refs','refs2','samples','precision','version','versionDate')
 
         def to_representation(self, instance):
                 data = super().to_representation(instance)
@@ -69,7 +71,7 @@ class CancerlandingSerializer(Labelled):
 class DruglandingSerializer(Labelled):
         class Meta:
                 model  = Druglanding
-                fields = ('label','number','drug','tool','netzoo','netzooRel','network','ppi','motif','expression','tfs','genes','ppiLink','ppiVersion','motifVersion','precision','refs','samples','expLink','nnets','druglink','nsamples','avgtftar','avggenetar','moa','indication')
+                fields = ('label','number','drug','tool','netzoo','netzooRel','network','ppi','motif','expression','tfs','genes','ppiLink','ppiVersion','motifVersion','precision','version','versionDate','refs','samples','expLink','nnets','druglink','nsamples','avgtftar','avggenetar','moa','indication')
 
         def to_representation(self, instance):
                 data = super().to_representation(instance)

@@ -56,6 +56,10 @@ class Celllanding(models.Model):
     vis       = models.CharField(max_length=200)
     # The precision the tool was run with: 'D' for double, 'S' for single (the Precision column).
     precision = models.CharField(max_length=1, default='D')
+    # The version of the networks, and the day its files were added to the bucket: networks that are computed or
+    # labeled again are the next version (src/builddbDf/README.md, "Versions").
+    version   = models.IntegerField(default=1)
+    versionDate = models.DateField(null=True, blank=True)
 
 class Egret(models.Model):
     sample    = models.CharField(max_length=200)
@@ -152,6 +156,8 @@ class Druglanding(models.Model):
     moa       = models.CharField(max_length=400)
     indication    = models.CharField(max_length=400)
     precision = models.CharField(max_length=1, default='S')     # as in Celllanding
+    version   = models.IntegerField(default=1)                  # as in Celllanding
+    versionDate = models.DateField(null=True, blank=True)
 
 class DrugResultUp(models.Model):
     idd       = models.IntegerField(default=0)
@@ -320,6 +326,8 @@ class Tissuelanding(models.Model):
     # When the networks were computed, for data that were run twice: 'August 2023'.
     run       = models.CharField(max_length=200, default='', blank=True)
     precision = models.CharField(max_length=1, default='D')     # as in Celllanding
+    version   = models.IntegerField(default=1)                  # as in Celllanding
+    versionDate = models.DateField(null=True, blank=True)
 
 
 class TissueTar(models.Model):
@@ -553,6 +561,8 @@ class Cancerlanding(models.Model):
     subset    = models.CharField(max_length=200, default='', blank=True)
     run       = models.CharField(max_length=200, default='', blank=True)
     precision = models.CharField(max_length=1, default='D')     # as in Celllanding
+    version   = models.IntegerField(default=1)                  # as in Celllanding
+    versionDate = models.DateField(null=True, blank=True)
     # The link of a second publication.
     refs3     = models.CharField(max_length=200, default='#')
 

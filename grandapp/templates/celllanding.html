@@ -159,6 +159,14 @@
                     </i></th>
                     {% endif %}
                     <th scope="col">Samples</th>
+                    <th scope="col">Version<br><i class="far fa-question-circle"
+                      data-bs-toggle="popover"
+                      data-bs-trigger="hover"
+                      data-bs-animation="false"
+                      data-bs-placement="top"
+                      title="Network version"
+                      data-bs-content="The version of the network and when it was added. Hover over the version to see the motif and the PPI used to build it.">
+                    </i></th>
                     <th scope="col">Precision<br><i class="far fa-question-circle"
                       data-bs-toggle="popover"
                       data-bs-trigger="hover"
@@ -256,6 +264,14 @@
                     {% endif %}
                     <th scope="col">Data</th>
                     <th scope="col">Samples</th>
+                    <th scope="col">Version<br><i class="far fa-question-circle"
+                      data-bs-toggle="popover"
+                      data-bs-trigger="hover"
+                      data-bs-animation="false"
+                      data-bs-placement="top"
+                      title="Network version"
+                      data-bs-content="The version of the network and when it was added. Hover over the version to see the motif and the PPI used to build it.">
+                    </i></th>
                     <th scope="col">Precision<br><i class="far fa-question-circle"
                       data-bs-toggle="popover"
                       data-bs-trigger="hover"
@@ -306,6 +322,7 @@
                   {% else %}
                     <td>{{ tissue.samples }}</td>
                   {% endif %}
+                  <td>{% version tissue %}</td>
                   <td>{% precision tissue %}</td>
                   {% if tissue.tool == 'PUMA' %}
                   <td><a href="#"><i class="fas fa-book" data-bs-toggle="modal" data-bs-target="#exampleModal2"></i></a><a href="{{ tissue.refs2 }}" target="_blank"><i class="fas fa-book"></i></a></td>
@@ -407,6 +424,7 @@
                       {% else %}
                           <td><a href="{{ tissue.cardref }}" class="text-decoration-none">{{ tissue.samples }}</a></td>
                       {% endif %}
+                      <td>{% version tissue %}</td>
                       <td>{% precision tissue %}</td>
                       <td><a href="#"><i class="fas fa-book" data-bs-toggle="modal" data-bs-target="#exampleModal"></i></a></td>
                         <!-- Modal 1-->
