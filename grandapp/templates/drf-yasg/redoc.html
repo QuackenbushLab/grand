@@ -1,0 +1,50 @@
+{% extends "drf-yasg/redoc.html" %}
+{% load static %}
+{# The documentation page of drf-yasg with a search bar above it.  ReDoc has a search too, at the top of its menu: it does not look #}
+{# into the parameters and the answers, and a phone shows it only after the menu is opened.  So that one is switched off. #}
+
+{% block favicon %}<link rel="icon" type="image/x-icon" href="{% static 'favicon.ico' %}">{% endblock %}
+
+{% block extra_styles %}
+<style>
+#apibar { position: sticky; top: 0; z-index: 30; box-sizing: border-box; height: 60px; padding: 0 20px; display: flex; align-items: center; gap: 24px; background: #212529; font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+#apibar a.home { display: flex; }
+#apibar a.home img { height: 40px; }
+#apibar form { position: relative; flex: 1; max-width: 680px; margin: 0; }
+#apibar input { box-sizing: border-box; width: 100%; height: 38px; padding: 0 12px; border: 1px solid #ced4da; border-radius: 4px; background: #fff; color: #212529; font: inherit; font-size: 16px; }
+#apibar input:focus, #apibar li a:focus { outline: 3px solid #86b7fe; outline-offset: 0; }
+#apifound { position: absolute; top: 44px; left: 0; right: 0; max-height: calc(100vh - 80px); overflow-y: auto; margin: 0; padding: 6px; border: 1px solid #ced4da; border-radius: 4px; background: #fff; color: #212529; box-shadow: 0 8px 24px rgba(0, 0, 0, .25); }
+#apifound[hidden] { display: none; }
+#apifound ul { list-style: none; margin: 0; padding: 0; }
+#apifound li a { display: block; padding: 8px; border-radius: 4px; color: inherit; text-decoration: none; }
+#apifound li a:hover, #apifound li a:focus { background: #e9ecef; }
+#apifound .method { display: inline-block; min-width: 38px; margin-right: 6px; border-radius: 3px; background: #2f7d32; color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+#apifound .method.post { background: #186faf; }
+#apifound code { font-size: 14px; overflow-wrap: anywhere; }
+#apifound small { display: block; color: #565e64; font-size: 13px; }
+#apifound p { margin: 4px 8px; color: #565e64; font-size: 13px; }
+@media (max-width: 600px) { #apibar { padding: 0 12px; gap: 12px; } #apibar a.home img { height: 26px; } #apifound { position: fixed; top: 62px; left: 8px; right: 8px; } }
+</style>
+{% endblock %}
+
+{% block extra_body %}
+<header id="apibar">
+  <a class="home" href="/"><img src="{% static 'images/logo.svg' %}" alt="GRAND: back to the home page"></a>
+  <form role="search" autocomplete="off">
+    <input id="apisearch" type="search" placeholder="Search the API: endpoints, parameters, answers" aria-label="Search the endpoints of the API, their parameters and their answers" aria-controls="apifound">
+    <div id="apifound" hidden></div>
+  </form>
+</header>
+{% endblock %}
+
+{% block main_scripts %}
+    <script src="{% static 'drf-yasg/insQ.min.js' %}"></script>
+    <script src="{% static 'drf-yasg/redoc-init.js' %}"></script>
+    <script>
+      // ReDoc reads its options from the element that redoc-init.js made: room for the bar, and no search of its own.
+      document.querySelector('redoc').setAttribute('scroll-y-offset', '#apibar');
+      document.querySelector('redoc').setAttribute('disable-search', 'true');
+    </script>
+    <script src="{% static 'drf-yasg/redoc/redoc.min.js' %}"></script>
+    <script src="{% static 'js/apisearch.js' %}?v=1"></script>
+{% endblock %}

@@ -34,7 +34,7 @@
     {% endif %}
   {% elif tfgeneseltar == 'by tf' %}
     {% if found == 'found' %}
-    {{ ngenesfound }} TFs/miRNA found in network among {{ ngwas }} TFs/miRNA entered
+    {{ ngenesfound }} TFs found in network among {{ ngwas }} TFs entered
     {% else %}
     TF list not found, plotting network without TF filtering
     {% endif %}
@@ -246,13 +246,13 @@ Please click on the submit button after selecting the parameters to retrieve the
                       {{ netform.geneform }}
                       <br>
                       <div style="float: left;">
-                        {{ netform.tfgenesel.2 }} <small data-step="12" data-intro="The source nodes (TFs or miRNA) can be selected by gene symbols or names.">by <a href="#"
+                        {{ netform.tfgenesel.2 }} <small data-step="12" data-intro="The source nodes (TFs) can be selected by gene symbols or names.">by <a href="#"
                           data-bs-toggle="popover"
                           data-bs-animation="false"
                           data-bs-placement="top"
                           data-bs-html="true"
                           data-bs-content="Enter TF names by ENSG ID, gene symbols, or mixed lists, with TF in a new line">
-                        TF/miRNA</a></small>
+                        TF</a></small>
                       </div>
                       <br>
                       {{ netform.tfform }}
@@ -684,7 +684,7 @@ Please click on the submit button after selecting the parameters to retrieve the
 <script src="https://cdn.datatables.net/buttons/1.5.6/js/buttons.print.min.js"></script>
 
 
-<script src="{% static 'js/tourenrich.js' %}"></script> 
+<script src="{% static 'js/tourenrich.js' %}?v=1"></script> 
 
 <script type="text/javascript">
   var activetab="{{ activetab }}";
@@ -914,7 +914,7 @@ var genetarscore = JSON.parse("{{genetarscore|escapejs}}");
 </script>
 
 
-<script src="{% static 'js/bartar.js' %}"></script>
+<script src="{% static 'js/bartar.js' %}?v=1"></script>
 
 
 

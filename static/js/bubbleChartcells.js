@@ -21,6 +21,7 @@ $(document).ready(function() {
   var POINT_COLOR = 'rgba(0,0,255,0.7)'; // eg `black` or `rgba(10,100,44,0.8)`
 
   var REG_NAME = 'reg'
+  var SEARCH = 'search'; // what a click on the bubble looks for in the table
   var X_AXIS_C = 'Number of cells'; // x-axis label, label in tooltip
   var Y_AXIS_C = 'Number of genes'; // y-axis label, label in tooltip
 
@@ -190,7 +191,8 @@ $(document).ready(function() {
         y: row[POINT_Y],
         r: row[POINT_R] / R_DENOMINATOR,
         name: row[POINT_NAME],
-        reg: row[REG_NAME]
+        reg: row[REG_NAME],
+        search: row[SEARCH]
       }
     })
 
@@ -274,13 +276,7 @@ $(document).ready(function() {
         var chartData = activePoints[0]['_chart'].config.data;
         var idx = activePoints[0]['_index'];
   
-        var label = chartData.datasets[0].data[idx].name;
-        if (label == 'Normal cells'){
-          label = 'Normal'
-        }else if (label == 'Cancer cells'){
-          label = 'LIONESS'
-        }
-        table.search(label).draw();
+        table.search(chartData.datasets[0].data[idx].search).draw();
       }
     };
 

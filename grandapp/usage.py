@@ -19,9 +19,10 @@ CLUEREG_API_QUERIES = 'cluereg_api_queries'
 TF_ENRICHMENT_API_QUERIES = 'tf_enrichment_api_queries'
 # CLUEreg queries, from the page or the API, that came with a compound of the visitor's own.
 OWN_COMPOUNDS_SCORED = 'own_compounds_scored'
-# Rotates through the result rows pre-allocated in db.sqlite3 (nuser = 0..9).
+# The results of the last queries stay under their links: results.py keeps this many, in numbered
+# places it uses in turn.
 RESULT_SLOTS = 'result_slots'
-N_RESULT_SLOTS = 10
+N_RESULT_SLOTS = 100
 
 
 def _initial_value(name):
@@ -52,5 +53,5 @@ def get_count(name):
 
 
 def next_result_slot():
-    """Which of the pre-allocated result rows the next analysis should write to."""
+    """The place the next result is kept in: that of the oldest one kept."""
     return increment(RESULT_SLOTS) % N_RESULT_SLOTS

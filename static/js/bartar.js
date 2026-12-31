@@ -2,7 +2,9 @@ $(document).ready(function() {
 
 
   
-        var TITLE = 'TF targeting score';
+        // The regulators of the network: TFs, unless the page says otherwise
+        var REGULATOR = window.regulator || 'TF';
+        var TITLE = REGULATOR + ' targeting score';
         var TITLE2 = 'Gene targeting score';
       
       
@@ -39,7 +41,7 @@ $(document).ready(function() {
       
       
         // x-axis label and label in tooltip
-        var X_AXIS = 'Transcription factor';
+        var X_AXIS = REGULATOR == 'TF' ? 'Transcription factor' : REGULATOR;
         var X_AXIS2 = 'Gene';
       
         // y-axis label, label in tooltip

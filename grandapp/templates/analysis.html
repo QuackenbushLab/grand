@@ -118,7 +118,7 @@
             In a bipartite regulatory network, a <a href="https://grand.networkmedicine.org/help/#wiki" style="text-decoration: none;" target="_blank">targeting profile</a> is the set of high-targeted genes and low-targeted genes. These gene lists can be derived from thresholding targeting scores representing the weighted indegree for genes and weighted outdegree for TFs.
           </p>
              <h4>Approach</h4>
-        	   <p align="justify">Using <a href="https://netzoo.github.io/zooanimals/panda/" style="text-decoration: none;" target="_blank">PANDA</a> to infer gene regulatory networks from the <a href="http://clue.io" style="text-decoration: none;" target="_blank">CLUE</a> gene expression collection, we reconstructed TF-gene bipartite regulatory network and computed differential targeting scores for {{ cluereg.compounds|intcomma }} small molecules to derive the drug-induced up-targeted and down-targeted 
+        	   <p align="justify">Using <a href="https://netzoo.github.io/zooanimals/panda/panda/" style="text-decoration: none;" target="_blank">PANDA</a> to infer gene regulatory networks from the <a href="http://clue.io" style="text-decoration: none;" target="_blank">CLUE</a> gene expression collection, we reconstructed TF-gene bipartite regulatory network and computed differential targeting scores for {{ cluereg.compounds|intcomma }} small molecules to derive the drug-induced up-targeted and down-targeted 
                    genes among <a href="https://grand.networkmedicine.org/genes/" style="text-decoration: none;" target="_blank">12,328 genes</a> considered in CLUE. Similarly, TF targeting of genes can be used as a surrograte for drug activity. We computed targeting scores of  644 TFs from <a href="/drugs" target="_blank" style="text-decoration: none;"> PANDA drug networks</a> as the weighted outdegree for each TF.</p>
                     <p align="justify">To query signatures based on gene expression rather than targeting, see the following tools: <a href="https://clue.io" target="_blank" style="text-decoration: none;">CLUE</a>, <a target="_blank" href="http://amp.pharm.mssm.edu/L1000FWD/" style="text-decoration: none;">L1000 Fireworks</a>, <a target="_blank" href="https://amp.pharm.mssm.edu/L1000CDS2/#/index" style="text-decoration: none;">L1000 CDS2</a>, and <a target="_blank" href="http://www.maayanlab.net/LINCS/LCB/#.XYO9d5NKi_U" style="text-decoration: none;">L1000 Canvas Browser</a>.<br><br>
                    CLUEreg can also be run from a script, through the <a href="/help/#api" style="text-decoration: none;">API</a>.<br><br>
@@ -136,7 +136,7 @@
 {% endblock content %}
 
 {% block scripts %}
-<script src="{% static 'js/tourenrich.js' %}"></script> 
+<script src="{% static 'js/tourenrich.js' %}?v=1"></script> 
 
 <script>
   var slider = document.getElementById("myRange");

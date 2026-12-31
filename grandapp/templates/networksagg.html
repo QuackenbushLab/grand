@@ -39,9 +39,9 @@
     {% endif %}
   {% elif tfgeneseltar == 'by tf' %}
     {% if found == 'found' %}
-    {{ ngenesfound }} TFs/miRNA found in network among {{ ngwas }} TFs/miRNA entered
+    {{ ngenesfound }} {{ regulator }}s found in network among {{ ngwas }} {{ regulator }}s entered
     {% else %}
-    TF list not found, plotting network without TF filtering
+    {{ regulator }} list not found, plotting network without {{ regulator }} filtering
     {% endif %}
   {% endif %}
         </p>
@@ -164,12 +164,12 @@ Please click on the submit button after selecting the parameters to retrieve the
                                 Absolute value</a></small>
                               </div>
                               <div style="float: left;">
-                                {{ netform.edgetargeting }} <small data-step="6" data-intro="This option allows to plot the edges that are supported by the presence of a TF motif in the promoter region of the target gene as dashed edges." ><a href="#"
+                                {{ netform.edgetargeting }} <small data-step="6" data-intro="This option allows to plot the edges that are supported by {% if regulator == 'miRNA' %}a predicted binding site of the miRNA in the target gene{% else %}the presence of a TF motif in the promoter region of the target gene{% endif %} as dashed edges." ><a href="#"
                                   data-bs-toggle="popover"
                                   data-bs-animation="false"
                                   data-bs-placement="top"
                                   data-bs-html="true"
-                                  data-bs-content="Draws motif prior edges as dashed lines. For sex-specific networks, motif prior edges are specific to males and females.">
+                                  data-bs-content="{% if regulator == 'miRNA' %}Draws the edges of the regulation prior, the predicted targets of the miRNAs, as dashed lines.{% else %}Draws motif prior edges as dashed lines. For sex-specific networks, motif prior edges are specific to males and females.{% endif %}">
                                 Prior edges</a></small>
                               </div>
                             </div>
@@ -231,13 +231,13 @@ Please click on the submit button after selecting the parameters to retrieve the
                       {{ netform.geneform }}
                       <br>
                       <div style="float: left;">
-                        {{ netform.tfgenesel.2 }} <small data-step="13" data-intro="The source nodes (TFs or miRNA) can be selected by gene symbols or names." >by <a href="#"
+                        {{ netform.tfgenesel.2 }} <small data-step="13" data-intro="The source nodes ({{ regulator }}s) can be selected by {% if regulator == 'miRNA' %}name{% else %}gene symbols or names{% endif %}." >by <a href="#"
                           data-bs-toggle="popover"
                           data-bs-animation="false"
                           data-bs-placement="top"
                           data-bs-html="true"
-                          data-bs-content="Enter TF names by ENSG ID, gene symbols, or mixed lists, with TF in a new line">
-                        TF/miRNA</a></small>
+                          data-bs-content="{% if regulator == 'miRNA' %}Enter miRNA names as they are spelled in the network, for example {% if slug == 'mirnadragon' %}hsa-let-7a{% elif 'bonobo' in slug %}hsa.miR.31{% else %}MIR100{% endif %}, with each miRNA in a new line{% else %}Enter TF names by ENSG ID, gene symbols, or mixed lists, with TF in a new line{% endif %}">
+                        {{ regulator }}</a></small>
                       </div>
                       <br>
                       {{ netform.tfform }}
@@ -437,10 +437,10 @@ Please click on the submit button after selecting the parameters to retrieve the
                   </div>
                   <br>
 
-                    <h5><span class="badge bg-secondary">2. TFs/miRNA</span></h5>
+                    <h5><span class="badge bg-secondary">2. {{ regulator }}s</span></h5>
                     <div class="offset-2 col-8 offset-2">
                       <div class='row'>
-                        <label id="step8" for="myEdge" class="form-label">Number of TFs/miRNA</label>
+                        <label id="step8" for="myEdge" class="form-label">Number of {{ regulator }}s</label>
                         {{ tarform.nedgestartf }}
                         </div>
                       </div>
@@ -480,7 +480,7 @@ Please click on the submit button after selecting the parameters to retrieve the
                 </form>
                   <br>
                   <h5><span class="badge bg-success" id="step10" >Step 2: <br> Analysis</span></h5>
-                  <small>Analyze the submitted list of targeted genes/TFs for downstream analysis.</small>
+                  <small>Analyze the submitted list of targeted genes{% if regulator == 'TF' %}/TFs for downstream analysis.{% else %} for downstream analysis. The enrichment analysis and the search by TF are for TFs only.{% endif %}</small>
                   <br>
                   <br>
                   <small>1. Enrichment analysis</small>
@@ -489,7 +489,7 @@ Please click on the submit button after selecting the parameters to retrieve the
                       Info
                     </button>
                     <a class="btn btn-outline-primary disabled" role="button">Enrich</a>
-                    <button type="submit" form="sendtfs" id="btnenrich" class="btn btn-outline-primary">TFs</button>
+                    <button type="submit" form="sendtfs" id="btnenrich" class="btn btn-outline-primary"{% if regulator == 'miRNA' %} disabled{% endif %}>TFs</button>
                   </div>
                   {% include 'partials/sendto_enrichment.html' %}
                   <br><br>
@@ -560,12 +560,12 @@ Please click on the submit button after selecting the parameters to retrieve the
             </table>
             </div>
             <div class="card">
-              <div class="card-header">TF Targeting score</div>
+              <div class="card-header">{{ regulator }} Targeting score</div>
               <div class="container col-12 col-md-10 mt-3 pb-3">
             <table id="drugstable4" class="table table-hover" style="width: 100%">
               <thead>
                 <tr>
-                  <th scope="col">Regulator</th>
+                  <th scope="col">{{ regulator }}</th>
                   <th scope="col">Targeting score</th>
                 </tr>
               </thead>
@@ -606,7 +606,7 @@ Please click on the submit button after selecting the parameters to retrieve the
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body">
-        <p style="text-align:left">Targeting refers to a bipartite network metric. For genes, targeting is the weighted indegree. For TFs, it represents the weighted outdegree.</p>
+        <p style="text-align:left">Targeting refers to a bipartite network metric. For genes, targeting is the weighted indegree. For {{ regulator }}s, it represents the weighted outdegree.</p>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
@@ -642,7 +642,11 @@ Please click on the submit button after selecting the parameters to retrieve the
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body">
+        {% if regulator == 'miRNA' %}
+        <p style="text-align:left">The CLUEreg function submits the selected genes in CLUEreg, which finds optimal compounds that reverse the gene profile. High-targeted genes are those that have a positive z-score and low-targeted genes are those with negative z-score. CLUEreg requires both high-targeted and low-targeted genes to be nonempty sets. It has no scores for miRNAs.</p>
+        {% else %}
         <p style="text-align:left">The CLUEreg function submits the selected TFs/Genes in CLUEreg, which finds optimal compounds that reverse the TF/Gene profile. High-targeted genes/TFs are those that have a positive z-score and low-targeted genes are those with negative z-score. CLUEreg requires both high-targeted and low-targeted genes/TFs to be nonempty sets.</p>
+        {% endif %}
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
@@ -677,7 +681,7 @@ Please click on the submit button after selecting the parameters to retrieve the
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body">
-        <p>Please click on the submit button in the left panel to compute targeting scores. These scores can be further paramterized using the elements of the left panel. Next, it is possible to export the targeting scores to CLUEreg for drug repurposing or for TF enrichment analysis.</p>
+        <p>Please click on the submit button in the left panel to compute targeting scores. These scores can be further paramterized using the elements of the left panel. Next, it is possible to export the targeting scores {% if regulator == 'miRNA' %}of the genes to CLUEreg for drug repurposing{% else %}to CLUEreg for drug repurposing or for TF enrichment analysis{% endif %}.</p>
         <p align="center"><img class="img-responsive" src="{% static 'images/submit_tar-01.png' %}" height=200></p>
       </div>
       <div class="modal-footer">
@@ -699,7 +703,11 @@ Please click on the submit button after selecting the parameters to retrieve the
 <script src="https://cdn.datatables.net/buttons/1.5.6/js/buttons.html5.min.js"></script>
 <script src="https://cdn.datatables.net/buttons/1.5.6/js/buttons.print.min.js"></script>
 
-<script src="{% static 'js/tourenrich.js' %}"></script> 
+<script>
+  // what the charts and the guided tour call the regulators of this network
+  var regulator = '{{ regulator }}';
+</script>
+<script src="{% static 'js/tourenrich.js' %}?v=1"></script> 
 <script>
 
   $(document).ready(function() {
@@ -783,14 +791,9 @@ $("#btnFetchTar").click(function() {
   function formField(name){
     return document.getElementById(name) || document.getElementById('id_' + name);
   }
-  var mirnaPage = slug == 'mirnadragon' || slug.substr(0,10) == 'BRCA_mirna';
-  if(slug.substr(0,3)=='ACH' || mirnaPage){
-    formField('edgetargeting').disabled = true;
-  }
-  if(mirnaPage){
-    // the regulators are miRNAs: no CLUEreg query by TF and no TF enrichment
+  if('{{ regulator }}' == 'miRNA'){
+    // no CLUEreg query by TF (and no TF enrichment: its button is off)
     formField('tfgeneselclue_1').disabled = true;
-    document.getElementById("btnenrich").classList.add("disabled");
   }
   formField('absval').onchange = function() {
     formField('brd').checked = this.checked;
@@ -850,7 +853,7 @@ var genetarscore = JSON.parse("{{genetarscore|escapejs}}");
 </script>
 
 
-<script src="{% static 'js/bartar.js' %}"></script>
+<script src="{% static 'js/bartar.js' %}?v=1"></script>
 
 
 

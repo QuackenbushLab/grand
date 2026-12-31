@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static entries %}
 
 {% block title %}Help | GRAND{% endblock %}
 
@@ -45,7 +45,7 @@
     <p><h3 id="networks" class="text-primary">1. Networks</h3>
     <h4>A. Reconstruction</h4>
     <div class="ml-3">
-    The networks can be reconstructed using the tool specified in the tool field in the data table. For example, the LCL cell line network can be built using the PANDA tool as implemented in the package netZooM version 0.1. The other fields in the datatables refer to the arguments or data sources needed for the tool. For example, PANDA requires a TF-TF PPI network, gene expression samples, and TF motif binding site. 
+    The networks can be reconstructed using the tool specified in the tool field in the data table. For example, the LCL cell line network can be built using the {{ 'PANDA'|methods }} tool as implemented in the package netZooM version 0.1. The other fields in the datatables refer to the arguments or data sources needed for the tool. For example, PANDA requires a TF-TF PPI network, gene expression samples, and TF motif binding site. 
     These data files along with their sources are provided to reconstruct the network. Since PANDA is a deterministic algorithm, reconstructing the network using the data priors and the same software release should yield the exact same network as the one available for visualization and download.
     </div>
     <br>
@@ -63,14 +63,53 @@
     <br><code>tt:</code> stands for TF targeting. TF targeting is the sum of weighted out-degrees in the network.
     <br> Networks are saved on 2 file extensions: First, a clear text <code>.csv</code> or <code>.txt</code> file for most of the networks of GRAND. More recently, we started adopting binary <code>.h5</code> files which use only 1/3 of memory space in comparison to clear text files. 
     <h5>Edge weights:</h5>
-    The edges weights are computed by PANDA, PUMA, OTTER, and LIONESS algorithms. They usually vary between -20 and 20.
-    A large value means a high likelihood of the existence of an edge between two nodes, a low negative value means a small probability of interaction between two given nodes. For DRAGON, edges weights are partial correlations between the nodes.
+    The edges weights are computed by {{ 'PANDA'|methods }}, {{ 'PUMA'|methods }}, {{ 'OTTER'|methods }}, and {{ 'LIONESS'|methods }} algorithms. They usually vary between -20 and 20.
+    A large value means a high likelihood of the existence of an edge between two nodes, a low negative value means a small probability of interaction between two given nodes. For {{ 'DRAGON'|methods }}, edges weights are partial correlations between the nodes.
     <br>Download options are available in different formats. For example <button type="button" class="btn btn-outline-primary">Edg</button> allows to download a network in <code>edges</code> format with original edge weights.</p>
     <div class="container alert alert-warning alert-dismissible fade show" role="alert">
     <strong>Important!</strong> All gene regulatory networks are complete bipartite graphs of genes*TFs edges.
     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close">
     </button>
     </div>
+    </div>
+
+    <br>
+    <h4 id="prepare">C. Preparing a network for GRAND</h4>
+    <div class="ml-3">What we need to add a network to the database. This is mostly for our own group; if you have a network for GRAND, please write to us through the <a class="text-decoration-none" href="/about/">contact form</a>.
+    <h5>The network</h5>
+    Each network is one table, its adjacency matrix: a row for each regulator (TF or miRNA) and a column for each gene, with the names of the genes in the first row, the names of the regulators in the first column, and the edge weights as numbers in the cells.
+    <pre><code>
+    ,A1BG,A1CF,A2M
+    AHR,-1.0776,0.0288,0.2432
+    AIRE,0.5127,1.3341,-0.8332
+    </code></pre>
+    <ul>
+      <li>One file for each network: the network of each sample, cell line, or genotype has its own file.</li>
+      <li>All edges, with the weights the method gave them, neither filtered nor scaled.</li>
+      <li>Every regulator and every gene once, and no empty cell.</li>
+      <li>Genes as HGNC symbols, or as Ensembl identifiers without their version (<code>ENSG00000141510</code>), but not both in one file. TFs as HGNC symbols.</li>
+    </ul>
+    <h5>The file format</h5>
+    Either of these two:
+    <ul>
+      <li><code>.csv</code>: clear text, with commas between the values. To check a file, open it on the page <a class="text-decoration-none" href="/ownnet/1/">Upload your network</a>, which reads the same table.</li>
+      <li><code>.h5</code>: binary (HDF5), the format we adopted for the newer networks. It takes a third of the space of clear text and is faster to read. It is the same table, written with pandas in Python, with 4 bytes for each number:</li>
+    </ul>
+    <pre><code>
+    import pandas as pd
+    network = pd.read_csv('network.csv', index_col=0)      # regulators in rows, genes in columns
+    network.astype('float32').to_hdf('network.h5', key='lioness', mode='w', format='fixed')
+    pd.read_hdf('network.h5')                              # reads it back
+    </code></pre>
+    <h5>What comes with it</h5>
+    <ul>
+      <li>The data it was computed from: the regulation prior (TF motifs or miRNA targets) and the PPI, both with a regulator, its target, and a weight on each line, and the gene expression, with genes in rows and samples in columns.</li>
+      <li>For networks of samples, a table with a row for each sample: its name, sex, age, and what else is known.</li>
+      <li>For the page: the method with its netZoo package and release, the precision (single or double), the source of the expression data, the version of the databases of the priors (for example STRING and CIS-BP), and the publication.</li>
+      <li>The script or notebook that computes the network from these data, for the <button type="button" class="btn btn-outline-danger btn-sm">Code</button> button.</li>
+    </ul>
+    <h5>File names</h5>
+    Lower case, with underscores, in this order: what the network is about, the source of the data, the method, and what the file holds (<code>network</code>, <code>motif</code>, <code>ppi</code>, or <code>expression</code>), for example <code>glioblastoma_tcga_panda_network.csv</code>. The <a class="text-decoration-none" target="_blank" href="https://github.com/QuackenbushLab/grand/tree/master/src/builddbDf#naming-a-new-file">full rule</a> is on GitHub.
     </div>
 
     <br><br>
@@ -154,7 +193,7 @@
     <div class="ml-3"><p align="justify"> The analysis section allows to analyse a set of TFs or genes in disease or small molecule category. It exploits the duality between TFs and genes
     in bipartite gene regulatory networks.</p>
     <p align="justify">The small molecule analysis section allows to find compounds that optimally reverse the gene targeting or the transcription factor activity patterns in the query set.</p>
-    <p align="justify">Gene targeting refers to the weighted in-degree of a given gene. Since PANDA is usually validated against ChIP-seq data, targeting can be interpreted as the binding profile of TFs for a given gene in a particular experiment. Transcription targeting activity refers to the weighted out-degree of a given transcription factor. This tool serves for hypothesis generation whereas compounds that reverse/aggravate the gene/TF targeting patterns of a given experiment are hypothetical candidates for experimental validation. </p>
+    <p align="justify">Gene targeting refers to the weighted in-degree of a given gene. Since {{ 'PANDA'|methods }} is usually validated against ChIP-seq data, targeting can be interpreted as the binding profile of TFs for a given gene in a particular experiment. Transcription targeting activity refers to the weighted out-degree of a given transcription factor. This tool serves for hypothesis generation whereas compounds that reverse/aggravate the gene/TF targeting patterns of a given experiment are hypothetical candidates for experimental validation. </p>
     <p align="justify">The overlap score is equal to card(intersect(Input_Genes_Up,Drug_Genes_down)) + card(intersect(Input_Genes_Down,Drug_Genes_Up))
      - card(intersect(Input_Genes_Up,Drugs_Genes_Up)) - card(intersect(Input_Genes_Down,Drugs_Genes_Down)). The cosine similarity compares the input vector to all the drugs. It is a signed measure that computes the direction of the vectors rather than their amplitude. In our case, we are interested in measuring the vectors of opposite directions, thus having negative cosine similarity.</p>
 
@@ -170,10 +209,10 @@
     <p align="justify">A compound of the database entered this way gets the overlap, the cosine, the P-value and the Tau of its row in the table. Only the scores of your compound are stored with the result, not its lists. The same can be done through the <a class="text-decoration-none" href="#api">API</a>, with <code>own_up</code> and <code>own_down</code> (see Tutorial 3).</p>
 
     <h4>Making the targeting profile of a compound</h4>
-    <p align="justify">The profiles of the database were made as follows. For each compound, one PANDA network was built from all its expression profiles in <a class="text-decoration-none" href="https://clue.io" target="_blank">CLUE</a>, across cell lines, doses and time points. The targeting of each TF (the sum of the weights of its edges) and of each gene (the sum of the weights of the edges that reach it) was taken from that network, and standardised across the 19,812 compounds. The TFs and genes more than 2 standard deviations above the mean are the high-targeted ones of a compound; the ones more than 2 below the mean are its low-targeted ones.</p>
+    <p align="justify">The profiles of the database were made as follows. For each compound, one {{ 'PANDA'|methods }} network was built from all its expression profiles in <a class="text-decoration-none" href="https://clue.io" target="_blank">CLUE</a>, across cell lines, doses and time points. The targeting of each TF (the sum of the weights of its edges) and of each gene (the sum of the weights of the edges that reach it) was taken from that network, and standardised across the 19,812 compounds. The TFs and genes more than 2 standard deviations above the mean are the high-targeted ones of a compound; the ones more than 2 below the mean are its low-targeted ones.</p>
     <p align="justify">For a compound of your own, with the expression profiles of treated samples and of control samples:</p>
     <ol>
-      <li>Build a PANDA network from the treated samples and another one from the control samples, with the same motif and protein-protein interaction data and the same genes, for example with <a class="text-decoration-none" href="https://netzoo.github.io" target="_blank">netZooPy, netZooR or netZooM</a>.</li>
+      <li>Build a {{ 'PANDA'|methods }} network from the treated samples and another one from the control samples, with the same motif and protein-protein interaction data and the same genes, for example with <a class="text-decoration-none" href="https://netzoo.github.io" target="_blank">netZooPy, netZooR or netZooM</a>.</li>
       <li>In each network, compute the targeting of each TF and of each gene.</li>
       <li>Subtract the control from the treated, and standardise the differences across the TFs, and across the genes.</li>
       <li>The names above 2 are the high-targeted list of the compound, the names below -2 its low-targeted list.</li>
@@ -205,29 +244,29 @@
     <br><br>
 
     <p><h3 id="wiki" class="text-primary">5. Wiki</h3>
-    <h4>PANDA</h4>
-    PANDA is a method that allows the inference of a TF to gene bipartite gene regulatory network by integrating three data sources: 1) gene coexpression, 2) TF PPI network, and 3) TF motif network. Details and examples can be found <a href="https://netzoo.github.io/zooanimals/panda/" class="text-decoration-none" target="_blank">here</a>.
+    <h4>{{ 'PANDA'|methods }}</h4>
+    PANDA is a method that allows the inference of a TF to gene bipartite gene regulatory network by integrating three data sources: 1) gene coexpression, 2) TF PPI network, and 3) TF motif network. Details and examples can be found <a href="https://netzoo.github.io/zooanimals/panda/panda/" class="text-decoration-none" target="_blank">here</a>.
     PANDA was compared to <a href='https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0064832' class="text-decoration-none" target="_blank">four other inference methods</a> using ChIP-ChIP data in yeast in three conditions: TF knockout (KO), cell cycle (CC), and stress response (SR).
     <div class=" col-12">
       <canvas id="cellbar" style="width:100%; height:400px;"></canvas>
     </div>
-    <h4>OTTER</h4>
-    OTTER is an implementation of PANDA that uses convex optimization to infer the gene regulatory network. OTTER assumes that PPI and coexpression networks are projections of the regulatory network on the TF and Gene space and infers the network by optimizing graph matching between the three input networks. Details and examples can be found <a href="https://netzoo.github.io/zooanimals/otter/" class="text-decoration-none" target="_blank">here</a>.
+    <h4>{{ 'OTTER'|methods }}</h4>
+    OTTER is an implementation of PANDA that uses convex optimization to infer the gene regulatory network. OTTER assumes that PPI and coexpression networks are projections of the regulatory network on the TF and Gene space and infers the network by optimizing graph matching between the three input networks. Details and examples can be found <a href="https://netzoo.github.io/zooanimals/panda/otter/" class="text-decoration-none" target="_blank">here</a>.
     The accuracy of OTTER networks has been benchmarked against ChIP-seq data in <a href="https://grand.networkmedicine.org/cancers/Breast_cancer/" class="text-decoration-none" target="_blank">breast</a> cancer, <a href="https://grand.networkmedicine.org/cancers/Liver_cancer/" class="text-decoration-none" target="_blank">liver</a> cancer, and <a href="https://grand.networkmedicine.org/cancers/Cervix_cancer/" class="text-decoration-none" target="_blank">cervix</a> cancer.
-    <h4>PUMA</h4>
-    PUMA is an implementation of PANDA that infers miRNA to gene bipartite networks by integrating two data sources: 1) gene coexpression and 2) miRNA target networks. Details and examples can be found <a href="https://netzoo.github.io/zooanimals/puma/" class="text-decoration-none" target="_blank">here</a>.
-    <h4>LIONESS</h4>
-    LIONESS allows to estimate single-sample gene regulatory networks from one aggregate network such as PANDA, PUMA, or coexpression networks. Details and examples can be found <a href="https://netzoo.github.io/zooanimals/lioness/" class="text-decoration-none" target="_blank">here</a>.
-    <h4>BONOBO</h4>
+    <h4>{{ 'PUMA'|methods }}</h4>
+    PUMA is an implementation of PANDA that infers miRNA to gene bipartite networks by integrating two data sources: 1) gene coexpression and 2) miRNA target networks. Details and examples can be found <a href="https://netzoo.github.io/zooanimals/panda/puma/" class="text-decoration-none" target="_blank">here</a>.
+    <h4>{{ 'LIONESS'|methods }}</h4>
+    LIONESS allows to estimate single-sample gene regulatory networks from one aggregate network such as PANDA, PUMA, or coexpression networks. Details and examples can be found <a href="https://netzoo.github.io/zooanimals/ss/lioness/" class="text-decoration-none" target="_blank">here</a>.
+    <h4>{{ 'BONOBO'|methods }}</h4>
     BONOBO estimates a coexpression network for each sample of a dataset. These single-sample coexpression networks can then be given to PANDA to build single-sample gene regulatory networks (BONOBO-PANDA). Details and examples can be found <a href="https://netzoo.github.io/zooanimals/ss/bonobo/" class="text-decoration-none" target="_blank">here</a>.
-    <h4>DRAGON</h4>
+    <h4>{{ 'DRAGON'|methods }}</h4>
     DRAGON allows the simultaneous inference of multi-layer Gaussian Graphical Model (GGM) omic networks. DRAGON allows the estimation of partial correlations using a low number of sample by implementing covariance shrinkage. Details and examples can be found <a href="https://netzoo.github.io/zooanimals/dragon/" class="text-decoration-none" target="_blank">here</a>.
     DRAGON was compared to GGM for the accuracy to identify edges in single-cell multiomic dataset of simultaneously measured transcriptome and epitope (<a href="https://www.nature.com/articles/nmeth.4380" class="text-decoration-none" target="_blank">CITE-seq</a>) for 6 different sample sizes.
     <div class=" col-12">
       <canvas id="dragonbar" style="width:100%; height:400px;"></canvas>
     </div>
-    <h4>EGRET</h4>
-    EGRET builds genotype-specific gene regulatory networks by integrating genomic variant information such as eQTLs and their effects on TF binding. EGRET seeds the PANDA algorithm with additional data that allows to reconstruct a network that is specific for a given genotype; these additional inputs are genotype data (vcf files), <a href="https://doi.org/10.1093/nar/gkz363" class="text-decoration-none" target="_blank">QBiC-Pred</a> prediction of TF binding alteration for each genotype, and eQTL data. Additional details and examples can be found <a href="https://netzoo.github.io/zooanimals/egret/" target="_blank" class="text-decoration-none">here</a>.
+    <h4>{{ 'EGRET'|methods }}</h4>
+    EGRET builds genotype-specific gene regulatory networks by integrating genomic variant information such as eQTLs and their effects on TF binding. EGRET seeds the PANDA algorithm with additional data that allows to reconstruct a network that is specific for a given genotype; these additional inputs are genotype data (vcf files), <a href="https://doi.org/10.1093/nar/gkz363" class="text-decoration-none" target="_blank">QBiC-Pred</a> prediction of TF binding alteration for each genotype, and eQTL data. Additional details and examples can be found <a href="https://netzoo.github.io/zooanimals/panda/egret/" target="_blank" class="text-decoration-none">here</a>.
     <h4>Gene/TF/miRNA targeting</h4>
     Targeting is a score for directed bipartite networks. For source nodes (TFs/miRNA), targeting is the weighted outdegree, i.e., the sum of edge weights originating from the node. For target nodes (Genes), targeting is the weighted indegree, i.e., the sum of edge weights reaching the node. 
     This score has been detailed in <a href="https://doi.org/10.3389/fgene.2021.649942" class="text-decoration-none" target="_blank">Weighill et al. 2021</a>.
@@ -244,7 +283,7 @@
 
     <p><h3 id="api" class="text-primary">6. API</h3>
     <h4>A. Documentation</h4>
-    <div class="ml-3">GRAND has an API that allows accessing and filtering the data programmatically to perform large-scale downloads. The full API documentation is available at <a class="text-decoration-none" target="_blank" href="https://grand.networkmedicine.org/redoc/">https://grand.networkmedicine.org/redoc/</a>.
+    <div class="ml-3">GRAND has an API that allows accessing and filtering the data programmatically to perform large-scale downloads. The full API documentation is available at <a class="text-decoration-none" target="_blank" href="https://grand.networkmedicine.org/redoc/">https://grand.networkmedicine.org/redoc/</a>; the field at its top searches the endpoints, their parameters and the fields of the answers.
     A web view of the API is also available for <a class="text-decoration-none" target="_blank" href="https://grand.networkmedicine.org/api/v1/cancerapi/">cancer type</a>, <a class="text-decoration-none" target="_blank" href="https://grand.networkmedicine.org/api/v1/geneapi/">genes</a>, <a class="text-decoration-none" target="_blank" href="https://grand.networkmedicine.org/api/v1/tissueapi/">tissues</a>, <a class="text-decoration-none" target="_blank" href="https://grand.networkmedicine.org/api/v1/drugapi/">drug networks</a>, and the <a class="text-decoration-none" target="_blank" href="https://grand.networkmedicine.org/api/v1/phenotypes/">phenotypic variables</a> of the samples.
     The two analysis tools can be run through the API as well: <a class="text-decoration-none" href="/cluereg/">CLUEreg</a> at <code>/api/v1/cluereg/</code> and the <a class="text-decoration-none" href="/disease/">enrichment analysis</a> at <code>/api/v1/tfenrichment/</code> (see Tutorial 3 below).
     The <a class="text-decoration-none" href="{% url 'search' %}">search</a> among all networks by sex, age, tissue, cancer type and other attributes is at <code>/api/v1/networks/</code>. With <code>format=csv</code> it gives a table: <code>pandas.read_csv('https://grand.networkmedicine.org/api/v1/networks/?type=LUAD&amp;sex=female&amp;format=csv')</code>.
@@ -312,7 +351,7 @@
     </div>
     <h4>C. Tutorial 2</h4>
     <div class="ml-3">It is possible to rebuild the networks hosted in grand database using the metadata provided with each network. For example, we can rebuild the <a target="_blank" style="text-decoration:none" href='/cell'>LCL cell line network</a> using the provided prior data.
-    A closer look at the LCL cell line entry shows that the network has been reconstructed using the tool PANDA, as implemented in <a target="_blank" style="text-decoration:none" href='http://netzoo.github.io'>netZooM</a> version 0.1. PANDA takes as input, a PPI network,
+    A closer look at the LCL cell line entry shows that the network has been reconstructed using the tool {{ 'PANDA'|methods }}, as implemented in <a target="_blank" style="text-decoration:none" href='http://netzoo.github.io'>netZooM</a> version 0.1. PANDA takes as input, a PPI network,
     gene expression data, and TF DNA binding motif data. These priors are provided along with the network. Since the network has been reconstructed in MATLAB, the following MATLAB tutorial goes through all the steps of downloading
     the priors through programmatic access and the reconstruction of the network: <a target="_blank" style="text-decoration:none"  href='https://github.com/netZoo/netZooM/tree/devel/tutorials/grand_db'>Using GRAND database's API for reproducible network reconstruction</a>.</div>
     The code is provided using <button type="button" class="btn btn-outline-danger">Code</button> button. For networks generated using MATLAB, the .m script can be downloaded, however, for open-source languages (R and Python), the code is provided as Jupyter notebooks hosted on a cloud server called <a target="_blank" style="text-decoration:none" href="https://netbooks.networkmedicine.org">netbooks</a>.

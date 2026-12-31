@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static filelabels %}
+{% load static filelabels entries %}
 
 {% block title %}Cancer networks | GRAND{% endblock %}
 
@@ -88,23 +88,23 @@
         <div class="card ">
   <div class="card-body" id="networks">
     <h5 class="card-title">Tool description</h5>
-    <p class="card-text">{% if tool == 'lioness' or tool == 'lionessh5' %}<a href="https://netzoo.github.io/zooanimals/panda/" style="text-decoration:none" target="_blank">PANDA</a> reconstructs a gene regulatory network using TF PPI, TF DNA binding motif, and gene expression samples. <a href="https://netzoo.github.io/zooanimals/lioness/" style="text-decoration:none" target="_blank">LIONESS</a> reconstructs patient-specific <a href="https://netzoo.github.io/zooanimals/panda/" style="text-decoration:none" target="_blank">PANDA</a> networks for each gene expression sample. 
+    <p class="card-text">{% if tool == 'lioness' or tool == 'lionessh5' %}<a href="https://netzoo.github.io/zooanimals/panda/panda/" style="text-decoration:none" target="_blank">PANDA</a> reconstructs a gene regulatory network using TF PPI, TF DNA binding motif, and gene expression samples. <a href="https://netzoo.github.io/zooanimals/ss/lioness/" style="text-decoration:none" target="_blank">LIONESS</a> reconstructs patient-specific <a href="https://netzoo.github.io/zooanimals/panda/panda/" style="text-decoration:none" target="_blank">PANDA</a> networks for each gene expression sample. 
 			    To download patient-specific networks, you can check <a href='#cardtissuetcga' style="text-decoration:none">the phenotypic information of the TCGA dataset</a>{% if geo == 'yes' %} or <a href='#cardtissuegeo' style="text-decoration:none">the phenotypic information of the {% if slug == 'GBM' %}GGN{% else %}GEO{% endif %} dataset</a>{% endif %}. You can also select the networks by
                             clinical variables or download all the samples in a single file. 
                             {% elif tool == 'otter' %}
-                            Like <a href="https://netzoo.github.io/zooanimals/panda/" style="text-decoration:none" target="_blank">PANDA</a>, <a href="https://netzoo.github.io/zooanimals/otter/" style="text-decoration:none" target="_blank">OTTER</a> reconstructs a gene regulatory network from the TF PPI, TF DNA binding motif, and gene expression samples. 
+                            Like <a href="https://netzoo.github.io/zooanimals/panda/panda/" style="text-decoration:none" target="_blank">PANDA</a>, <a href="https://netzoo.github.io/zooanimals/panda/otter/" style="text-decoration:none" target="_blank">OTTER</a> reconstructs a gene regulatory network from the TF PPI, TF DNA binding motif, and gene expression samples. 
                             OTTER formulates network inference as a well-defined objective function that optimizes the graph matching of the three network priors. Check <a href='#cardtissuetcga' style="text-decoration:none">the phenotypic information</a> for the clinical variables of the samples that were used to reconstruct the network.
                             {% endif %}
                           
-          {% if tool == 'panda' %}<a href="https://netzoo.github.io/zooanimals/panda/" style="text-decoration:none" target="_blank">PANDA</a> reconstructs a gene regulatory network using TF PPI, TF DNA binding motif, and gene expression samples. 
+          {% if tool == 'panda' %}<a href="https://netzoo.github.io/zooanimals/panda/panda/" style="text-decoration:none" target="_blank">PANDA</a> reconstructs a gene regulatory network using TF PPI, TF DNA binding motif, and gene expression samples. 
           You can check <a href='#cardtissuetcga' style="text-decoration:none">the phenotypic information</a> for the clinical variables of the samples that were used to reconstruct the network.
           {% endif %}
           <br>The variable Samples indicates the number of samples used for network reconstruction. For single-sample networks, clicking the number of samples links to the phenotypic variable table and the individual
           networks. The number in the Sample variable and the phenotypic variable table may be different because the table can include samples from other studies. For example, in colon cancer, 444 TCGA samples were
-          used to build LIONESS networks in a first study and 445 samples were used for a more recent study. The superset of both TCGA samples is comprised of 487 samples, which is the size of the pheotypic variables
+          used to build {{ 'LIONESS'|methods }} networks in a first study and 445 samples were used for a more recent study. The superset of both TCGA samples is comprised of 487 samples, which is the size of the pheotypic variables
           table. This discrepancy is due to different pre-processinng techniques, inclusion/exclusion criteria, and sample quality-control.
           </p>
-          {% if lungsets %}<p class="card-text">The entries marked "by sex", "male" and "female" are networks built separately for men and for women: an aggregate <a href="https://netzoo.github.io/zooanimals/panda/" style="text-decoration:none" target="_blank">PANDA</a> network of each sex, and a <a href="https://netzoo.github.io/zooanimals/lioness/" style="text-decoration:none" target="_blank">LIONESS</a> network of each sample, computed from the model of its sex. Their samples are listed further down this page: {% for set in lungsets %}{% if not forloop.first %}; {% endif %}<a href="#card{{ set.key }}" style="text-decoration:none">{{ set.short }}</a>{% endfor %}.</p>{% endif %}
+          {% if lungsets %}<p class="card-text">The entries marked "by sex", "male" and "female" are networks built separately for men and for women: an aggregate <a href="https://netzoo.github.io/zooanimals/panda/panda/" style="text-decoration:none" target="_blank">PANDA</a> network of each sex, and a <a href="https://netzoo.github.io/zooanimals/ss/lioness/" style="text-decoration:none" target="_blank">LIONESS</a> network of each sample, computed from the model of its sex. Their samples are listed further down this page: {% for set in lungsets %}{% if not forloop.first %}; {% endif %}<a href="#card{{ set.key }}" style="text-decoration:none">{{ set.short }}</a>{% endfor %}.</p>{% endif %}
         <table id="tissuestable" class="table table-hover" style="width: 100%">
                 <thead>
                   <tr>
@@ -128,7 +128,14 @@
                       title="Data sources"
                       data-bs-content="Directly download the PPI prior used for the generation of the network and check the link to the original PPI database and its version.">
                     </i></th>
-                    <th scope="col">Motif</th>
+                    <th scope="col">Motif<br><i class="far fa-question-circle"
+                      data-bs-toggle="popover"
+                      data-bs-trigger="hover"
+                      data-bs-animation="false"
+                      data-bs-placement="top"
+                      title="Data sources"
+                      data-bs-content="Directly download the regulation prior used for the generation of the network. The link leads to the database it was made from, and names its version.">
+                    </i></th>
                     <th scope="col">Expression</th>
                     <th scope="col">Regulator</th>
                     <th scope="col">nReg</th>
@@ -141,7 +148,7 @@
                       data-bs-animation="false"
                       data-bs-placement="top"
                       title="Computation precision"
-                      data-bs-content="S=Single, D=Double">
+                      data-bs-content="The precision the tool was run with: S=Single, D=Double">
                     </i></th>
                     <th scope="col">Reference</th>
                   </tr>
@@ -151,15 +158,15 @@
                     <tr>
                       <th scope="row">{{ forloop.counter }}</th>
                       <td>{{ tissue.cancer }}{% if tissue.subset %}, {{ tissue.subset }}{% endif %}{% if tissue.run %}<br><small class="text-muted">run of {{ tissue.run }}</small>{% endif %}</td>
-                      <td>{{ tissue.tool }}</td>
+                      <td>{{ tissue.tool|methods }}</td>
                       <td>{{ tissue.netzoo }} <a href="{{ tissue.netzooLink }}" class="text-decoration-none">{{ tissue.netzooRel }}</a></td>
                       <td><div class="btn-group-sm" role="group" aria-label="{% entrylabel tissue %}"><a href="{{ tissue.network }}" title="{% filelabel tissue 'network' %}" class="btn btn-outline-primary position-relative" role="button">Adj<span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-primary"><i class="fas fa-download"></i></span></a><a href="{{ tissue.script }}" title="{% filelabel tissue 'script' %}" class="btn btn-outline-danger" role="button">Code</a><a href="{{ tissue.cancerLink }}" class="btn btn-outline-success" role="button">Vis</a></div></td>
                       {% if tissue.tool == 'BONOBO' %}
                         <td>-</td>
                         <td>-</td>
                       {% else %}
-                        <td><a href="{{ tissue.ppi }}" title="{% filelabel tissue 'ppi' %}"><i class="fas fa-download"></i></a> <a href="{{ tissue.ppiLink }}" title="{% filelabel tissue 'ppiLink' %}"><i class="fas fa-link"></i></a></td>
-                        <td><a href="{{ tissue.motif }}" title="{% filelabel tissue 'motif' %}"><i class="fas fa-download"></i></a>{% if tissue.motifDesc2 and tissue.motifDesc2 != '-' %} <a href="{{ tissue.motif2 }}" title="{% filelabel tissue 'motif2' %}"><i class="fas fa-download"></i></a>{% endif %}</td>
+                        <td><a href="{{ tissue.ppi }}" title="{% filelabel tissue 'ppi' %}"><i class="fas fa-download"></i></a> {% priorsource tissue 'ppi' %}</td>
+                        <td><a href="{{ tissue.motif }}" title="{% filelabel tissue 'motif' %}"><i class="fas fa-download"></i></a>{% if tissue.motifDesc2 and tissue.motifDesc2 != '-' %} <a href="{{ tissue.motif2 }}" title="{% filelabel tissue 'motif2' %}"><i class="fas fa-download"></i></a>{% endif %} {% priorsource tissue 'motif' %}</td>
                       {% endif %}
                       <td><a href="{{ tissue.expression }}" title="{% filelabel tissue 'expression' %}"><i class="fas fa-download"></i></a> <a href="{{ tissue.expLink }}" title="{% filelabel tissue 'expLink' %}"><i class="fas fa-link"></i></a></td>
                       <td>{{ tissue.regulator }}</td>
@@ -171,7 +178,7 @@
                       {% else %}
                         <td><a href="{{ tissue.cardref }}" class="text-decoration-none">{{ tissue.samples }}</a></td>
                       {% endif %}
-                      <td><span class="badge rounded-pill bg-primary">D</span></td>
+                      <td>{% precision tissue %}</td>
                       {% if tissue.tool == 'OTTER' %}
                       <td><a href="#"><i class="fas fa-book" data-bs-toggle="modal" data-bs-target="#exampleModal-{{ forloop.counter }}"></i></a>{% if tissue.refs3 and tissue.refs3 != '#' %}<a href="{{ tissue.refs3 }}" target="_blank"><i class="fas fa-book"></i></a>{% endif %}</td>
                         <!-- Modal 1-->
@@ -1041,7 +1048,7 @@
 
 {% block scripts %}
 <!-- Load tour components-->
-<script src="{% static 'js/tourenrich.js' %}"></script> 
+<script src="{% static 'js/tourenrich.js' %}?v=1"></script> 
 
 <script>
 // Basic example

@@ -25,11 +25,11 @@ class Network:
     """A network and what the search knows of it; what its source does not say is None."""
     network: str                # the address of its file
     size_mb: float
-    kind: str                   # 'single-sample' or 'aggregate'
+    kind: str                   # 'single-sample', 'genotype-specific' or 'aggregate'
     group: str                  # 'tissues', 'cancers' or 'cells', the sections of the site
     type: str                   # which tissue, cancer or cells
     code: str                   # the TCGA code of a cancer
-    sample: str                 # the sample of a single-sample network
+    sample: str                 # the sample of a single-sample network, the person or the cell line of a genotype-specific one
     name: str                   # the name of a cell line, besides its identifier
     samples: int                # the number of samples an aggregate network is the network of
     sex: str                    # 'female' or 'male'; 'both' for an aggregate network of samples of both
@@ -196,24 +196,33 @@ def note(entry, sample=None):
     return ', '.join(filter(None, said)) or None
 
 
+def genotypeSpecific(entry):
+    """Whether its networks are of one genotype each: EGRET gives PANDA the variants of a person or of a cell line."""
+    return entry.tool == 'EGRET'
+
+
 def singleSample(table, sample, address, size, entry, page):
     file = re.sub(r'\.\w+$', '', address.rsplit('/', 1)[1])
     return Network(
-        network=address, size_mb=float(size.split()[0]), kind='single-sample', group=entry.group, type=entry.type, code=entry.code,
-        sample=sample['sample'], name=sample.get('name'), samples=None, sex=sample.get('sex'), age=sample.get('age'), race=race(sample.get('race')),
+        network=address, size_mb=float(size.split()[0]), kind='genotype-specific' if genotypeSpecific(entry) else 'single-sample',
+        group=entry.group, type=entry.type, code=entry.code, sample=sample['sample'], name=sample.get('name'), samples=None,
+        sex=sample.get('sex'), age=sample.get('age'), race=race(sample.get('race')),
         stage=stage(sample.get('stage')), vital_status=vital_status(sample.get('vital_status')), data=data(table.source), source=table.source,
         tool=entry.tool, software=entry.software, regulators=entry.regulators, note=note(entry, sample), publication=entry.publication, doi=entry.row.refs,
         page='/networks/aggregate/%s/' % underscored(page.format(sample=sample['sample'], file=file, code=entry.code)), landing_page=entry.landing_page)
 
 
 def aggregate(entry, sexes):
-    """The network of all samples of a type, or of its men or its women; `sexes` are those of the samples."""
+    """The network of all samples of a type, or of its men or its women; `sexes` are those of the samples.  An entry with the
+    network of one cell line is here too: it has a file, and no table of samples."""
+    genotype = genotypeSpecific(entry)
     sex = getattr(entry.row, 'subset', '')
     if sex not in ('female', 'male'):
         sex = SEX.get(entry.type) or ('both' if len(sexes) > 1 else next(iter(sexes), None))
     return Network(
-        network=entry.network, size_mb=aggregateSizes().get(path(entry.network)), kind='aggregate', group=entry.group, type=entry.type,
-        code=entry.code, sample=None, name=None, samples=int(entry.row.samples), sex=sex, age=None, race=None, stage=None, vital_status=None,
+        network=entry.network, size_mb=aggregateSizes().get(path(entry.network)), kind='genotype-specific' if genotype else 'aggregate',
+        group=entry.group, type=entry.type, code=entry.code, sample=entry.type if genotype else None, name=None,
+        samples=None if genotype else int(entry.row.samples), sex=sex, age=None, race=None, stage=None, vital_status=None,
         data=data(entry.source), source=entry.source, tool=entry.tool, software=entry.software, regulators=entry.regulators, note=note(entry),
         publication=entry.publication, doi=entry.row.refs, page=entry.page, landing_page=entry.landing_page)
 
@@ -326,8 +335,9 @@ FILTERS = {one.name: one for one in (
     Years('age_from', 'Age from', 'youngest age, in years'),
     Years('age_to', 'Age to', 'oldest age, in years'),
     Sample(),
-    Choice('kind', 'Network', '`single-sample` for the network of one sample, `aggregate` for the one network of all samples of a type',
-           {'single-sample': 'Single sample', 'aggregate': 'Aggregate, of all samples'}),
+    Choice('kind', 'Network', '`single-sample` for the network of one sample, `genotype-specific` for the network of one genotype (EGRET), '
+           '`aggregate` for the one network of all samples of a type',
+           {'single-sample': 'Single sample', 'genotype-specific': 'Genotype-specific', 'aggregate': 'Aggregate, of all samples'}),
     Choice('race', 'Race', 'race of the donor, in the words of TCGA',
            {'white': 'White', 'black or african american': 'Black or African American', 'asian': 'Asian',
             'american indian or alaska native': 'American Indian or Alaska Native',

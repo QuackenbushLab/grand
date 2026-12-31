@@ -1,3 +1,7 @@
+// The regulators of the network: TFs, unless the page says otherwise
+var tourRegulator = window.regulator || 'TF';
+var tourOnlyTFs   = tourRegulator == 'TF' ? '' : ' It is for networks of TFs only, not for this one, whose regulators are miRNAs.';
+
 var recuerdaAgentes = introJs.tour();
 recuerdaAgentes.setOptions({
     showStepNumbers: true,
@@ -36,7 +40,7 @@ recuerdaAgentes2.setOptions({
         },
         {
             element: '#step7',
-            intro: 'The number of TFs can be selected too by either absolute or signed values.',
+            intro: 'The number of ' + tourRegulator + 's can be selected too by either absolute or signed values.',
         },
         {
             element: '#btnFetchTar',
@@ -52,11 +56,11 @@ recuerdaAgentes2.setOptions({
         },
         {
             element: '#btnenrich',
-            intro: 'The first one is TF enrichment analysis. Clicking the TF button allows to send targeting results to TF enrichment tool.',
+            intro: 'The first one is TF enrichment analysis. Clicking the TF button allows to send targeting results to TF enrichment tool.' + tourOnlyTFs,
         },
         {
             element: '#step12',
-            intro: 'The second one in drug repurposing using CLUEreg which finds drugs that reverse a TF or gene targeting scores. Clicking this button specifies that the analysis will be done on TF targeting score.',
+            intro: 'The second one in drug repurposing using CLUEreg which finds drugs that reverse a TF or gene targeting scores. Clicking this button specifies that the analysis will be done on TF targeting score.' + tourOnlyTFs,
         },
         {
             element: '#step13',
@@ -111,7 +115,7 @@ recuerdaAgentes3.setOptions({
         },
         {
             element: '#step7',
-            intro: 'The number of TFs can be selected too by either absolute or signed values.',
+            intro: 'The number of ' + tourRegulator + 's can be selected too by either absolute or signed values.',
         },
         {
             element: '#btnFetchTar',
@@ -127,11 +131,11 @@ recuerdaAgentes3.setOptions({
         },
         {
             element: '#btnenrich',
-            intro: 'The first one is TF enrichment analysis. Clicking the TF button allows to send targeting results to TF enrichment tool.',
+            intro: 'The first one is TF enrichment analysis. Clicking the TF button allows to send targeting results to TF enrichment tool.' + tourOnlyTFs,
         },
         {
             element: '#step12',
-            intro: 'The second one in drug repurposing using CLUEreg which finds drugs that reverse a TF or gene targeting scores. Clicking this button specifies that the analysis will be done on TF targeting score.',
+            intro: 'The second one in drug repurposing using CLUEreg which finds drugs that reverse a TF or gene targeting scores. Clicking this button specifies that the analysis will be done on TF targeting score.' + tourOnlyTFs,
         },
         {
             element: '#step13',

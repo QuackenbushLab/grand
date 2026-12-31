@@ -1,0 +1,171 @@
+Trait,Ancestry,Count,TFs
+Multiple sclerosis,EU,34,"BACH2,BATF,EOMES,ETV7,FOXP1,GFI1,HHEX,HOXA1,IKZF1,IKZF3,IRF8,JAZF1,JDP2,MAF,MYC,NFKB1,OLIG3,POU5F1B,REL,SATB1,SLC2A4RG,SOX8,SP110,SP140,SPI1,STAT3,STAT4,TCF7,TEAD2,TET2,ZBTB46,ZNF438,ZNF746,ZNF774"
+C-reactive protein,EU,9,"ASCL1,HEYL,HNF1A,HNF4A,IRF1,MLXIPL,RFX6,RORA,SALL1"
+Acute lymphoblastic leukemia B-cell precursor,EU,4,"ARID5B,CEBPE,GATA3,IKZF1"
+Stroke ischemic,EU,4,"CDC5L,PITX2,TWIST1,ZFHX3"
+Acute lymphoblastic leukemia childhood,EU,4,"ARID5B,CEBPE,IKZF1,TP63"
+Prostate cancer,AS,5,"IRX4,KLF5,NKX3-1,POU5F1B,RFX6"
+Breast cancer,EU,14,"BARX2,DLX2,EBF1,FOXQ1,HNF4G,KLF4,NR2F6,OSR1,OVOL1,PAX9,POU5F1B,TCF7L2,TET2,ZNF365"
+Prostate cancer,EU,14,"BHLHA15,EBF2,GRHL1,NKX3-1,POU5F1B,SALL3,SKIL,SLC2A4RG,SP8,TBX5,TET2,ZBTB38,ZGPAT,ZNF652"
+Type 2 diabetes,EU,13,"BCL11A,DMRTA2,HHEX,HMG20A,HMGA2,HNF1A,HNF4A,JAZF1,POU5F1,PPARG,RREB1,TCF7L2,ZBED3"
+Thyroid hormone levels,EU,7,"FOXE1,GLIS3,LHX3,MAF,NFIA,NR3C2,SOX9"
+Systemic lupus erythematosus,EU+AA+AS+HA,21,"ARID5B,ATF6B,ELF1,ETS1,GTF2IRD1,HIC2,IKZF1,IKZF2,IKZF3,IRF8,JAZF1,MECP2,MYNN,PCGF6,PPARD,PRDM1,SNAI1,STAT4,TCF7,TET3,ZNF76"
+Chronic lymphocytic leukemia,EU,7,"IRF4,IRF8,LEF1,MYNN,POU5F1B,SP110,SP140"
+Atrial fibrillation,EU,4,"ESR2,PITX2,PRRX1,ZFHX3"
+Ulcerative colitis,EU,16,"HES5,HNF4A,HOXA13,IKZF3,IRF5,IRF8,NFKB1,NKX2-3,NR5A2,OLIG3,PRDM1,SLC2A4RG,SNAPC4,ZBTB40,ZFP90,ZGPAT"
+Menarche age at onset,EU,9,"ARNTL,BSX,LIN28B,NFAT5,NR4A2,PRDM13,RXRG,SKOR2,ZNF483"
+Rheumatoid arthritis,EU,18,"ARID5B,EOMES,ETS1,GATA3,GRHL2,IKZF3,IKZF4,IRF4,IRF5,IRF8,JAZF1,OLIG3,POU3F1,RBPJ,REL,RUNX1,STAT4,ZNF438"
+Systemic lupus erythematosus,AS,11,"HIC2,IKZF2,IKZF3,IRF5,IRF8,JAZF1,MECP2,PRDM1,STAT4,TCF7,TRAFD1"
+Pulmonary function,EU,7,"MECOM,RARB,TWIST2,ZKSCAN3,ZSCAN12,ZSCAN23,ZSCAN31"
+Orofacial clefts,EU,4,"IRF6,MAFB,PAX7,VAX1"
+Height,AS,5,"HMGA1,LCORL,PLAG1,ZBTB38,ZBTB7C"
+Hodgkin lymphoma,EU,3,"EOMES,GATA3,TCF3"
+Bone mineral density,EU,5,"CSRNP3,FOXL1,MEF2C,SOX6,ZBTB40"
+Urate levels,EU,8,"HLF,HNF4G,MAF,MLXIP,MLXIPL,NFAT5,OVOL1,RREB1"
+Height,AA,5,"HMGA2,LCORL,PPARD,ZBTB38,ZNF76"
+Blood pressure,AA,2,"EVX1,SOX6"
+Inflammatory bowel disease,EU,26,"BACH2,CEBPB,CREM,FOSL1,FOSL2,HHEX,IKZF1,IKZF3,IRF8,NKX2-3,OLIG3,PLAGL2,PRDM1,RORC,SATB1,SLC2A4RG,SMAD3,SNAPC4,STAT3,STAT4,ZBTB40,ZFP91,ZGPAT,ZNF300,ZNF365,ZNF831"
+Telomere length,EU,4,"MYNN,ZNF257,ZNF676,ZNF729"
+Height,EU,36,"BNC2,DOT1L,E2F1,ESR1,ETV6,FLI1,HMGA1,HMGA2,JAZF1,L3MBTL3,LCORL,LIN28A,LIN28B,MEF2C,NFATC4,NFIC,NME2,PITX1,PPARD,REST,RUNX2,SCMH1,SIX1,STAT2,TEAD1,TEAD3,TET2,ZBTB24,ZBTB38,ZFAT,ZNF311,ZNF341,ZNF346,ZNF367,ZNF462,ZNF652"
+Behcets disease,AS,2,"STAT4,TFCP2L1"
+PR interval,AA,2,"MEIS1,TBX5"
+Renal cell carcinoma,EU,2,"EPAS1,ZEB2"
+Obesity,EU,8,"ETV5,HNF4G,HOXB3,MAF,SKOR1,TFAP2B,ZFP64,ZZZ3"
+Myopia pathological,EU,6,"FLI1,KLF5,SCML4,ZNF536,ZNF672,ZNF692"
+Hair color,EU,4,"CENPBD1,E2F1,IRF4,ZNF276"
+Breast cancer,AS,2,"ESR1,ZNF365"
+Central corneal thickness,EU,2,"FOXO1,ZNF469"
+Fasting glucose-related traits interaction with BMI,EU,5,"FOXA2,NR1H3,PDX1,PROX1,TCF7L2"
+Systemic lupus erythematosus,EU,14,"ARID5B,ATF6B,ELF1,ETS1,HIC2,IKZF1,IKZF3,IRF5,IRF8,JAZF1,POU5F1,PRDM1,STAT4,TET3"
+Colorectal cancer,AS,3,"GATA3,POU5F1B,TCF7L2"
+Systemic sclerosis,EU,4,"IRF5,IRF8,SOX5,STAT4"
+Birth weight,EU,2,"HMGA2,LCORL"
+Pancreatic cancer,AS,2,"BACH1,KLF5"
+PR interval,EU,2,"MEIS1,TBX3"
+Tanning,EU,3,"CENPBD1,IRF4,ZNF276"
+Crohns disease,AS,3,"ELF1,SOX11,STAT3"
+Age-related hearing impairment interaction,EU,8,"EBF1,MEIS1,PBX3,ZFP69,ZNF248,ZNF25,ZNF33A,ZNF684"
+Hypothyroidism,EU,2,"FOXE1,XPA"
+Immune reponse to smallpox secreted IL-1beta,EU,2,"EVX1,GATA3"
+Male-pattern baldness,EU,3,"AR,PAX1,TWIST2"
+Ovarian cancer,EU,3,"BNC2,HOXD3,NR2F6"
+Bone mineral density,AS,12,"CSRNP3,FOXL1,HOXC4,HOXC5,MEF2C,MTERF2,SALL1,SOX6,SP7,USF3,ZBTB40,ZNF408"
+Self-reported allergy,EU,4,"GATA3,IKZF3,NFATC2,SMAD3"
+Primary biliary cirrhosis,EU,5,"IKZF3,IRF5,IRF8,NFKB1,SPIB"
+Asthma,AS,2,"GATA3,IKZF4"
+Atopic dermatitis,EU,2,"ATF6B,OVOL1"
+QRS duration,EU,2,"KLF12,TBX5"
+Bladder cancer,EU,3,"MYC,MYNN,TP63"
+Immune response to smallpox vaccine IL-6,EU,3,"MKX,SMAD4,ZHX2"
+Corneal structure,EU,5,"ARID5B,FOXO1,NR3C2,SMAD3,ZNF469"
+PR segment,EU,2,"MEIS1,TBX3"
+Renal function-related traits BUN,AS,3,"MECOM,PAX8,UNCX"
+Migraine,EU,2,"MEF2D,PRDM16"
+Crohns disease,EU,7,"CREM,IKZF1,IKZF3,NKX2-3,PRDM1,ZNF300,ZNF365"
+Basal cell carcinoma,EU,3,"CENPBD1,TP53,ZNF276"
+Multiple myeloma,EU,2,"MYNN,POU5F1"
+Adiposity,EU,1,TFAP2B
+Red blood cell traits,EU,8,"BCL11A,HEYL,IKZF1,KLF1,MAX,NKX2-3,THRB,ZBTB38"
+Colorectal cancer,EU,4,"ATF1,GATA3,MYNN,POU5F1B"
+Juvenile idiopathic arthritis,EU,6,"IRF1,JAZF1,RUNX1,RUNX3,STAT1,STAT4"
+Primary biliary cirrhosis,AS,2,"IKZF3,POU2AF1"
+HDL cholesterol,EU,16,"CENPT,HEYL,HNF4A,IKZF1,MLXIPL,NEUROD2,NFATC3,NR1H3,NR1I2,RBPJ,TRPS1,ZBTB42,ZNF335,ZNF408,ZNF648,ZNF664"
+Response to antipsychotic treatment,EU,1,MEIS2
+Asthma and hay fever,EU,2,"SMAD3,ZBTB10"
+Renal function-related traits sCR,AS,2,"TRAFD1,UNCX"
+Refractive error,EU,3,"RORB,SIX1,ZMAT4"
+Alzheimer disease biomarkers,EU,1,GLIS3
+Body mass index,AA,1,NFE2L3
+Breast size,EU,1,ZNF365
+C-reactive protein,AA,1,HNF1A
+Endometriosis,EU,1,NFE2L3
+Eye color,EU,1,IRF4
+Osteoarthritis,EU,2,"DOT1L,NCOA3"
+Type 2 diabetes,AS,5,"GLIS3,HHEX,HMG20A,TCF7L2,ZNF800"
+Allergic sensitization,EU,2,"MYC,STAT6"
+Immune reponse to smallpox secreted IFN-alpha,EU,3,"SIX1,SIX4,ZNF827"
+Platelet counts,EU,5,"BAZ2A,IRF1,MEF2C,PPARG,ZFPM2"
+Asthma childhood onset,EU,1,ETS1
+Bone mineral density paediatric upper limb,EU,1,CSRNP3
+Breast cancer early onset,EU,1,POU5F1B
+Chronic obstructive pulmonary disease-related biomarkers,EU,1,EHF
+C-reactive protein,AS,1,HNF1A
+Renal function-related traits eGRFcrea,AS,1,UNCX
+Wilms tumor,EU,1,NR2F1
+Triglycerides,EU,8,"FBXL19,GATAD2A,MLXIPL,NFE2L3,PBX4,SOX7,ZNF335,ZNF664"
+Schizophrenia,AS,2,"ZKSCAN4,ZSCAN31"
+Celiac disease,EU,4,"BACH2,ETS1,OLIG3,RUNX3"
+Testicular germ cell tumor,EU,3,"DMRT1,PITX1,PRDM14"
+IgE levels,EU,1,STAT6
+Ankylosing spondylitis,EU,3,"BACH2,NKX2-3,RUNX3"
+Schizophrenia or bipolar disorder,EU,2,"ZNF184,ZNF391"
+Body mass index,AS,3,"CUX2,KLF9,TRAFD1"
+Hypertension,EU,2,"ZFAT,ZNF831"
+IgG glycosylation,EU,2,"BACH2,IKZF1"
+Mean corpuscular hemoglobin concentration,AS,2,"GLMP,TRAFD1"
+Bone mineral density paediatric total body less head,EU,1,CSRNP3
+Glycemic traits,AS,1,CUX2
+HDL cholesterol,AS,1,CUX2
+Pubertal anthropometrics,EU,1,LIN28B
+Cholesterol total,EU,12,"GATAD2A,GFI1,HNF1A,HNF4A,MAFB,NFE2L3,PBX4,PPARA,SOX17,TRAFD1,TRPS1,ZHX3"
+Interstitial lung disease,EU,2,"MYNN,ZKSCAN1"
+Brain connectivity,EU,1,POU1F1
+Vitiligo,EU,3,"BACH2,IKZF4,TEF"
+Metabolic syndrome,EU,4,"CENPT,MLXIPL,NFATC3,NR1H3"
+Type 1 diabetes,EU,7,"BACH2,CUX2,GLIS3,IKZF3,IKZF4,RBPJ,TRAFD1"
+Behcets disease,EU,2,"STAT4,TFCP2L1"
+Coronary heart disease,AA,1,E2F4
+Educational attainment,EU,1,POU3F2
+Sphingolipid levels,EU,1,ZNF101
+Polycystic ovary syndrome,AS,1,HMGA2
+Ulcerative colitis,AS,1,IRF8
+Body mass index,EU,4,"ETV5,SKOR1,TFAP2B,ZNF608"
+Chronic kidney disease,EU,3,"ARNT,SETDB1,TFDP2"
+Takayasu arteritis,EU,2,"MLX,ZFPM2"
+Mean platelet volume,AA,2,"ESRRA,TRAFD1"
+Lung cancer,AS,1,TP63
+Primary tooth development time to first tooth eruption,EU,1,HMGA2
+Response to anti-retroviral therapy ddI d4T in HIV-1 infection grade 3 peripheral neuropathy,EU,1,MYRFL
+Triglycerides,AS,1,MLXIPL
+Melanoma,EU,2,"ARNT,SETDB1"
+End-stage coagulation,EU,1,ZBTB41
+Intracranial aneurysm,EU,1,SOX17
+Mean corpuscular volume,EU,3,"BCL11A,IKZF1,MAX"
+ANCA-associated vasculitis,EU,2,"TGIF2LX,TSC22D1"
+Bipolar disorder,EU,2,"GATAD2A,POU3F2"
+LDL cholesterol,EU,8,"GATAD2A,HNF1A,MAFB,NFE2L3,PBX4,SOX17,TRAFD1,ZHX3"
+Asthma,EU,1,IKZF3
+Coronary heart disease,AS,1,TRAFD1
+Mean corpuscular hemoglobin,EU,1,KLF1
+Primary tooth development number of teeth,EU,1,HMGA2
+Blood pressure,EU,3,"EBF1,MECOM,ZNF831"
+Immune reponse to smallpox secreted IL-2,EU,2,"HOXB3,HOXB7"
+Mean platelet volume,EU,3,"BAZ2A,MEF2C,NFE2"
+Waist-hip ratio,EU,1,NFE2L3
+Lung cancer,EU,2,"ATF6B,TP63"
+Rheumatoid arthritis,AS,2,"AIRE,ARID5B"
+Atopic dermatitis,AS,1,ZNF365
+Blood pressure,AS,1,CASZ1
+Sex hormone-binding globulin levels,EU,1,ZBTB10
+Parkinson disease,EU,2,"ASH1L,ZBTB7B"
+Calcium levels,EU,1,GATA3
+Lipid metabolism phenotypes,EU,2,"MLXIPL,ZNF335"
+Phospholipid levels plasma,EU,2,"ZNF512,ZNF600"
+Schizophrenia,EU,3,"GATAD2A,TCF4,ZEB2"
+Glycated hemoglobin levels,AS,1,GLMP
+Homocysteine levels,EU,1,HNF1A
+Metabolite levels,AS,1,SIX3
+Menopause age at onset,EU,2,"ZNF346,ZNF513"
+Mean corpuscular volume,AS,1,THRB
+Vitiligo,AS,2,"IKZF4,POU5F1"
+Pulmonary function interaction,EU,1,RARB
+Kawasaki disease,EU,1,ZFHX3
+Coronary heart disease,EU,2,"CARF,TCF21"
+Heart rate,EU,1,NKX2-5
+Alzheimer disease late onset,EU,1,MEF2C
+Mean corpuscular hemoglobin,AS,1,THRB
+Fibrinogen,EU,1,ATF1
+Blood metabolite ratios,EU,4,"SNAI2,ZKSCAN5,ZNF655,ZNF789"
+Hematology traits,EU,1,ATF6B
+Metabolite levels,EU,1,ZFHX3
+Blood metabolite levels,EU,6,"AHR,ALX3,CCDC17,GPBP1L1,NR1I3,SNAI2"

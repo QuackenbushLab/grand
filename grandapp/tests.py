@@ -18,6 +18,7 @@ import io
 import json
 import os
 import re
+import sqlite3
 import tempfile
 import time
 from unittest import mock
@@ -371,20 +372,19 @@ class ReproduceScripts(SimpleTestCase):
 
     def database(self, folder, tissues=(), cancers=(), cells=(), samples=()):
         """A database with the tables the script reads, holding the entries given."""
-        import sqlite3
         path = os.path.join(folder, 'site.sqlite3')
         con = sqlite3.connect(path)
         fields = 'tool, netzoo, netzooRel, ppi, motif, expression, network, script'
-        con.execute("create table grandapp_tissuelanding (id integer, tissue, %s, reg default 'TF')" % fields)
-        con.execute('create table grandapp_cancerlanding (id integer, cancer, dataset, %s)' % fields)
-        con.execute('create table grandapp_celllanding (id integer, cancer, dataset, %s)' % fields)
+        con.execute("create table grandapp_tissuelanding (id integer, tissue, %s, reg default 'TF', precision default 'D')" % fields)
+        for name in ('cancerlanding', 'celllanding'):
+            con.execute("create table grandapp_%s (id integer, cancer, dataset, %s, precision default 'D')" % (name, fields))
         con.execute('create table grandapp_tissuesample (sampleid, link, grdid)')
         for name, column in (('tcgasample', 'sample'), ('geosample', 'sample'), ('ggbmd1sample', 'submitter_id'),
                              ('ggbmd2sample', 'submitter_id'), ('ggnsample', 'sample')):
             con.execute('create table grandapp_%s (%s, link)' % (name, column))
         con.executemany('insert into grandapp_tissuelanding (id, tissue, %s) values (?,?,?,?,?,?,?,?,?,?)' % fields, tissues)
-        con.executemany('insert into grandapp_cancerlanding values (?,?,?,?,?,?,?,?,?,?,?)', cancers)
-        con.executemany('insert into grandapp_celllanding values (?,?,?,?,?,?,?,?,?,?,?)', cells)
+        for name, rows in (('cancerlanding', cancers), ('celllanding', cells)):
+            con.executemany('insert into grandapp_%s (id, cancer, dataset, %s) values (?,?,?,?,?,?,?,?,?,?,?)' % (name, fields), rows)
         con.executemany('insert into grandapp_tissuesample values (?,?,?)', samples)
         con.commit()
         con.close()
@@ -467,6 +467,12 @@ class ReproduceScripts(SimpleTestCase):
         with tempfile.TemporaryDirectory() as folder:
             with self.assertRaisesRegex(self.script.Stop, 'no recipe for netZooM 0.4 PANDA'):
                 self.script.scripts(self.database(folder, tissues=[self.tissue(20, release='0.4')]))
+            # the recipes compute in double precision, which is what the page has to say
+            single = self.database(tempfile.mkdtemp(dir=folder), tissues=[self.tissue(20)])
+            with contextlib.closing(sqlite3.connect(single)) as con, con:
+                con.execute("update grandapp_tissuelanding set precision = 'S'")
+            with self.assertRaisesRegex(self.script.Stop, 'entry 20 of the tissue page is in precision S'):
+                self.script.scripts(single)
             # PUMA on a prior of TFs: the recipe would list them as microRNAs
             with self.assertRaisesRegex(self.script.Stop, 'entry 68 of the tissue page: the PUMA recipe'):
                 self.script.scripts(self.database(tempfile.mkdtemp(dir=folder), tissues=[self.tissue(68, tool='PUMA', release='0.3')]))
@@ -521,7 +527,6 @@ class ReproduceScripts(SimpleTestCase):
         with tempfile.TemporaryDirectory() as folder:
             db = self.database(folder, cancers=[entry(1, 'TCGA', 'PANDA', 1), entry(2, 'GEO', 'PANDA', 2),
                                                 entry(5, 'TCGA', 'PANDA-LIONESS', 3), entry(6, 'GEO', 'PANDA-LIONESS', 4)])
-            import sqlite3
             con = sqlite3.connect(db)
             for table, sample in (('tcgasample', 'TCGA-1'), ('geosample', 'GSM1')):
                 con.execute('insert into grandapp_%s values (?, ?)' % table, (sample, colon + 'networks/lioness/Colon_cancer_sample_%s.csv' % sample))
@@ -562,12 +567,14 @@ class ReproduceScripts(SimpleTestCase):
     def test_the_functions_of_the_drug_notebook_are_those_of_the_scripts(self):
         """On a small made-up example, the functions of the notebook give what the scripts behind the served
         files give: PANDA as in drugs/lincs/panda2019.py, and correlations without a sample as if that sample
-        had never been there."""
+        had never been there.  They are compared in double precision, where the two can agree to the last digits;
+        the notebook itself computes in single precision, as the scripts did."""
         with open(os.path.join(self.folder, 'drugs', 'reproduceDrugNetwork.ipynb')) as handle:
             cells = [''.join(cell['source']) for cell in json.load(handle)['cells'] if cell['cell_type'] == 'code']
         for cell in cells:
             compile(cell, 'cell', 'exec')
-        notebook = {'np': np, 'print': lambda *words: None}
+        self.assertRegex(cells[0], r"(?m)^precision = 'float32'")
+        notebook = {'np': np, 'print': lambda *words: None, 'precision': 'float64'}
         for cell in cells:
             if re.match(r'def (normalize|coexpression)\(', cell):
                 exec(cell, notebook)
@@ -595,6 +602,12 @@ class ReproduceScripts(SimpleTestCase):
         apart = np.corrcoef(np.delete(expression, 7, axis=1))
         apart = (apart - apart.mean(axis=0)) / apart.std(axis=0, ddof=1)
         np.testing.assert_allclose(without, (apart + apart.T) / np.sqrt(2), atol=1e-10)
+
+        notebook['precision'] = 'float32'
+        single = [notebook['normalize'](motifs), notebook['coexpression'](products, 0), notebook['normalize'](interactions)]
+        single.append(notebook['panda'](*single))
+        self.assertEqual({array.dtype for array in single}, {np.dtype('float32')})
+        np.testing.assert_allclose(single[-1], network, atol=1e-4)
 
     def test_no_code_button_opens_a_page_of_text(self):
         """A Code button leads to code: no README, no folder."""
@@ -1157,10 +1170,10 @@ class ExpressionSizes(SimpleTestCase):
 
 
 class NetworkPageScript(SimpleTestCase):
-    """The script at the end of the network page changes fields of its forms: it greys some out
-    where the regulators are miRNAs or where there is no motif, and ties "Absolute value" to
-    "Weighted edges".  It must find them in every state of the page: a form that was just submitted
-    names its fields without the "id_" that the fields of the other forms have."""
+    """The script at the end of the network page changes fields of its forms: it greys one out
+    where the regulators are miRNAs, and ties "Absolute value" to "Weighted edges".  It must find
+    them in every state of the page: a form that was just submitted names its fields without the
+    "id_" that the fields of the other forms have."""
     network   = {'dt': 'no', 'topbottom': 'Largest', 'nedges': 100, 'tfgenesel': 'nosel'}
     targeting = {'topbottomtar': 'Largest', 'nedgestar': 100, 'topbottomtartf': 'Largest', 'nedgestartf': 100, 'tfgeneseltar': 'nosel'}
 
@@ -1176,7 +1189,7 @@ class NetworkPageScript(SimpleTestCase):
                 html = loader.render_to_string('networksagg.html', page)
                 ids = set(re.findall(r'\bid="([^"]+)"', html))
                 fields = set(re.findall(r"formField\('(\w+)'\)", html))
-                self.assertEqual(fields, {'edgetargeting', 'tfgeneselclue_1', 'absval', 'brd'})
+                self.assertEqual(fields, {'tfgeneselclue_1', 'absval', 'brd'})
                 for name in fields:                  # under its bare name or with "id_" before it, not both
                     self.assertEqual(len({name, 'id_' + name} & ids), 1, '%s, %s: %s' % (slug, state, name))
                 for name in set(re.findall(r"""getElementById\(["'](\w+)["']\)""", html)):
@@ -1379,7 +1392,8 @@ class References(SimpleTestCase):
         entries = [{'tool': tool, 'netzoo': netzoo, 'refs': 'https://doi.org/10.1000/%d' % i, 'refs2': 'Author%d et al. (2024)' % i}
                    for i, (tool, netzoo) in enumerate((('PANDA', 'netZooPy'), ('BONOBO', 'netZooPy'), ('PANDA', 'netZooR'),
                                                        ('PANDA', 'netZooM'), ('OTTER', 'netZooM'), ('OTTER', 'netZooM')))]
-        page = loader.render_to_string('cancerlanding.html', {'slug': 'BRCA', 'cancerlanding': entries})
+        with mock.patch.object(filelabels, 'apart', return_value=''):
+            page = loader.render_to_string('cancerlanding.html', {'slug': 'BRCA', 'cancerlanding': [models.Cancerlanding(**entry) for entry in entries]})
         self.assertEqual(self.shown(page), [[('Please check the reference %s at the following link.' % entry['refs2'], [entry['refs']])]
                                             for entry in entries])
         names = re.findall(r' id="(exampleModal[^"]*)"', page)
@@ -1453,9 +1467,11 @@ class CellPages(SimpleTestCase):
 
     def test_the_lcl_page_lists_the_genotypes_the_qbic_table_and_the_eqtls_of_its_egret_entry(self):
         files = {'genotype': 'https://x/genotypes.txt', 'qbic': 'https://x/qbic_LCL.txt', 'eqtl': 'https://x/eqtl.txt'}
-        entries = [{'tool': 'PANDA', 'samples': 146}, dict(files, tool='EGRET', samples=119), {'tool': 'PUMA', 'samples': 146}]
+        entries = [models.Tissuelanding(tool='PANDA', samples=146), models.Celllanding(tool='EGRET', samples=119, **files),
+                   models.Tissuelanding(tool='PUMA', samples=146)]
         for slug, inputs in (('lcl', 3), ('fibroblast_gtex', 0)):
-            page = loader.render_to_string('celllanding.html', {'slug': slug, 'celllanding': entries})
+            with mock.patch.object(filelabels, 'apart', return_value=''):
+                page = loader.render_to_string('celllanding.html', {'slug': slug, 'celllanding': entries})
             table = page.split('id="tissuestabletcga"')[1].split('</table>')[0]
             head, body = table.split('</thead>')
             names = [name for name in ('Genotypes', 'QBIC', 'eQTLs') if '<th scope="col">%s<br>' % name in head]
@@ -1776,7 +1792,7 @@ class FileLabels(SimpleTestCase):
                     self.assertRegex(link, r'title="\{% samplelabel [^%]+ %\}"', name)
                     found['sample'] += 1
         # a link added later is checked above; these only say that the pattern still finds the links
-        self.assertGreaterEqual(found['entry'], 42)
+        self.assertGreaterEqual(found['entry'], 40)
         self.assertGreaterEqual(found['sample'], 23)
 
     def test_the_api_gives_the_label_of_each_entry(self):

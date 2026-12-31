@@ -18,7 +18,8 @@ first). DIR of --check has the same layout.
 
 A script is written only for a recipe reproduceGrandNetwork.m knows (RECIPES below): an entry whose
 script is a file of the bucket and whose package, release and tool are not among them stops the
-run. Entries that share a script (the cell lines) must agree on everything the script names.
+run. So does one whose Precision is not D: every recipe computes in double precision. Entries that
+share a script (the cell lines) must agree on everything the script names.
 Needs Python 3.8 or later, nothing else.
 """
 import argparse
@@ -243,6 +244,9 @@ def scripts(db):
         if recipe not in RECIPES:
             raise Stop('entry %s of the %s page: reproduceGrandNetwork.m has no recipe for %s %s %s'
                        % ((entry['id'], entry['table']) + recipe))
+        if entry['precision'] != 'D':
+            raise Stop('entry %s of the %s page is in precision %s: the recipes of reproduceGrandNetwork.m compute in double'
+                       % (entry['id'], entry['table'], entry['precision']))
         if entry['tool'] == 'PUMA' and (entry.get('reg') or entry.get('regulator')) != 'miRNA':
             # the PUMA recipe lists every regulator of the prior as a microRNA
             raise Stop('entry %s of the %s page: the PUMA recipe is for a prior whose regulators are all microRNAs'

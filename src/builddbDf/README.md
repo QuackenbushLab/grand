@@ -177,7 +177,7 @@ The Code button of an entry leads to what computes its network from the inputs t
 | small molecules (all the drug pages) | `drugs/reproduceDrugNetwork.ipynb`, a notebook: the network of one drug sample from the motif, PPI and expression files of the page |
 | TCGA 2024 (20 entries); the netZooR entries of TCGA and of pancreatic cancer; DRAGON | a workflow of [tcga-data-nf](https://github.com/QuackenbushLab/tcga-data-nf) or a notebook of [netbooks](https://github.com/netZoo/netbooks). Not checked here. |
 
-The five scripts of this folder are linked by the address of a commit (migrations 0279 and 0284), so
+The five scripts of this folder are linked by the address of a commit (migrations 0279, 0284 and 0285), so
 that an address keeps the script as it was checked. Each downloads its inputs by plain https, computes the
 network, and prints the largest difference with the served network. What was checked is at the top
 of each.
@@ -200,6 +200,7 @@ A script of GTEx sample networks also names the expression files of the 37 other
     python3 src/builddbDf/createReproScript.py --check scripts    # do they still agree with the database?
 
 It stops on an entry whose script is in the bucket and whose release and tool it has no recipe for,
+on one whose precision is not double,
 on a sample that is served somewhere else than the script would look, on entries that share a
 script without naming the same files, and on GTEx sample networks when the tissue page does not
 name the 38 expression files of their run. The recipes, and whether each gives the served network:
@@ -291,6 +292,21 @@ Three things found while checking:
 - The EGRET entry of LCL linked the QBiC table of GM12878 and K562. Its own table,
   `cells/qbic/qbic_banovich_LCL_allModels_smart1.txt`, is in the bucket since 2026-12-29, and the
   entry links it (migration 0280).
+
+### Precision
+
+The Precision column of the pages (`precision` of an entry, S or D) is the precision the tool was run
+with, and the code behind the Code button computes in it:
+
+| Entries | Precision | Set by |
+|---|---|---|
+| the MATLAB scripts (netZooM) | D | `reproduceGrandNetwork.m`; `createReproScript.py` stops on an entry that says S |
+| EGRET and the PANDA networks beside it, the TCGA and pancreas networks of netZooR | D | R has no other |
+| DRAGON (netZooPy) | D | numpy's default |
+| BONOBO: thyroid, breast cancer (netZooPy 0.10.0) | S | its default, `precision='single'`. It is that of the expression table: what is computed from it is in double precision, and so are the numbers of the files |
+| Lung networks of men and of women (netZooPy 0.9.10) | S | `precision`, single unless told otherwise (`--precision double`) |
+| TCGA 2024 (netZooPy 0.9.13) | S | `--precision single` in the settings of tcga-data-nf |
+| small molecules | S | `precision = 'float32'` in the first cell of the notebook |
 
 ## The lung networks of men and of women
 
@@ -423,6 +439,12 @@ To write new files, use pandas 3, or `float_precision='round_trip'` before it.
   storage, not public.
 - `tissues/buildTissueDf.r`, `cancer/buildcancerpage.py`, `cancer/addPhenoVar.r` and others have
   absolute paths under `/Users/mab8354/granddb/` or `~/Downloads/`.
+
+## Versions of the priors
+
+The pages say, when the pointer is on a PPI or a motif link, which database the file was made from and in
+which version, and the API gives it as `ppiVersion` and `motifVersion`. Both read it from
+`grandapp/priors.py`: a new prior needs a line there, or its link says nothing.
 
 ## Naming a new file
 

@@ -59,7 +59,7 @@
 	        <div> 
 	        <p align="justify">Using a hypergeometric test, this tool computes the enrichment of a 
 	        list of TFs in two disease libraries, namely, GWAS traits and Human Phenotype ontology disease as described in <a href="https://www.ncbi.nlm.nih.gov/pubmed/29425488" style="text-decoration: none;">Lambert et al, Cell, 2018</a>.</p>
-	        <p align="justify">The <a href="http://humantfs.ccbr.utoronto.ca/download.php" style="text-decoration: none;">GWAS library</a> connects several traits to transcription factors through assigning significant SNPs to TFs if they fall near their coding regions. 
+	        <p align="justify">The <a href="http://humantfs.ccbr.utoronto.ca/download.php" style="text-decoration: none;">GWAS library</a> connects several traits to transcription factors through assigning significant SNPs to TFs if they fall near their coding regions. A trait that was studied in people of several ancestries (European, Asian, African American, or all of them together) has a list for each. 
 	        The second library is a list of TF genes extracted from the list of genes in <a href="http://humantfs.ccbr.utoronto.ca/download.php" style="text-decoration: none;">Human Phenotype Ontology</a>.</p>
 	        <p align="justify">Morevoer, the TF list is tested for significant enrichment in two tissue-specific libraries, namely, tissue-specific TF expression and tissue-specific TF targeting as computed in <a href="https://doi.org/10.1016/j.celrep.2017.10.001" style="text-decoration: none;">Sonawane et al, Cell reports, 2017</a>. </p>
 	        <p align="justify">Users provide an input list of TFs as gene symbols, gene IDs, or mixed lists as in the example. 1639 genes define TFs as per the list established in <a href="http://humantfs.ccbr.utoronto.ca/download.php" style="text-decoration: none;">Lambert et al, Cell, 2018</a>. The analysis can also be run from a script, through the <a href="/help/#api" style="text-decoration: none;">API</a>.</p>
@@ -84,5 +84,5 @@ function setImage() {
     document.getElementById("id_content").value='BHLHE23\nMAX\nMYOD1\nARNTL\nBHLHE40\nMYCN\nCLOCK\nHEY2\nASCL1\nTCF12\nHES6\nFERD3L\nMSGN1\nUSF1\nNEUROD1\nHAND2\nHEY1\nMESP1\nPTF1A\nNPAS2\nNEUROD2\nNHLH1\nATOH1\nARNT2\nOLIG3\nNHLH2\nNEUROG2\nMSC\nHES7\nFOXL1\nTCF3\nVAX1\nBATF\nMAF\nMYC\nDLX2\nIRF4\nIRF8\nKLF4\nCEBPE\n';
   }
 </script>
-<script src="{% static 'js/tourenrich.js' %}"></script>
+<script src="{% static 'js/tourenrich.js' %}?v=1"></script>
 {% endblock scripts %}

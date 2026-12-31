@@ -27,7 +27,18 @@ from rest_framework.views import APIView
 
 from . import networks, phenotypes, usage, views
 
+# The first paragraph of a docstring is the title of the endpoint in the documentation (/redoc/), the rest its text.  The page of the
+# endpoint shows it too, as it is, so there is no Markdown in it; and a line that began with one word and a colon would be dropped.
+
 class DruglandingList(ListAPIView):
+        """
+        Small molecules of the drug pages
+
+        One entry for each compound of https://grand.networkmedicine.org/drugs/ (50 on a page): the method and its release, the addresses of its inputs, the versions
+        of the databases of the priors, the number of samples, the mechanism of action and the indication.
+
+        A field with its value in the address selects entries: https://grand.networkmedicine.org/api/v1/drugapi/?drug=vorinostat
+        """
         queryset         = Druglanding.objects.all()
         serializer_class = DruglandingSerializer
         #pagination_class = DrugResultPagination
@@ -35,30 +46,74 @@ class DruglandingList(ListAPIView):
         filterset_fields = ('number','drug','tool','netzoo','netzooRel','tfs','genes','samples','nnets','nsamples','avgtftar','avggenetar','moa','indication')
 
 class TissuelandingList(ListAPIView):
+        """
+        Networks of the tissue pages
+
+        One entry for each network, or set of sample networks, of https://grand.networkmedicine.org/tissues/ (50 on a page): the addresses of the network, of its PPI
+        and motif priors and of its expression data, the method and its release, the versions of the databases of the priors, the
+        precision, the numbers of TFs, genes and samples, and the publication.
+
+        A field with its value in the address selects entries: https://grand.networkmedicine.org/api/v1/tissueapi/?tissue=Lung
+
+        The networks of the single samples are at https://grand.networkmedicine.org/api/v1/networks/
+        """
         queryset         = Tissuelanding.objects.all()
         serializer_class = TissuelandingSerializer
         filter_backends  = (DatatablesFilterBackend,DjangoFilterBackend,)
         filterset_fields = ('tissue','tool','netzoo','netzooRel','tfs','genes','samples')
 
 class CancerlandingList(ListAPIView):
+        """
+        Networks of the cancer pages
+
+        One entry for each network, or set of sample networks, of https://grand.networkmedicine.org/cancers/ (50 on a page): the addresses of the network, of its PPI
+        and motif priors and of its expression data, the method and its release, the versions of the databases of the priors, the
+        precision, the numbers of TFs, genes and samples, and the publication.
+
+        A field with its value in the address selects entries: https://grand.networkmedicine.org/api/v1/cancerapi/?tool=PANDA
+
+        The networks of the single samples are at https://grand.networkmedicine.org/api/v1/networks/
+        """
         queryset         = Cancerlanding.objects.all()
         serializer_class = CancerlandingSerializer
         filter_backends  = (DatatablesFilterBackend,DjangoFilterBackend,)
         filterset_fields = ('cancer','tool','netzoo','netzooRel','tfs','genes','samples')
 
 class GenelandingList(ListAPIView):
+        """
+        Genes of the small molecule networks
+
+        The genes of https://grand.networkmedicine.org/genes/ (50 on a page): the Entrez identifier, the symbol, the name, and whether the gene is a landmark gene
+        (pr_is_lm) or one of the best inferred genes (pr_is_bing) of the Connectivity Map.
+
+        A field with its value in the address selects genes: https://grand.networkmedicine.org/api/v1/geneapi/?pr_gene_symbol=TP53
+        """
         queryset         = Genelanding.objects.all()
         serializer_class = GenelandingSerializer
         filter_backends  = (DatatablesFilterBackend,DjangoFilterBackend,)
         filterset_fields = ('pr_gene_id','pr_gene_symbol','pr_gene_title','pr_is_lm','pr_is_bing')
 
 class GobplandingList(ListAPIView):
+        """
+        Biological processes of the Gene Ontology and their genes
+
+        The terms of https://grand.networkmedicine.org/pathways/ (50 on a page), each with its genes.
+
+        A field with its value in the address selects terms: https://grand.networkmedicine.org/api/v1/pathwayapi/?goid=GO:0060148
+        """
         queryset         = Gobp.objects.all()
         serializer_class = GobplandingSerializer
         filter_backends  = (DatatablesFilterBackend,DjangoFilterBackend,)
         filterset_fields = ('idd','term','goid','genelist')
 
 class GwaslandingList(ListAPIView):
+        """
+        Traits of the GWAS catalog and their genes
+
+        The traits of https://grand.networkmedicine.org/gwascatalog/ (50 on a page), each with its genes.
+
+        A field with its value in the address selects traits: https://grand.networkmedicine.org/api/v1/gwasapi/?term=Asthma
+        """
         queryset         = Gwascata.objects.all()
         serializer_class = GwaslandingSerializer
         filter_backends  = (DatatablesFilterBackend,DjangoFilterBackend,)
@@ -333,7 +388,7 @@ def tfenrichment(request):
                         'tested': {'gwas': len(result['gwas']), 'phenotypes': len(phenotypes),
                                    'tissue_expression': len(result['tissue_expression']),
                                    'tissue_targeting': len(result['tissue_targeting'])}},
-              'gwas': table(result['gwas'], 'trait'),
+              'gwas': table(result['gwas'], 'trait', lambda row: {'ancestry': row['ancestry']}),
               'phenotypes': phenotypes[:nPhenotypes] if nPhenotypes else phenotypes,
               'tissue_expression': table(result['tissue_expression'], 'tissue', lambda row: {'url': row['tissueLink']}),
               'tissue_targeting': table(result['tissue_targeting'], 'tissue', lambda row: {'url': row['tissueLink']})}
@@ -436,6 +491,8 @@ For each row of a table:
 * `p_value`: the hypergeometric p-value of that overlap.
 * `q_value`: the p-value corrected for multiple testing (Benjamini-Hochberg) over all the rows of that library.
 
+A row of `gwas` is a trait in people of one `ancestry`: a trait that was studied in several has a row for each.
+
 Each table has the smallest p-value first. The numbers are not rounded; the result pages show them with five decimals.
 """ + _HOW_TO_SEND
 
@@ -520,7 +577,9 @@ _TFENRICHMENT_ANSWER = _object(
                   tested=_object('Rows of each library: the number of tests its q-values are corrected for.',
                                  gwas=_integer(), phenotypes=_integer(), tissue_expression=_integer(),
                                  tissue_targeting=_integer())),
-    gwas=_rows('GWAS traits.', trait=_string(), **_enriched),
+    gwas=_rows('GWAS traits, a row for each trait and ancestry.', trait=_string(),
+               ancestry=_string('Of the people the trait was studied in: European, Asian, African American or all ancestries.'),
+               **_enriched),
     phenotypes=_rows('Human Phenotype Ontology terms.', phenotype=_string(), hpo_id=_string(),
                      url=_string('Page of the term.'), **_enriched),
     tissue_expression=_rows('Tissues, by the transcription factors expressed specifically in them.', tissue=_string(),
@@ -549,7 +608,7 @@ _TFENRICHMENT_EXAMPLE = {
     'tool': 'TF enrichment', 'grand_version': settings.GRAND_VERSION,
     'query': {'submitted': 8, 'recognized': 8, 'names': ['CLOCK', 'IRF4', 'IRF8', 'MAX', 'MYC', 'MYOD1', 'NEUROD1', 'TCF3'],
               'background': 1639, 'tested': {'gwas': 170, 'phenotypes': 2440, 'tissue_expression': 38, 'tissue_targeting': 38}},
-    'gwas': [{'trait': 'Chronic lymphocytic leukemia', 'count': 7, 'intersect': 2, 'tfs': ['IRF4', 'IRF8'],
+    'gwas': [{'trait': 'Chronic lymphocytic leukemia', 'ancestry': 'European', 'count': 7, 'intersect': 2, 'tfs': ['IRF4', 'IRF8'],
               'p_value': 0.0004327134431988732, 'q_value': 0.07356128534380844}],
     'phenotypes': [{'phenotype': 'Fever', 'hpo_id': 'HP:0001945', 'url': 'https://hpo.jax.org/app/browse/term/HP:0001945',
                     'count': 16, 'intersect': 2, 'tfs': ['IRF8', 'TCF3'], 'p_value': 0.0024187275954535535,
@@ -825,7 +884,7 @@ The networks of small molecules are not here: the site has targeting scores for 
 _NETWORK_FIELDS = {
     'network': _string('Address of the file.'),
     'size_mb': _float('Its size, in MB.'),
-    'kind': _string('`single-sample`, or `aggregate` for the one network of all samples of a type.'),
+    'kind': _string('`single-sample`; `genotype-specific` for a network of EGRET; `aggregate` for the one network of all samples of a type.'),
     'group': _string('`tissues`, `cancers` or `cells`.'),
     'type': _string('The tissue, cancer or cells.'),
     'code': _string('TCGA code of a cancer.'),

@@ -81,9 +81,9 @@
 <script> 
   var data2 = JSON.parse("{{data|escapejs}}");  
 </script>
-<script> var dataurl = "{% static 'js/datacell.csv' %}";</script>
+<script> var dataurl = "{% static 'js/cellbubbles.csv' %}";</script>
 
-<script src="{% static 'js/bubbleChartcells.js' %}"></script>
+<script src="{% static 'js/bubbleChartcells.js' %}?v=1"></script>
 
 <script>
   $(document).ready(function () {

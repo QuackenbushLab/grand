@@ -28,22 +28,23 @@ Method   1. PANDA on the samples of one sex, with the genes both the expression 
             (modeProcess='intersection'), alpha 0.1;
          2. LIONESS: for each sample asked for, PANDA once more on the N - 1 other samples, then
             N x (network of all N) - (N - 1) x (network without the sample).
+         In single precision, as the authors' runs, on a GPU, were: S in the Precision column of the pages.
 
 Do not use the FIRST GENE of these networks: TSPAN6 (ENSG00000000003) in GTEx and TCGA, A1BG-AS1 in
 LGRC, A1CF in GSE68465, A1BG in GIS031. In this mode, netZooPy up to 0.9.10 writes the inputs of the
 genes it leaves out over the first gene, which ends up the most targeted of all. Release 0.9.11
 corrected it. This script runs 0.9.10 and gives the networks as they were published, that gene included.
 
-Checked  December 2026, all eight sets, men and women, with --precision single (the authors' runs were in
-         single precision, on a GPU). The PANDA networks come back to 0.0025 (their edges run from -10 to
-         23) and one LIONESS network of each to 0.25 (from -900 to 460); correlation 0.999995 or more.
+Checked  December 2026, all eight sets, men and women. The PANDA networks come back to 0.0025 (their edges
+         run from -10 to 23) and one LIONESS network of each to 0.25 (from -900 to 460); correlation 0.999995
+         or more.
          GIS031 has an exception: 127 genes of the men and 151 of the women have the same expression in all
          samples, so their correlations are rounding errors, which LIONESS multiplies by the number of
          samples. Their edges differ by up to 1.2, and 114 in a LIONESS network; the other genes come
          back as above.
-Needs    for the PANDA network and one sample, in single precision, with 6 to 8 threads: 36 GB of memory and
-         half an hour for GTEx and TCGA, 17 GB and 15 minutes for GIS031, 10 GB and 10 minutes for LGRC
-         and GSE68465. In double precision, up to twice that memory.
+Needs    for the PANDA network and one sample, with 6 to 8 threads: 36 GB of memory and half an hour for GTEx
+         and TCGA, 17 GB and 15 minutes for GIS031, 10 GB and 10 minutes for LGRC and GSE68465. With
+         --precision double, up to twice that memory.
 
 Publications: Saha et al., Biology of Sex Differences 2024 (doi 10.1186/s13293-024-00634-y) and Saha
 et al., npj Aging 2025 (doi 10.1038/s41514-025-00247-8). Their analyses of these networks are in
@@ -108,7 +109,7 @@ def inputs(name, sex, folder):
     return expression, prior, ppi
 
 
-def networks(expression, prior, ppi, samples=(), work='.', precision='double'):
+def networks(expression, prior, ppi, samples=(), work='.', precision='single'):
     """The PANDA network of all the samples of the table, and {sample: its LIONESS network}: TFs by genes."""
     from netZooPy.lioness.lioness import Lioness
     from netZooPy.panda.panda import Panda
@@ -151,7 +152,7 @@ def main():
     parser.add_argument('sex', choices=['male', 'female'])
     parser.add_argument('--samples', nargs='+', default=[], help='samples to compute the network of, under the names of the page')
     parser.add_argument('--folder', default='lung_files', help='folder of the downloaded files and of the results')
-    parser.add_argument('--precision', choices=['double', 'single'], default='double')
+    parser.add_argument('--precision', choices=['double', 'single'], default='single', help='single, as the networks GRAND serves, unless told otherwise')
     parser.add_argument('--no-check', action='store_true', help='do not compare with the networks GRAND serves')
     args = parser.parse_args()
 

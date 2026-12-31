@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static filelabels %}
+{% load static filelabels entries %}
 
 {% block title %}Cell line networks | GRAND{% endblock %}
 
@@ -75,9 +75,9 @@
       {% if tooldrag == 'yes' %} 
         <a href="https://netzoo.github.io/zooanimals/dragon/" style="text-decoration:none" target="_blank">DRAGON</a> builds multi-omic networks by computing partial corrleations between the variables using covariance shrinkage to accurately estimate conditional dependencies with low sample number. Check <a href="#cardtissuetcga" style="text-decoration:none" >the phenotypic information</a> for the clinical variables of the samples that were used to reconstruct the network. 
       {% else %}
-        <a href="https://netzoo.github.io/zooanimals/panda/" style="text-decoration:none" target="_blank">PANDA</a> reconstructs a gene regulatory network using TF PPI, TF DNA binding motif as regulation prior, and gene expression samples.
-        {% if name == 'yes' %} {% if slug == 'ipsc' or slug == 'cm' or slug == 'k562' or slug == 'gm12878' %} <a href="https://netzoo.github.io/zooanimals/egret/" style="text-decoration:none" target="_blank">EGRET</a> reconstructs genotype-specific <a href="https://netzoo.github.io/zooanimals/panda/" style="text-decoration:none" target="_blank">PANDA</a> networks for each gene expression sample{% else %} <a href="https://netzoo.github.io/zooanimals/lioness/" style="text-decoration:none" target="_blank">LIONESS</a> reconstructs sample-specific <a href="https://netzoo.github.io/zooanimals/panda/" style="text-decoration:none" target="_blank">PANDA</a> networks for each gene expression sample{% endif %}. To download sample-specific networks, you can check <a href="#cardtissue" style="text-decoration:none">the phenotypic information</a> and select the networks by
-        variables of interest. {% else %}                                 <a href="https://netzoo.github.io/zooanimals/puma/" style="text-decoration:none" target="_blank">PUMA</a> reconstructs a gene regulatory network with miRNA as regulators using gene expression samples and miRNA predicted targets by <a href="http://cbio.mskcc.org/microrna_data/manual.html" style="text-decoration:none" target="_blank">miRanda</a> or <a href="http://www.targetscan.org/vert_72/" style="text-decoration:none" target="_blank">TargetScan</a> as regulation priors. The Regulator-regulator interaction matrix is set to the identity matrix in the algorithm. Check <a href="#cardtissuetcga" style="text-decoration:none" >the phenotypic information</a> for the clinical variables of the samples that were used to reconstruct the network. {% endif %}
+        <a href="https://netzoo.github.io/zooanimals/panda/panda/" style="text-decoration:none" target="_blank">PANDA</a> reconstructs a gene regulatory network using TF PPI, TF DNA binding motif as regulation prior, and gene expression samples.
+        {% if name == 'yes' %} {% if slug == 'ipsc' or slug == 'cm' or slug == 'k562' or slug == 'gm12878' %} <a href="https://netzoo.github.io/zooanimals/panda/egret/" style="text-decoration:none" target="_blank">EGRET</a> reconstructs genotype-specific <a href="https://netzoo.github.io/zooanimals/panda/panda/" style="text-decoration:none" target="_blank">PANDA</a> networks for each gene expression sample{% else %} <a href="https://netzoo.github.io/zooanimals/ss/lioness/" style="text-decoration:none" target="_blank">LIONESS</a> reconstructs sample-specific <a href="https://netzoo.github.io/zooanimals/panda/panda/" style="text-decoration:none" target="_blank">PANDA</a> networks for each gene expression sample{% endif %}. To download sample-specific networks, you can check <a href="#cardtissue" style="text-decoration:none">the phenotypic information</a> and select the networks by
+        variables of interest. {% else %}                                 <a href="https://netzoo.github.io/zooanimals/panda/puma/" style="text-decoration:none" target="_blank">PUMA</a> reconstructs a gene regulatory network with miRNA as regulators using gene expression samples and miRNA predicted targets by <a href="https://doi.org/10.1093/nar/gkm995" style="text-decoration:none" target="_blank">miRanda</a> or <a href="https://www.targetscan.org/vert_71/" style="text-decoration:none" target="_blank">TargetScan</a> as regulation priors. The Regulator-regulator interaction matrix is set to the identity matrix in the algorithm. Check <a href="#cardtissuetcga" style="text-decoration:none" >the phenotypic information</a> for the clinical variables of the samples that were used to reconstruct the network. {% endif %}
       {% endif %}  
     </p>
         <table id="tissuestabletcga" class="table table-hover" style="width: 100%">
@@ -105,7 +105,14 @@
                       data-bs-content="You can directly download the TF-TF PPI prior used for the generation of the network and check the link to the original PPI database and its version.
                       If the entry is missing, it is set to the identity matrix of size nReg in the corresponding tool e.g., PUMA.">
                     </i></th>
-                    <th scope="col">Regulation prior</th>
+                    <th scope="col">Regulation prior<br><i class="far fa-question-circle"
+                      data-bs-toggle="popover"
+                      data-bs-trigger="hover"
+                      data-bs-animation="false"
+                      data-bs-placement="top"
+                      title="Data sources"
+                      data-bs-content="Directly download the regulation prior used for the generation of the network. The link leads to the database it was made from, and names its version.">
+                    </i></th>
                     <th scope="col">Expression<br><i class="far fa-question-circle"
                       data-bs-toggle="popover"
                       data-bs-trigger="hover"
@@ -158,7 +165,7 @@
                       data-bs-animation="false"
                       data-bs-placement="top"
                       title="Computation precision"
-                      data-bs-content="S=Single, D=Double">
+                      data-bs-content="The precision the tool was run with: S=Single, D=Double">
                     </i></th>
                     <th scope="col">Reference</th>
                   </tr>
@@ -185,7 +192,14 @@
                       title="Data sources"
                       data-bs-content="Directly download the PPI prior used for the generation of the network and check the link to the original PPI database and its version.">
                     </i></th>
-                    <th scope="col">Motif</th>
+                    <th scope="col">Motif<br><i class="far fa-question-circle"
+                      data-bs-toggle="popover"
+                      data-bs-trigger="hover"
+                      data-bs-animation="false"
+                      data-bs-placement="top"
+                      title="Data sources"
+                      data-bs-content="Directly download the regulation prior used for the generation of the network. The link leads to the database it was made from, and names its version.">
+                    </i></th>
                     {% else %}
                     <th scope="col">miRNA Expression<br><i class="far fa-question-circle"
                       data-bs-toggle="popover"
@@ -248,7 +262,7 @@
                       data-bs-animation="false"
                       data-bs-placement="top"
                       title="Computation precision"
-                      data-bs-content="S=Single, D=Double">
+                      data-bs-content="The precision the tool was run with: S=Single, D=Double">
                     </i></th>
                     <th scope="col">Reference</th>
                   </tr>
@@ -260,16 +274,16 @@
                   <tr>
                   <th scope="row">{{ forloop.counter }}</th>   
                   <td><a href="{% if tissue.cancerref %}{{ tissue.awsname }}{% else %}/networks/aggregate/{{ tissue.awsname }}/{% endif %}" style="text-decoration:none">{{ tissue.tissue }}</a></td>
-                  <td>{{ tissue.tool }}</td>
+                  <td>{{ tissue.tool|methods }}</td>
                   <td>{{ tissue.netzoo }} <a href="{{ tissue.netzooLink }}" class="text-decoration-none">{{ tissue.netzooRel }}</a></td>
                       <td><div class="btn-group-sm" role="group" aria-label="{% entrylabel tissue %}">
                           <a href="{{ tissue.network }}" title="{% filelabel tissue 'network' %}" class="btn btn-outline-primary position-relative" role="button">Adj<span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-primary"><i class="fas fa-download"></i></span></a><a href="{{ tissue.script }}" title="{% filelabel tissue 'script' %}" class="btn btn-outline-danger" role="button">Code</a>{% if tissue.netzoo == 'netZooM' %}<a href="/networks/aggregate/{{ tissue.awsname }}/" class="btn btn-outline-success" role="button">Vis</a>{% else %}<a href="{{ tissue.awsname }}" class="btn btn-outline-success" role="button">Vis</a>{% endif %}</div></td>
                   {% if tissue.tool == 'PUMA' %}
                       <td>{{ tissue.ppi }}</td>
                   {% else %} 
-                      <td><a href="{{ tissue.ppi }}" title="{% filelabel tissue 'ppi' %}"><i class="fas fa-download"></i></a> <a href="{{ tissue.ppiLink }}" title="{% filelabel tissue 'ppiLink' %}" target="_blank"><i class="fas fa-link"></i></a></td>
+                      <td><a href="{{ tissue.ppi }}" title="{% filelabel tissue 'ppi' %}"><i class="fas fa-download"></i></a> {% priorsource tissue 'ppi' %}</td>
                   {% endif %}
-                  <td><a href="{{ tissue.motif }}" title="{% filelabel tissue 'motif' %}" class="text-decoration-none">{{ tissue.motifDesc }}</a></td>
+                  <td><a href="{{ tissue.motif }}" title="{% filelabel tissue 'motif' %}" class="text-decoration-none">{{ tissue.motifDesc }}</a> {% priorsource tissue 'motif' %}</td>
                   <td><a href="{{ tissue.expression }}" title="{% filelabel tissue 'expression' %}"><i class="fas fa-download"></i></a> <a href="{{ tissue.expLink }}" title="{% filelabel tissue 'expLink' %}" target="_blank"><i class="fas fa-link"></i></a></td>
                   <td>{{ tissue.reg }}</td>
                   <td>{{ tissue.tfs }}</td>
@@ -292,7 +306,7 @@
                   {% else %}
                     <td>{{ tissue.samples }}</td>
                   {% endif %}
-                  <td><span class="badge bg-primary rounded-pill">D</span></td>
+                  <td>{% precision tissue %}</td>
                   {% if tissue.tool == 'PUMA' %}
                   <td><a href="#"><i class="fas fa-book" data-bs-toggle="modal" data-bs-target="#exampleModal2"></i></a><a href="{{ tissue.refs2 }}" target="_blank"><i class="fas fa-book"></i></a></td>
                   <!-- Modal -->
@@ -362,15 +376,15 @@
                       {% else %}
                         <td>{{ tissue.cancer }}</td>
                       {% endif %}
-                      <td>{{ tissue.tool }}</td>
+                      <td>{{ tissue.tool|methods }}</td>
                       <td>{{ tissue.netzoo }} <a href="{{ tissue.netzooLink }}" class="text-decoration-none" target="_blank">{{ tissue.netzooRel }}</a></td>
                       {% if slug != 'mirna' %}
                            <td><div class="btn-group-sm" role="group" aria-label="{% entrylabel tissue %}"><a href="{{ tissue.network }}" title="{% filelabel tissue 'network' %}" class="btn btn-outline-primary position-relative" role="button">Adj<span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-primary"><i class="fas fa-download"></i></span></a><a href="{{ tissue.script }}" title="{% filelabel tissue 'script' %}" class="btn btn-outline-danger" role="button">Code</a><a href="{{ tissue.vis }}" class="btn btn-outline-success" role="button">Vis</a></div></td>
-                           <td><a href="{{ tissue.ppi }}" title="{% filelabel tissue 'ppi' %}"><i class="fas fa-download"></i></a> <a href="{{ tissue.ppiLink }}" title="{% filelabel tissue 'ppiLink' %}" target="_blank"><i class="fas fa-link"></i></a></td>
-                           <td><a href="{{ tissue.motif }}" title="{% filelabel tissue 'motif' %}"><i class="fas fa-download"></i></a></td>
+                           <td><a href="{{ tissue.ppi }}" title="{% filelabel tissue 'ppi' %}"><i class="fas fa-download"></i></a> {% priorsource tissue 'ppi' %}</td>
+                           <td><a href="{{ tissue.motif }}" title="{% filelabel tissue 'motif' %}"><i class="fas fa-download"></i></a> {% priorsource tissue 'motif' %}</td>
                       {% else %}
                            <td><div class="btn-group-sm" role="group" aria-label="{% entrylabel tissue %}"><a href="{{ tissue.network }}" title="{% filelabel tissue 'network' %}" class="btn btn-outline-primary position-relative" role="button">Adj<span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-primary"><i class="fas fa-download"></i></span></a><a href="{{ tissue.script }}" title="{% filelabel tissue 'script' %}" class="btn btn-outline-danger" role="button">Code</a><a href="/networks/aggregate/mirnadragon" class="btn btn-outline-success" role="button">Vis</a></div></td>
-                           <td><a href="{{ tissue.ppi }}" title="{% filelabel tissue 'ppi' %}"><i class="fas fa-download"></i></a> <a href="{{ tissue.ppiLink }}" title="{% filelabel tissue 'ppiLink' %}" target="_blank"><i class="fas fa-link"></i></a></td>
+                           <td><a href="{{ tissue.ppi }}" title="{% filelabel tissue 'ppi' %}"><i class="fas fa-download"></i></a> {% priorsource tissue 'ppi' %}</td>
                       {% endif %}
                       <td><a href="{{ tissue.expression }}" title="{% filelabel tissue 'expression' %}"><i class="fas fa-download"></i></a> <a href="{{ tissue.expLink }}" title="{% filelabel tissue 'expLink' %}" target="_blank"><i class="fas fa-link"></i></a></td>
                       <td>{{ tissue.reg }}</td>
@@ -393,7 +407,7 @@
                       {% else %}
                           <td><a href="{{ tissue.cardref }}" class="text-decoration-none">{{ tissue.samples }}</a></td>
                       {% endif %}
-                      <td><span class="badge rounded-pill bg-primary">D</span></td>
+                      <td>{% precision tissue %}</td>
                       <td><a href="#"><i class="fas fa-book" data-bs-toggle="modal" data-bs-target="#exampleModal"></i></a></td>
                         <!-- Modal 1-->
                         <div class="modal fade" id="exampleModal" tabindex="-1" aria-labelledby="exampleModalLabel" aria-hidden="true">

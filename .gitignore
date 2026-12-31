@@ -2,6 +2,8 @@
 *.RData
 *.csv
 !static/js/publicationNetworks.csv
+!static/js/cellbubbles.csv
+!src/diseaseEnr/GWAS_traits.csv
 *.sqlite3
 /granddb/local_settings.py
 *.pyc

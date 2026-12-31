@@ -54,6 +54,8 @@ class Celllanding(models.Model):
     tissue    = models.CharField(max_length=200)
     datalink  = models.CharField(max_length=200)
     vis       = models.CharField(max_length=200)
+    # The precision the tool was run with: 'D' for double, 'S' for single (the Precision column).
+    precision = models.CharField(max_length=1, default='D')
 
 class Egret(models.Model):
     sample    = models.CharField(max_length=200)
@@ -149,6 +151,7 @@ class Druglanding(models.Model):
     avggenetar    = models.FloatField(default=0)
     moa       = models.CharField(max_length=400)
     indication    = models.CharField(max_length=400)
+    precision = models.CharField(max_length=1, default='S')     # as in Celllanding
 
 class DrugResultUp(models.Model):
     idd       = models.IntegerField(default=0)
@@ -310,6 +313,7 @@ class Tissuelanding(models.Model):
     subset    = models.CharField(max_length=200, default='', blank=True)
     # When the networks were computed, for data that were run twice: 'August 2023'.
     run       = models.CharField(max_length=200, default='', blank=True)
+    precision = models.CharField(max_length=1, default='D')     # as in Celllanding
 
 
 class TissueTar(models.Model):
@@ -542,6 +546,7 @@ class Cancerlanding(models.Model):
     # were computed, for data that were run twice: as in Tissuelanding.
     subset    = models.CharField(max_length=200, default='', blank=True)
     run       = models.CharField(max_length=200, default='', blank=True)
+    precision = models.CharField(max_length=1, default='D')     # as in Celllanding
     # The link of a second publication.
     refs3     = models.CharField(max_length=200, default='#')
 
