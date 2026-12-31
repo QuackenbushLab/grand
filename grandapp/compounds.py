@@ -19,6 +19,12 @@ def missing(value):
     return value is None or str(value).strip().lower() in MISSING
 
 
+def shown(value):
+    """A value of the compound table as a page shows it: empty where the source has nothing, which CLUE
+    writes as -666 and pandas reads as nan."""
+    return '' if missing(value) else str(value).strip()
+
+
 def number(value):
     """A PubChem id as it is compared: the identifiers are written both as 616479 and as 616479.0."""
     return '' if missing(value) else str(value).strip().split('.')[0]

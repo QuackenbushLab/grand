@@ -2060,6 +2060,40 @@ class PubchemIds(SimpleTestCase):
         self.assertEqual(len([row for row in rows if row['pubchem_cid']]), 60)
         self.assertEqual(len([row for row in rows if not row['pubchem_cid']]), 99)
 
+    def test_a_value_clue_does_not_have_is_shown_as_nothing(self):
+        self.assertEqual(compounds.shown('-666'), '')
+        self.assertEqual(compounds.shown(' -666 '), '')
+        self.assertEqual(compounds.shown('NaN'), '')
+        self.assertEqual(compounds.shown(None), '')
+        self.assertEqual(compounds.shown(float('nan')), '')
+        self.assertEqual(compounds.shown(' 2519 '), '2519')
+        self.assertEqual(compounds.shown('Cn1cnc2n(C)c(=O)n(C)c(=O)c12'), 'Cn1cnc2n(C)c(=O)n(C)c(=O)c12')
+
+    def test_a_result_row_leaves_out_what_clue_writes_as_minus_666(self):
+        table = pd.DataFrame([['caffeine', 'BRD-K02404261', 'trt_cp', 1.0, 'x',
+                               'RYYVLZVUVIJVGH', 'RYYVLZVUVIJVGH-UHFFFAOYSA-N',
+                               'Cn1cnc2n(C)c(=O)n(C)c(=O)c12', '-666'],
+                              ['ABC-294640', '-666', 'trt_cp', 0.0, 'x', '-666', '-666', '-666', '12345']])
+        with mock.patch.dict(views._pageCompounds, {'ABC-294640': '15604015'}, clear=True):
+            said = views.compoundFacts(table, 0, 'caffeine')
+            self.assertEqual(said['pubchem_cid'], '')                   # CLUE has no identifier for it
+            self.assertEqual(said['altid'], 'BRD-K02404261')
+            self.assertEqual(said['inchi_key'], 'RYYVLZVUVIJVGH-UHFFFAOYSA-N')
+            said = views.compoundFacts(table, 1, 'ABC-294640')
+            self.assertEqual(said['pubchem_cid'], '15604015')           # its page knows one
+            self.assertEqual([said['altid'], said['inchi_key_prefix'], said['inchi_key'],
+                              said['canonical_smiles']], ['', '', '', ''])
+
+    def test_the_migration_empties_every_column_that_held_it(self):
+        found = importlib.import_module('grandapp.migrations.0292_missing_values')
+        held = dict(found.EMPTIED)
+        self.assertEqual(held['grandapp_drugsample'], ('modification',))
+        for table in ('grandapp_drugresultup', 'grandapp_drugresultdown'):
+            self.assertEqual(held[table], ('altid', 'inchi_key_prefix', 'inchi_key', 'canonical_smiles', 'pubchem_cid'))
+        fields = {field.name for field in models.DrugResultUp._meta.get_fields()}
+        self.assertTrue(set(held['grandapp_drugresultup']).issubset(fields))
+        self.assertIn('modification', {field.name for field in models.Drugsample._meta.get_fields()})
+
     def test_the_result_tables_of_cluereg_take_the_identifier_of_the_page(self):
         with mock.patch.dict(views._pageCompounds, {'ABC-294640': '15604015'}, clear=True):
             self.assertEqual(views.pageCompounds()['ABC-294640'], '15604015')
