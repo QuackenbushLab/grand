@@ -197,8 +197,8 @@ SWAGGER_USE_COMPAT_RENDERERS = False
 
 # Release shown on the home page, in the footer and in the changelog.
 # Bump both when deploying a new version (and tag the commit on GitHub).
-GRAND_VERSION = '1.9.0'
-GRAND_LAST_UPDATE = datetime.date(2026, 12, 30)
+GRAND_VERSION = '1.9.1'
+GRAND_LAST_UPDATE = datetime.date(2026, 12, 31)
 
 # Optional notice shown above the navigation bar on every page; set to None to hide it.
 # Its date is shown as "Last update", like the one of the home page: the two are the same date.

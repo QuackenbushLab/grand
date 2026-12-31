@@ -50,22 +50,30 @@
     </div>
     <br>
     <h4>B. Download</h4>
-    <div class="ml-3">The networks can be downloaded with two different formats: Edg and Adj.
+    <div class="ml-3">The networks can be downloaded in two formats: Adj, for one network, and Edg, for the networks of all the samples of a tissue or of a cancer in one file.
     <h5>Format:</h5>
-    <code>Edg:</code> stands for <code>edges</code> format. The network is written on a file with the following format:
-    <pre>                node1    node2    edge_weight 
-    <br>          e.g.,  A        B        1.0</pre>
-    <br> or in the following format for multi-sample files:
-    <pre>                node1:node2    edge_weight_sample_1   edge_weight_sample_n
-    <br>          e.g.,  A:B            1.0                    2.0</pre>
-    <br><code>Adj:</code> stands for <code>Adjacency</code> matrix format. The bipartite network is saved as the weighted adjacency matrix W(TFs,Genes).
+    <code>Adj:</code> stands for <code>adjacency</code> matrix format. The network is a table with a row for each regulator (TF or miRNA), a column for each gene, and the edge weights in the cells:
+    <pre>
+    ,A1BG,A1CF,A2M
+    AHR,-1.0776,0.0288,0.2432
+    AIRE,0.5127,1.3341,-0.8332</pre>
+    <code>Edg:</code> stands for <code>edges</code> format. The file has a row for each edge and a column for each sample, with the names of the samples in the first row. In the files of the tissues, an edge is written as its regulator and its gene with two colons in between:
+    <pre>
+    ,sample_1,sample_2
+    AHR::ENSG00000000003,1.2311,0.3545</pre>
+    In the files of the cancers, the regulator and the gene have a column each:
+    <pre>
+    TF,gene,sample_1,sample_2
+    AHR,A1BG,0.1750,-0.4017</pre>
+    The files of colon cancer have two more columns before the samples: the motif prior and the aggregate PANDA network. Those of glioblastoma and pancreas cancer start with a column of row numbers.
+    <br>The motif and PPI priors are also written edge by edge: a regulator, its target, and a weight on each line, separated by tabs, without a first row of names. The exceptions are the priors of the {{ 'OTTER'|methods }} networks, which are tables with the TFs in the columns.
     <br><code>gt:</code> stands for gene targeting. Gene targeting is the sum of weighted in-degrees in the network.
     <br><code>tt:</code> stands for TF targeting. TF targeting is the sum of weighted out-degrees in the network.
     <br> Networks are saved on 2 file extensions: First, a clear text <code>.csv</code> or <code>.txt</code> file for most of the networks of GRAND. More recently, we started adopting binary <code>.h5</code> files which use only 1/3 of memory space in comparison to clear text files. 
     <h5>Edge weights:</h5>
     The edges weights are computed by {{ 'PANDA'|methods }}, {{ 'PUMA'|methods }}, {{ 'OTTER'|methods }}, and {{ 'LIONESS'|methods }} algorithms. They usually vary between -20 and 20.
     A large value means a high likelihood of the existence of an edge between two nodes, a low negative value means a small probability of interaction between two given nodes. For {{ 'DRAGON'|methods }}, edges weights are partial correlations between the nodes.
-    <br>Download options are available in different formats. For example <button type="button" class="btn btn-outline-primary">Edg</button> allows to download a network in <code>edges</code> format with original edge weights.</p>
+    <br>For example, the button <button type="button" class="btn btn-outline-primary">Adj</button> downloads a network as an adjacency matrix, and <button type="button" class="btn btn-outline-primary">Edg</button> the networks of all samples in edges format. Both have the original edge weights.</p>
     <div class="container alert alert-warning alert-dismissible fade show" role="alert">
     <strong>Important!</strong> All gene regulatory networks are complete bipartite graphs of genes*TFs edges.
     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close">
@@ -194,6 +202,8 @@
     in bipartite gene regulatory networks.</p>
     <p align="justify">The small molecule analysis section allows to find compounds that optimally reverse the gene targeting or the transcription factor activity patterns in the query set.</p>
     <p align="justify">Gene targeting refers to the weighted in-degree of a given gene. Since {{ 'PANDA'|methods }} is usually validated against ChIP-seq data, targeting can be interpreted as the binding profile of TFs for a given gene in a particular experiment. Transcription targeting activity refers to the weighted out-degree of a given transcription factor. This tool serves for hypothesis generation whereas compounds that reverse/aggravate the gene/TF targeting patterns of a given experiment are hypothetical candidates for experimental validation. </p>
+    <p align="justify">A query may name its TFs or genes in any of the usual formats: gene symbols (of today or of some years ago, so that ARNTL finds BMAL1), Ensembl gene, transcript or protein IDs, with or without their version, Entrez, HGNC and UniProt identifiers, RefSeq numbers, microarray probes, and the gene names a spreadsheet has turned into dates (9-Sep for SEPT9; 1-Mar and 2-Mar are left alone, as each could be two genes). The names are resolved at <a class="text-decoration-none" href="https://mygene.info" target="_blank">mygene.info</a> and matched against the database, which lists its genes by Ensembl ID and its TFs by symbol. <i>Validate</i>, next to <i>Submit</i>, says how a list is read before the query is sent. One name a line is what the boxes ask for; a list separated by commas, semicolons or blanks is read as well, and <b>one of the two lists is enough</b>: a query with only high-targeted names, or only low-targeted ones, is scored as any other.</p>
+
     <p align="justify">The overlap score is equal to card(intersect(Input_Genes_Up,Drug_Genes_down)) + card(intersect(Input_Genes_Down,Drug_Genes_Up))
      - card(intersect(Input_Genes_Up,Drugs_Genes_Up)) - card(intersect(Input_Genes_Down,Drugs_Genes_Down)). The cosine similarity compares the input vector to all the drugs. It is a signed measure that computes the direction of the vectors rather than their amplitude. In our case, we are interested in measuring the vectors of opposite directions, thus having negative cosine similarity.</p>
 
@@ -203,10 +213,11 @@
       <li>its <b>overlap</b> and its <b>cosine</b>, computed as for a row of the table;</li>
       <li>its <b>P-value</b>: the share of 10,000 random lists that score a cosine at least as extreme against it. These are the same lists that the compounds of the database are tested with;</li>
       <li>its <b>Tau</b>: the same share among the 19,812 compounds of the database taken as queries;</li>
+      <li>its <b>Z</b>: how far its cosine sits from the cosines of those 10,000 random lists, in standard deviations of them. It says the same as the P-value, on a scale that keeps telling strong results apart once the P-value has reached 0, the smallest value 10,000 lists can show;</li>
       <li>its <b>Q-value</b>: its P-value corrected for multiple testing together with the P-values of the compounds searched;</li>
       <li>its <b>rank</b>: the place that its overlap gives it in the table, among the compounds searched.</li>
     </ul>
-    <p align="justify">A compound of the database entered this way gets the overlap, the cosine, the P-value and the Tau of its row in the table. Only the scores of your compound are stored with the result, not its lists. The same can be done through the <a class="text-decoration-none" href="#api">API</a>, with <code>own_up</code> and <code>own_down</code> (see Tutorial 3).</p>
+    <p align="justify">The two tables of a result give each compound the same overlap, cosine, P-value, Q-value, Tau and Z. A compound of the database entered as your own gets the overlap, the cosine, the P-value and the Tau of its row in the table. Only the scores of your compound are stored with the result, not its lists. The same can be done through the <a class="text-decoration-none" href="#api">API</a>, with <code>own_up</code> and <code>own_down</code> (see Tutorial 3).</p>
 
     <h4>Making the targeting profile of a compound</h4>
     <p align="justify">The profiles of the database were made as follows. For each compound, one {{ 'PANDA'|methods }} network was built from all its expression profiles in <a class="text-decoration-none" href="https://clue.io" target="_blank">CLUE</a>, across cell lines, doses and time points. The targeting of each TF (the sum of the weights of its edges) and of each gene (the sum of the weights of the edges that reach it) was taken from that network, and standardised across the 19,812 compounds. The TFs and genes more than 2 standard deviations above the mean are the high-targeted ones of a compound; the ones more than 2 below the mean are its low-targeted ones.</p>

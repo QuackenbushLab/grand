@@ -31,7 +31,7 @@ from django.test import RequestFactory, SimpleTestCase, override_settings
 from django.template import Context, Template, loader
 from django.urls import resolve, reverse
 
-from . import api_views, filelabels, genenames, models, netcache, phenotypes, serializers, tables, uploads, views
+from . import api_views, compounds, filelabels, genenames, identifiers, models, netcache, phenotypes, serializers, tables, uploads, views
 
 
 class RequestParsing(SimpleTestCase):
@@ -1822,3 +1822,247 @@ class FileLabels(SimpleTestCase):
         self.assertEqual(described['Lung_AllSamples.csv'], 'Lung · GTEx · PANDA-LIONESS · single-sample networks')
         self.assertEqual(described['net_ggn.RData'], 'Glioblastoma cancer · GGN · PANDA-LIONESS · single-sample networks')
         self.assertEqual(described['panda_LUAD.csv'], 'Lung adenocarcinoma · TCGA · PANDA (netZooR 0.9) · network')
+
+
+class Identifiers(SimpleTestCase):
+    """The names of a visitor's list, in whatever format they have them, as the databases spell them."""
+
+    DATABASE = {'TP53': ['TP53'], 'SEPTIN9': ['SEPTIN9'], 'MARCHF8': ['MARCHF8'], 'THAP12': ['THAP12'],
+                'BMAL1': ['BMAL1'], 'POU5F1': ['POU5F1']}
+
+    def ask(self, asked, how):
+        """mygene.info as this test stands in for it: every format of TP53, and the two gene names a
+        spreadsheet turns into dates."""
+        self.asked = asked
+        known = {'tp53': 'TP53', 'p53': 'TP53', '7157': 'TP53', '11998': 'TP53', 'ENSG00000141510': 'TP53',
+                 'ENST00000269305': 'TP53', 'ENSP00000269305': 'TP53', 'P04637': 'TP53', 'NM_000546': 'TP53',
+                 '201746_at': 'TP53', 'SEPT9': 'SEPTIN9', 'MARCH8': 'MARCHF8', 'PRKRIR': 'THAP12',
+                 'ARNTL': 'BMAL1', 'OCT4': 'POU5F1'}
+        found = {name: [known[name]] for name in asked if name in known}
+        if how == 'ens':
+            found = {name: ['ENSG00000141510'] for name in found}
+        return found
+
+    def convert(self, names, **options):
+        options.setdefault('known', self.DATABASE)
+        return identifiers.convert(names, ask=self.ask, **options)
+
+    def test_every_format_of_a_name_leads_to_the_same_gene(self):
+        for given in ('TP53', 'tp53', 'p53', '7157', 'HGNC:11998', 'ENSG00000141510', 'ENSG00000141510.18',
+                      'ENST00000269305', 'ENSP00000269305', 'P04637', 'NM_000546', '201746_at', ' TP53 '):
+            found = self.convert([given])
+            self.assertEqual(found.converted, ['TP53'], given)
+            self.assertEqual(found.unknown, [], given)
+
+    def test_each_format_is_named_as_the_visitor_wrote_it(self):
+        shapes = {'TP53': 'symbol', 'ENSG00000141510.18': 'Ensembl gene id', 'ENST00000269305': 'Ensembl transcript id',
+                  'ENSP00000269305': 'Ensembl protein id', 'NM_000546': 'RefSeq id', 'P04637': 'UniProt accession',
+                  '201746_at': 'probe id', '7157': 'Entrez or HGNC id', '9-Sep': 'spreadsheet date',
+                  'Sep-9': 'spreadsheet date'}
+        for given, shape in shapes.items():
+            self.assertEqual(identifiers.shapeOf(identifiers.tidy(given)), shape, given)
+
+    def test_a_name_the_database_holds_is_kept_as_it_is(self):
+        found = self.convert(['TP53', 'PRKRIR'], known={'TP53', 'PRKRIR'})
+        self.assertEqual(found.converted, ['TP53', 'PRKRIR'])
+        self.assertEqual([name.note for name in found.names], [identifiers.OWN, identifiers.OWN])
+
+    def test_an_older_symbol_is_followed_to_the_name_of_today(self):
+        found = self.convert(['PRKRIR', 'ARNTL', 'OCT4'])
+        self.assertEqual(found.converted, ['THAP12', 'BMAL1', 'POU5F1'])
+        self.assertEqual(found.names[0].note, 'read as THAP12')
+
+    def test_a_gene_name_a_spreadsheet_made_a_date_of_is_read_back(self):
+        found = self.convert(['9-Sep', 'Sep-9', '8-MAR'])
+        self.assertEqual(found.converted, ['SEPTIN9', 'MARCHF8'])
+        self.assertIn('a spreadsheet had turned SEPT9 into a date', found.names[0].note)
+
+    def test_the_two_dates_that_are_two_genes_are_not_guessed(self):
+        for given in ('1-MAR', '1-Mar', 'Mar-1', '2-MAR'):
+            found = self.convert([given])
+            self.assertEqual(found.converted, [], given)
+            self.assertIn('please write the one you mean', found.names[0].note)
+        self.assertIn('MARCH1', self.convert(['1-MAR']).names[0].note)
+        self.assertIn('MARC2', self.convert(['2-MAR']).names[0].note)
+
+    def test_a_name_is_looked_up_once_however_often_it_is_given(self):
+        found = self.convert(['SEPT9', '9-Sep', 'SEPT9'])
+        self.assertEqual(self.asked, ['SEPT9'])
+        self.assertEqual(found.converted, ['SEPTIN9'])
+
+    def test_a_name_the_database_lists_under_an_older_symbol_is_found_by_its_new_one(self):
+        found = identifiers.convert(['THAP12'], known={'PRKRIR'}, aliases={'THAP12': 'PRKRIR'}, ask=self.ask)
+        self.assertEqual(found.converted, ['PRKRIR'])
+
+    def test_a_gene_the_database_does_not_hold_is_told_apart_from_one_that_is_no_gene(self):
+        found = identifiers.convert(['ARNTL', 'NOTAGENE'], known={'TP53'}, ask=self.ask)
+        self.assertEqual(found.converted, [])
+        self.assertEqual([name.note for name in found.names], [identifiers.NOT_IN_DB, identifiers.NOT_FOUND])
+
+    def test_the_sentence_says_what_was_read_and_what_was_not(self):
+        told = self.convert(['TP53', '7157', 'NOTAGENE']).told()
+        self.assertIn('2 of the 3 names can be read', told)
+        self.assertIn('7157 as TP53', told)
+        self.assertIn('1 is not in it: NOTAGENE', told)
+        self.assertIn('empty', identifiers.convert([], ask=self.ask).told())
+
+    def test_the_ensembl_ids_of_a_gene_database_come_back(self):
+        self.assertEqual(self.convert(['tp53'], how='ens', known={'ENSG00000141510'}).converted, ['ENSG00000141510'])
+
+
+class ValidateButton(SimpleTestCase):
+    """What the Validate button of the two forms answers."""
+
+    def check(self, **sent):
+        return views.checkNames(RequestFactory().post('/names/check/', sent))
+
+    def test_the_names_of_a_list_are_read_without_running_the_query(self):
+        with mock.patch.object(views, 'convertNames',
+                               side_effect=lambda names, **options: identifiers.convert(
+                                   names, known={'STAT3'}, ask=lambda asked, how: {})), \
+             mock.patch.object(views, 'clueregNames', return_value={'STAT3'}), \
+             mock.patch.object(views, 'databaseAliases', return_value={}):
+            answer = json.loads(self.check(list='cluereg-tf', names='STAT3, NOTAGENE\nSTAT3').content)
+        self.assertEqual((answer['submitted'], answer['found']), (3, 1))
+        self.assertEqual([name['database'] for name in answer['names']], ['STAT3', None, 'STAT3'])
+
+    def test_an_empty_or_unknown_list_is_answered_in_a_sentence(self):
+        self.assertIn('empty', json.loads(self.check(list='enrichment', names=' ').content)['told'])
+        self.assertEqual(self.check(list='somethingelse', names='STAT3').status_code, 400)
+        self.assertEqual(self.check(list='enrichment', names='\n'.join(['STAT3'] * 2001)).status_code, 400)
+        self.assertEqual(views.checkNames(RequestFactory().get('/names/check/')).status_code, 405)
+
+    def test_the_forms_have_the_button_and_the_address_it_asks(self):
+        self.assertTrue(reverse('check-names').startswith('/names/check'))
+        for page in ('analysis.html', 'disease.html'):
+            with open(os.path.join(os.path.dirname(__file__), 'templates', page)) as handle:
+                html = handle.read()
+            self.assertIn('>Validate</a>', html, page)
+            self.assertIn("fetch('/names/check/'", html, page)
+
+
+class OneListIsEnough(SimpleTestCase):
+    """CLUEreg scores a query with only high-targeted names, or only low-targeted ones."""
+
+    def test_either_list_on_its_own_is_a_complete_query(self):
+        from .forms import GeneForm
+        common = {'ngenes': 10, 'tfgene': 'TF targeting'}
+        self.assertTrue(GeneForm(dict(contentup='STAT3', **common)).is_valid())
+        self.assertTrue(GeneForm(dict(contentdown='STAT3', **common)).is_valid())
+        self.assertTrue(GeneForm(dict(contentup='STAT3', contentdown='MYC', **common)).is_valid())
+        empty = GeneForm(dict(contentup=' ', contentdown='', **common))
+        self.assertFalse(empty.is_valid())
+        self.assertIn('Enter a list', str(empty.errors))
+
+    def test_the_api_has_said_so_all_along(self):
+        with open(os.path.join(os.path.dirname(__file__), 'api_views.py')) as handle:
+            self.assertIn("at least one name in 'up' or in 'down'", handle.read())
+
+
+class ClueregExample(SimpleTestCase):
+    """The example of the form is a real comparison, not a list of names in alphabetical order."""
+
+    def page(self):
+        with open(os.path.join(os.path.dirname(__file__), 'templates', 'analysis.html')) as handle:
+            return handle.read()
+
+    def test_the_example_is_the_colon_cancer_comparison_of_the_netbook(self):
+        page = self.page()
+        self.assertIn('drug_repurposing_colon_cancer.ipynb', page)
+        self.assertIn('Example: colon cancer TFs', page)
+        self.assertIn('Example: colon cancer genes', page)
+        for name in ('ARID3A', 'FOXP1', 'SMAD3', 'ZBED1'):     # of the TF lists
+            self.assertIn(name, page, name)
+        self.assertRegex(page, r'ENSG\d{11}')                  # the gene lists
+
+    def test_each_example_list_is_long_enough_to_be_scored(self):
+        page = self.page()
+        for box in ('contentup', 'contentdown'):
+            for lists in re.findall(r'getElementById\("%s"\).value=\'([^\']*)\'' % box, page):
+                self.assertGreaterEqual(len(lists.split(r'\n')), 100, box)
+
+
+class ClueregZScore(SimpleTestCase):
+    """The z-score of a result row: where its cosine sits in the compound's own null distribution."""
+
+    def test_it_counts_the_standard_deviations_from_the_mean_of_the_random_cosines(self):
+        nulls = np.array([0.0, 0.1, 0.2, 0.3, 0.4])      # mean 0.2, standard deviation 0.158
+        self.assertEqual(views.zScore(0.2, nulls), 0.0)
+        self.assertEqual(views.zScore(0.5162, nulls), 2.0)
+        self.assertEqual(views.zScore(-0.1162, nulls), -2.0)
+
+    def test_a_compound_whose_random_cosines_are_all_the_same_has_none(self):
+        self.assertIsNone(views.zScore(0.5, np.zeros(10)))
+        self.assertIsNone(views.zScore(0.5, np.array([0.3])))
+
+    def test_the_tables_and_the_own_compound_box_have_the_column(self):
+        for page in ('drugresult.html', 'drugresultsimilar.html', 'partials/own_compound.html'):
+            with open(os.path.join(os.path.dirname(__file__), 'templates', *page.split('/'))) as handle:
+                html = handle.read()
+            self.assertIn('<th scope="col">Z ', html, page)
+            self.assertIn('zval', html, page)
+        self.assertEqual(models.DrugResultUp._meta.get_field('zval').null, True)
+        self.assertEqual(models.DrugResultDown._meta.get_field('zval').null, True)
+
+    def test_the_hidden_columns_of_the_tables_moved_with_it(self):
+        with open(os.path.join(os.path.dirname(__file__), '..', 'static', 'js', 'barChart.js')) as handle:
+            script = handle.read()
+        self.assertEqual(script.count('"targets": [ 8,9,10,11,12,13 ]'), 2)
+        for page in ('drugresult.html', 'drugresultsimilar.html'):
+            with open(os.path.join(os.path.dirname(__file__), 'templates', page)) as handle:
+                html = handle.read()
+            self.assertIn("js/barChart.js' %}?v=1", html, page)       # the browser keeps a static file for a year
+            self.assertIn('dd[13]', html, page)                       # the name of the compound, one place further
+
+    def test_the_api_answers_it_too(self):
+        spec = json.loads(self.client.get('/swagger/', {'format': 'openapi'}).content)
+        answer = spec['paths']['/cluereg/']['post']['responses']['200']['schema']['properties']
+        self.assertIn('z', answer['reverse']['items']['properties'])
+        self.assertIn('standard deviations', answer['similar']['items']['properties']['z']['description'])
+        self.assertIn('z', answer['own_compound']['properties'])
+
+
+class PubchemIds(SimpleTestCase):
+    """One PubChem identifier for a compound, from the two sources that describe it."""
+
+    KEY = 'CAOTVXGYTWCKQE-BRNYJPRKSA-N'
+    OTHER = 'LDCYZAJDBXYCGN-VIFPVBQESA-N'
+
+    def test_the_two_sources_are_followed_where_they_describe_the_same_molecule(self):
+        same = 'CAOTVXGYTWCKQE-UHFFFAOYSA-N'                      # another record of the same substance
+        self.assertEqual(compounds.agreed('616479', self.KEY, '616479', self.KEY), ('616479', 'agreed'))
+        self.assertEqual(compounds.agreed('616479.0', self.KEY, '616479', same), ('616479', 'agreed'))
+        self.assertEqual(compounds.agreed('169870', self.KEY, '5702072', same), ('169870', 'same compound'))
+        self.assertEqual(compounds.agreed('', self.KEY, '15604015', same), ('15604015', 'only source'))
+        self.assertEqual(compounds.agreed('NaN', self.KEY, '15604015', same), ('15604015', 'only source'))
+        self.assertEqual(compounds.agreed('135678104', self.KEY, '-666', ''), ('135678104', 'only source'))
+
+    def test_no_identifier_is_shown_where_they_describe_different_molecules(self):
+        self.assertEqual(compounds.agreed('6971044', self.KEY, '589768', self.OTHER), ('', 'disagree'))
+        self.assertEqual(compounds.agreed('6604934', self.KEY, '', self.OTHER), ('', 'disagree'))
+        self.assertEqual(compounds.agreed('NaN', self.KEY, '-666', self.OTHER), ('', 'none'))
+        self.assertEqual(compounds.agreed('', '', '', ''), ('', 'none'))
+
+    def test_the_table_of_the_migration_follows_that_rule(self):
+        with open(os.path.join(os.path.dirname(__file__), 'migrations', 'data', '0291_pubchem_ids.csv'),
+                  newline='') as handle:
+            rows = list(csv.DictReader(handle))
+        self.assertGreater(len(rows), 100)
+        for row in rows:
+            self.assertNotEqual(row['pubchem_cid'], row['hub'], row['compound'])   # only what changes is listed
+            if row['why'] == 'only source':
+                self.assertEqual(row['pubchem_cid'], row['clue'], row['compound'])
+            elif row['why'] == 'disagree':
+                self.assertEqual(row['pubchem_cid'], '', row['compound'])
+        changed = {row['compound']: row for row in rows}
+        self.assertEqual(changed['ABC-294640']['pubchem_cid'], '15604015')          # its page showed none
+        self.assertEqual(len([row for row in rows if row['pubchem_cid']]), 60)
+        self.assertEqual(len([row for row in rows if not row['pubchem_cid']]), 99)
+
+    def test_the_result_tables_of_cluereg_take_the_identifier_of_the_page(self):
+        with mock.patch.dict(views._pageCompounds, {'ABC-294640': '15604015'}, clear=True):
+            self.assertEqual(views.pageCompounds()['ABC-294640'], '15604015')
+        for page in ('drugresult.html', 'drugresultsimilar.html'):
+            with open(os.path.join(os.path.dirname(__file__), 'templates', page)) as handle:
+                self.assertIn("/^\\d+$/.test(dd[12])", handle.read(), page)       # no link where there is no id
+
