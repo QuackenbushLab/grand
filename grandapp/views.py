@@ -781,7 +781,13 @@ def compoundProfile(request, typed, asFile=False):
                                   ('tfsLow', regulators(tfsLow), tfUp, tfDown)):
         lists[key], from_[key], theOtherWay = signatures.mark(listed, up, down, high=key.endswith('High'))
         opposite += theOtherWay
-    return render(request, 'compound.html', dict(lists, **{
+    # The chart of the page: the four lists as bars, with the names of the query marked off in them.
+    order = (('genesHigh', 'Genes, high-targeted'), ('genesLow', 'Genes, low-targeted'),
+             ('tfsHigh', 'TFs, high-targeted'), ('tfsLow', 'TFs, low-targeted'))
+    chart = {'labels': [title for key, title in order],
+             'mine': [from_[key] for key, title in order] if back and sum(from_.values()) else None,
+             'rest': [len(lists[key]) - (from_[key] if back else 0) for key, title in order]}
+    return render(request, 'compound.html', dict(lists, chart=chart, **{
         'found': True, 'typed': typed, 'name': name, 'shown': name[0].upper() + name[1:],
         'page': '/drugs/%s_drug/' % name if name in pageCompounds() else None,
         'facts': facts, 'profiles': _said(row, 'n_profiles'), 'cells': _said(row, 'n_cell_lines'),

@@ -2551,6 +2551,17 @@ class CompoundProfileOfAQuery(FakeCompounds, TestCase):
             self.assertNotIn('fw-bold', shown)
             self.assertIn('High-targeted', shown)
 
+    def test_the_chart_of_the_page_counts_the_four_lists(self):
+        query = self.kept('gene', ['ENSG1'], ['ENSG2'])
+        chart = self.client.get('/cluereg/compound/caffeine/', {'from': query}).context['chart']
+        self.assertEqual(chart['labels'], ['Genes, high-targeted', 'Genes, low-targeted',
+                                           'TFs, high-targeted', 'TFs, low-targeted'])
+        self.assertEqual(chart['mine'], [1, 1, 0, 0])          # one of each list came from the query
+        self.assertEqual(chart['rest'], [1, 0, 1, 0])          # and what is left of each
+        plain = self.client.get('/cluereg/compound/caffeine/').context['chart']
+        self.assertIsNone(plain['mine'])                       # with no query, one bar a list
+        self.assertEqual(plain['rest'], [2, 1, 1, 0])
+
     def test_the_result_tables_carry_the_query_to_the_profile(self):
         for page, sense in (('drugresult.html', 'reverse'), ('drugresultsimilar.html', 'similar')):
             with open(os.path.join(os.path.dirname(__file__), 'templates', page)) as handle:
