@@ -5,6 +5,7 @@ They need neither the databases nor the data files: a few samples and entries st
     python manage.py test grandapp.test_networks
 """
 import csv
+import datetime
 import io
 import json
 import re
@@ -44,12 +45,14 @@ PERSONS = [dict(sample='NA18486', net='lcl', sex='male', reflink='EGRET_LCL_', s
 def entry(model, **values):
     """An entry of a landing page: the fields a test does not name hold what the table gives them, or a dash."""
     fields = {field.name: field.default if field.has_default() else '-' for field in model._meta.fields if field.name != 'id'}
-    return networks.Entry(model(**dict(fields, **dict({'samples': 3}, **values))))
+    return networks.Entry(model(**dict(fields, **dict({'samples': 3, 'versionDate': datetime.date(2024, 11, 29)}, **values))))
 
 
 def entries():
     tissue, cancer, cell = models.Tissuelanding, models.Cancerlanding, models.Celllanding
-    lioness = dict(tool='PANDA-LIONESS', netzoo='netZooPy', netzooRel='0.9.13', dataset='TCGA', network='#cardtissuetcga')
+    lioness = dict(tool='PANDA-LIONESS', netzoo='netZooPy', netzooRel='0.9.13', dataset='TCGA', network='#cardtissuetcga',
+                   motif=BUCKET + 'tissues/motif/MotifPriorGencode_p5.txt', motif2=BUCKET + 'tissues/motif/MotifPriorGencode_p5_female_PARonX.txt',
+                   ppi=BUCKET + 'tissues/ppi/ppi_Gencode_p5.txt')
     return ([entry(tissue, tissue=name, tool=tool, awsname=name.replace(' ', '_'), netzoo='netZooM', netzooRel='0.1', reg='TF', refs='https://doi.org/1',
                    refs3='A et al.', network=BUCKET + 'tissues/%s%s.csv' % (name, end))
              for name in ('Lung', 'Skeletal muscle', 'Ovary') for tool, end in (('PANDA', ''), ('PANDA-LIONESS', '_AllSamples'))]
@@ -96,6 +99,16 @@ class TheList(FewNetworks):
                          ('cancers', 'Lung adenocarcinoma', 'LUAD', 'single-sample', 'female', 69, 'white', 'II', 'dead'))
         self.assertEqual((luad.tool, luad.software, luad.data, luad.size_mb, luad.landing_page), ('PANDA-LIONESS', 'netZooPy 0.9.13', 'TCGA', 85.5, '/cancers/LUAD_cancer/'))
         self.assertEqual(luad.page, '/networks/aggregate/LUAD_lioness_TCGA_05_1_01A_9/')
+        self.assertIs(networks.ofPage('LUAD_lioness_TCGA_05_1_01A_9'), luad)
+        self.assertIsNone(networks.ofPage('nothing'))
+
+    def test_the_version_of_a_network_and_what_it_was_built_from(self):
+        """The network of a woman has the motif of women; a network without a motif or a PPI says neither."""
+        of = {network.sample: network for network in networks.everything()}
+        for sample, motif in (('TCGA-05-1', 'MotifPriorGencode_p5_female_PARonX.txt'), ('TCGA-05-2', 'MotifPriorGencode_p5.txt')):
+            self.assertEqual((of[sample].version, of[sample].version_date, of[sample].motif, of[sample].motif_file, of[sample].ppi),
+                             (1, '2024-11-29', 'CIS-BP build 2.00, discrete', BUCKET + 'tissues/motif/' + motif, 'STRING version 11.5'))
+        self.assertEqual((of['ACH-000019'].motif, of['ACH-000019'].motif_file, of['ACH-000019'].ppi, of['ACH-000019'].ppi_file), (None,) * 4)
 
     def test_the_two_networks_of_a_sample_have_their_own_method_and_page(self):
         first, second = sorted((network for network in networks.everything() if network.sample == 'TCGA-AA-1'), key=lambda network: network.software)
@@ -248,6 +261,7 @@ class TheEndpoint(FewNetworks):
         network = answer['results'][0]
         self.assertEqual((network['sample'], network['sex'], network['age'], network['network']), ('TCGA-05-1', 'female', 69, BUCKET + 'cancer/lioness-TCGA-05-1-01A-9.h5'))
         self.assertEqual(network['landing_page'], 'http://testserver/cancers/LUAD_cancer/')
+        self.assertEqual((network['version'], network['version_date'], network['ppi']), (1, '2024-11-29', 'STRING version 11.5'))
         answer = self.get(page_size=5, page=3).json()
         self.assertEqual((answer['count'], len(answer['results']), answer['next']), (12, 2, None))
 

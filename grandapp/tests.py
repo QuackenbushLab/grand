@@ -32,7 +32,7 @@ from django.test import RequestFactory, SimpleTestCase, TestCase, override_setti
 from django.template import Context, Template, loader
 from django.urls import resolve, reverse
 
-from . import api_views, compounds, filelabels, genenames, identifiers, models, netcache, neighbourhood, phenotypes, profiles, results, serializers, signatures, tables, targeting, uploads, views
+from . import api_views, compounds, filelabels, genenames, identifiers, models, netcache, neighbourhood, networks, phenotypes, profiles, results, serializers, signatures, tables, targeting, uploads, views
 
 
 class RequestParsing(SimpleTestCase):
@@ -1178,6 +1178,9 @@ class NetworkPageScript(SimpleTestCase):
     network   = {'dt': 'no', 'topbottom': 'Largest', 'nedges': 100, 'tfgenesel': 'nosel'}
     targeting = {'topbottomtar': 'Largest', 'nedgestar': 100, 'topbottomtartf': 'Largest', 'nedgestartf': 100, 'tfgeneseltar': 'nosel'}
 
+    def setUp(self):
+        self.enterContext(mock.patch.object(networks, 'ofPage', return_value=None))     # the version of the network, from the database
+
     def states(self, slug):
         where = views.mapObjectkey(slug)
         yield 'as first shown', views._networkPage(slug, where)
@@ -1208,6 +1211,9 @@ class NetworkPageScript(SimpleTestCase):
 
 class NetworkPages(SimpleTestCase):
     """Which files of the bucket a network page draws from."""
+
+    def setUp(self):
+        self.enterContext(mock.patch.object(networks, 'ofPage', return_value=None))     # the version of the network, from the database
 
     def sample(self, **more):
         fields = dict(age_at_initial_pathologic_diagnosis='61', race='-', gender='FEMALE', tumor_location='cecum',

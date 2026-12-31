@@ -89,6 +89,7 @@ urlpatterns = [
     re_path('disease/',view=views.disease, name='disease'),
     re_path('help/',view=views.help, name='help'),
     re_path('download/',view=views.download, name='download'),
+    re_path(r'^priors/$', view=views.priorslist, name='priors'),
     re_path('downloads/',view=views.downloads, name='downloads'),
     re_path(r'^drugresult/(\d+)/reverse/', view=views.drugresult, name='drugresult'),
     re_path(r'^drugresult/(\d+)/similar/', view=views.drugresultsimilar, name='drugresultsimilar'),

@@ -89,6 +89,9 @@ class LungSets(SimpleTestCase):
             cls.scripts[name] = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(cls.scripts[name])
 
+    def setUp(self):
+        self.enterContext(mock.patch.object(networks, 'ofPage', return_value=None))     # the version of the network, from the database
+
     def sample(self, setname, sample, sex, expcol, **more):
         entry = lungsets.BY_KEY[setname]
         fields = dict(setname=setname, sample=sample, subject='TCGA-05-4244-01A-01R-1107-07', sex=sex, age='70', sampletype=entry['type'],
@@ -523,7 +526,7 @@ class LungSets(SimpleTestCase):
             for key, name in self.scripts['lungTargetingTables'].FILES.items():
                 tables[name % sex] = (key, sex)
         with open(os.path.join(os.path.dirname(__file__), 'templates', 'downloads.html')) as handle:
-            rows = re.findall(r'<td>([^<]*gene indegrees[^<]*)</td>\s*<td>([^<]*)</td>\s*<td>([^<]*)</td>\s*<td>(\d+)\*(\d+)</td>\s*<td>\d+ MB</td>\s*<td><a href="([^"]*)"',
+            rows = re.findall(r'<td>([^<]*gene indegrees[^<]*)</td>\s*<td>([^<]*)</td>\s*<td>([^<]*)</td>\s*<td>(\d+)\*(\d+)</td>\s*<td>\d+ MB</td>\s*<td[^<>]*>[12] · [^<]*</td>\s*<td><a href="([^"]*)"',
                               handle.read())
         self.assertEqual(sorted(row[1] for row in rows), sorted(tables))
         with open(os.path.join(self.data, '0284_lung_entries.json')) as handle:

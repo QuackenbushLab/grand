@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+
+{% block title %}Motif and PPI versions | GRAND{% endblock %}
+
+{% block content %}
+<br>
+<center><h1><span class="badge bg-secondary">Motif and PPI versions</span></h1></center>
+<div class="container mt-5 mb-5">
+<div class="col-12 col-md-10 offset-md-1">
+<p>GRAND networks are built from gene expression, a motif prior and a PPI network. The tables below list all versions of the motif priors and the PPI networks in the database, including the ones that are not used by a network yet. The date is when the file was added.</p>
+<p>A discrete motif prior is equal to 1 if the TF has a motif in the promoter of the gene and 0 otherwise. A continuous motif prior is a score computed from the p-values of the motifs and their distance to the TSS.</p>
+</div>
+
+<h4 class="mt-4">Motif priors</h4>
+{% include 'partials/priors.html' with rows=motifs regulators='TFs' genes=True %}
+
+<h4 class="mt-4">miRNA target priors</h4>
+{% include 'partials/priors.html' with rows=targets regulators='miRNAs' genes=True %}
+
+<h4 class="mt-4">PPI networks</h4>
+{% include 'partials/priors.html' with rows=ppis regulators='TFs' genes=False %}
+</div>
+{% endblock %}

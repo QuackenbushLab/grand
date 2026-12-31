@@ -1,4 +1,4 @@
-"""Tests of what the pages say of a network beside its file: the versions of the priors, the precision, the pages of the
+"""Tests of what the pages say of a network beside its file: its version, the versions of the priors, the precision, the pages of the
 methods, the kind of network, the words for microRNAs; of the results that are kept; of the GWAS library; of the search
 in the documentation of the API; and of the help on preparing a network.
 
@@ -6,8 +6,10 @@ They need neither the databases nor the data files.
 
     python manage.py test grandapp.test_entries
 """
+import collections
 import contextlib
 import csv
+import datetime
 import html
 import importlib
 import io
@@ -18,10 +20,12 @@ from unittest import mock
 
 import pandas as pd
 from django.conf import settings
+from django.core.management import CommandError, call_command
 from django.template import loader
 from django.test import SimpleTestCase
 
 from . import filelabels, models, networks, priors, results, serializers, uploads, usage, views
+from .management.commands import check_versions
 from .templatetags import entries
 
 BUCKET = 'https://granddb.s3.us-east-2.amazonaws.com/'
@@ -44,10 +48,23 @@ class Priors(SimpleTestCase):
             for bucket in (BUCKET, 'https://granddb.s3.amazonaws.com/'):
                 self.assertEqual(priors.name(bucket + file), name)
 
-    def test_a_file_has_one_source(self):
-        files = [file for of in priors.FILES.values() for file in of]
+    def test_a_file_has_one_record(self):
+        records = priors.MOTIFS + priors.TARGETS + priors.PPIS
+        files = [file for record in records for file in record.files]
         self.assertEqual(len(files), len(set(files)))
-        self.assertTrue(all(source.address.startswith('https://') for source in priors.FILES))
+        self.assertEqual(set(files), set(priors.PRIORS))
+        self.assertTrue(all(record.source.address.startswith('https://') for record in records))
+        self.assertEqual(len(records), len({priors.anchor(record) for record in records}))
+
+    def test_the_versions_of_a_prior(self):
+        """They are numbered from 1, each later than the one before, and only the last has no newer one."""
+        for record in priors.PRIORS.values():
+            versions = priors.versions(record)
+            self.assertIn(record, versions)
+            self.assertEqual([one.version for one in versions], list(range(1, len(versions) + 1)), record.files)
+            self.assertEqual(sorted(versions, key=lambda one: one.added), versions, record.files)
+            self.assertEqual({(one.source, one.weights, one.regulators, one.genes) for one in versions}, {(record.source, record.weights, record.regulators, record.genes)})
+            self.assertEqual(priors.newer(record), None if record is versions[-1] else versions[-1])
 
     def test_the_link_of_a_prior(self):
         entry = models.Tissuelanding(ppi=BUCKET + 'tissues/ppi/tissues_ppi.txt', ppiLink='https://elsewhere.org/')
@@ -69,10 +86,11 @@ class Priors(SimpleTestCase):
     def test_the_api_gives_the_versions_and_the_precision(self):
         for model, serializer in ((models.Tissuelanding, serializers.TissuelandingSerializer), (models.Cancerlanding, serializers.CancerlandingSerializer),
                                   (models.Druglanding, serializers.DruglandingSerializer)):
-            entry = model(ppi=BUCKET + 'drugs/drugs_ppi.txt', motif=BUCKET + 'cells/motif/EGRET_motif_prior.txt', precision='S')
+            entry = model(ppi=BUCKET + 'drugs/drugs_ppi.txt', motif=BUCKET + 'cells/motif/EGRET_motif_prior.txt', precision='S', versionDate=datetime.date(2026, 12, 19))
             with mock.patch.object(filelabels, 'apart', return_value=''):
                 given = serializer(entry).data
             self.assertEqual((given['ppiVersion'], given['motifVersion'], given['precision']), ('STRING version 10.0', 'CIS-BP', 'S'))
+            self.assertEqual((given['version'], given['versionDate']), (1, '2026-12-19'))
 
     def test_the_pages_ask_for_the_source_of_both_priors(self):
         for page in ('tissueslanding', 'cancerlanding', 'celllanding', 'drugslanding'):
@@ -81,6 +99,86 @@ class Priors(SimpleTestCase):
             for prior in ('ppi', 'motif'):
                 self.assertRegex(text, r"\{%% priorsource \w+ '%s' %%\}" % prior, page)
             self.assertNotRegex(text, r'\{\{\s*\w+\.(ppi|motif)Link\s*\}\}', page)
+
+
+class Versions(SimpleTestCase):
+    """The version of the networks and what they were built from: in the tables, on the page of a network and on the page of the priors."""
+    day = datetime.date(2026, 12, 18)
+
+    def said(self, model=models.Tissuelanding, **fields):
+        """What the pop-up of an entry says, line by line."""
+        tag = entries.version(model(versionDate=self.day, **fields))
+        self.assertIn('data-bs-toggle="popover" data-bs-trigger="hover"', tag)
+        return html.unescape(re.search(r'data-bs-content="([^"]*)"', tag)[1]).split('<br>'), tag
+
+    def test_the_version_in_the_table(self):
+        lines, tag = self.said(tool='PANDA', reg='TF', version=2, motif=BUCKET + 'tissues/motif/tissues_motif.txt', ppi=BUCKET + 'tissues/ppi/tissues_ppi.txt')
+        self.assertEqual(lines, ['Motif: CIS-BP, downloaded on July 7, 2015, discrete', 'PPI: STRING version 10.0'])
+        self.assertIn('title="Version 2 · December 2026"', tag)
+        self.assertRegex(tag, r'<a href="/priors/"[^>]*>2</a><br><small [^>]*>Dec 2026</small>$')
+
+    def test_a_motif_with_a_newer_version(self):
+        lines, _ = self.said(models.Celllanding, tool='LIONESS', reg='TF', motif=BUCKET + 'cells/motif/regMatCont2ProcessedEdges.csv', ppi=BUCKET + 'optPANDA/ppi/ppi_complete.txt')
+        self.assertEqual(lines, ['Motif: CIS-BP build 1.94d, continuous, version 1 (version 2 is available)', 'PPI: STRING version 11.0'])
+
+    def test_networks_of_mirnas_of_both_sexes_and_without_priors(self):
+        lines, _ = self.said(tool='PUMA', reg='miRNA', motif=BUCKET + 'tissues/motif/tissue_TargetScan_prior.txt', ppi='-')
+        self.assertEqual(lines, ['miRNA targets: TargetScan release 7.1, discrete', 'PPI: none'])
+        lines, _ = self.said(tool='PANDA', reg='TF', motif=BUCKET + 'tissues/motif/MotifPriorGencode_p5.txt', motif2=BUCKET + 'tissues/motif/MotifPriorGencode_p5_female_PARonX.txt', ppi='-')
+        self.assertEqual(lines[0], 'Motif: CIS-BP build 2.00, discrete, one for men and one for women')
+        lines, _ = self.said(models.Celllanding, tool='DRAGON', reg='miRNA', motif='', ppi=BUCKET + 'cells/expression/CCLE_miRNA_20181103.gct')
+        self.assertEqual(lines, ['Motif: none', 'PPI: none'])
+
+    def test_every_table_has_the_column(self):
+        for page, tables in (('tissueslanding', 1), ('cancerlanding', 1), ('celllanding', 2), ('drugslanding', 1)):
+            text = read('grandapp', 'templates', page + '.html')
+            self.assertEqual((len(re.findall(r'<th scope="col">Version<br>', text)), len(re.findall(r'<td>\{% version \w+ %\}</td>', text))), (tables, tables), page)
+
+    def test_the_page_of_a_network(self):
+        network = mock.Mock(regulators='TF', version=1, version_date='2021-03-25', motif_file=BUCKET + 'cells/motif/regMatCont2ProcessedEdges.csv', ppi_file=None)
+        with mock.patch.object(networks, 'ofPage', return_value=network):
+            page = loader.render_to_string('networksagg.html', views._networkPage('ACC', views.mapObjectkey('ACC')))
+        lines = ['Version: 1 · March 2021', '<a href="/priors/#regMatCont2ProcessedEdges" class="text-decoration-none">CIS-BP build 1.94d, continuous, version 1</a> (version 2 is available)', 'PPI: none']
+        for line in lines:                          # in both tabs
+            self.assertEqual(page.count(line), 2, line)
+
+    def test_the_page_of_the_priors(self):
+        use = collections.defaultdict(collections.Counter, {priors.PRIORS['cells/motif/regMatCont2ProcessedEdges.csv']: collections.Counter(CCLE=1375)})
+        with mock.patch.object(views, '_priorUse', return_value=use):
+            page = self.client.get('/priors/').content.decode()
+        rows = {anchor: ' '.join(html.unescape(re.sub(r'<[^>]+>', ' ', row.replace('<wbr>', ''))).split()) for anchor, row in re.findall(r'<tr id="([^"]+)">(.*?)</tr>', page, re.S)}
+        self.assertEqual(sorted(rows), sorted(priors.anchor(record) for record in priors.MOTIFS + priors.TARGETS + priors.PPIS))
+        self.assertEqual(rows['regMatCont2ProcessedEdges'], 'regMatCont2ProcessedEdges.csv Scaled from 0 to 1 1 · March 2021 CIS-BP build 1.94d Continuous 1,149 38,723 symbols CCLE (1,375)')
+        self.assertRegex(rows['regMatCont2-v2'], '2 · December 2026 .* None$')
+        for file in priors.PRIORS:
+            self.assertIn(file.rsplit('/', 1)[1], page.replace('<wbr>', ''))
+
+    def test_every_prior_that_a_page_links_is_in_the_list(self):
+        """The page says that it has all of them."""
+        links = re.findall(r'href="(https://[^"]*/(?:[^"/]*ppi[^"/]*|regMat[^"/]*|[^"/]*motif[^"/]*))"',
+                           read('grandapp', 'templates', 'downloads.html') + read('grandapp', 'templates', 'download.html'))
+        self.assertGreater(len(links), 10)
+        self.assertEqual([address for address in links if not priors.prior(address)], [])
+
+    def test_the_downloads_page_has_the_version_of_each_file(self):
+        text = read('grandapp', 'templates', 'downloads.html')
+        rows = [row for row in re.findall(r'<tr>.*?</tr>', text, re.S) if '<th' not in row]
+        self.assertEqual(len(rows), len(re.findall(r'<td class="text-nowrap">[12] · [A-Z][a-z]+ 20\d\d</td>\s*<td><a href=', text)))
+
+    def test_the_check_of_the_files(self):
+        """It is satisfied with the files of the records, and names one that was written over."""
+        record, day = priors.MOTIFS[0], datetime.date(2021, 5, 3).isoformat()
+        network = mock.Mock(network=BUCKET + 'panda_ACC.csv', kind='aggregate', version_date=day)
+        files = dict({priors.address(file): (one.etag, day) for file, one in priors.PRIORS.items()}, **{network.network: ('x', day)})
+        with mock.patch.object(networks, 'everything', return_value=[network]), mock.patch.object(check_versions, 'said', lambda session, address: files[address]):
+            out = io.StringIO()
+            call_command('check_versions', stdout=out)
+            self.assertEqual(out.getvalue().split()[0], str(len(priors.PRIORS) + 1))
+            files[network.network], files[priors.address(record.files[0])] = ('x', '2026-12-31'), ('other', day)
+            with self.assertRaises(CommandError) as raised:
+                call_command('check_versions')
+        self.assertIn('2 of %d files' % (len(priors.PRIORS) + 1), str(raised.exception))
+        self.assertIn('panda_ACC.csv: changed on 2026-12-31, after its version of 2021-05-03', str(raised.exception))
 
 
 class Precision(SimpleTestCase):
@@ -150,6 +248,9 @@ class Methods(SimpleTestCase):
 
 class MicroRNAs(SimpleTestCase):
     """The targeting page of a network whose regulators are microRNAs calls them so."""
+
+    def setUp(self):
+        self.enterContext(mock.patch.object(networks, 'ofPage', return_value=None))     # the version of the network, from the database
 
     def page(self, slug):
         return loader.render_to_string('networksagg.html', views._networkPage(slug, views.mapObjectkey(slug)))

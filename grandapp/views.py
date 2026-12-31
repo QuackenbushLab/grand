@@ -13,9 +13,10 @@ from .models import Gobpbygene, Gwascata, Gwascatabygene, Pandaac, Dragonac, Tis
 from .models import Enrichtfs, Enrichgenes, Otterac, Egret, Tissuesampleegret, Tissuesamplethy
 from django.core.mail import BadHeaderError
 from .forms import GeneForm, DiseaseForm, NetForm, BabelForm, TarForm, ClueForm, DocumentForm, CompForm, DiffTarForm
-from . import compounds, genenames, lungsets, netcache, neighbourhood, networks, profiles, results, signatures, uploads, usage, identifiers, targeting
+from . import compounds, genenames, lungsets, netcache, neighbourhood, networks, priors, profiles, results, signatures, uploads, usage, identifiers, targeting
 from django.conf import settings
 from django.db import transaction
+import collections
 import csv
 import functools
 import hashlib
@@ -311,7 +312,7 @@ def _networkPage(slug, where, **shown):
             'ssagg': ssagg, 'categorynet': categorynet, 'regnetdisp': regnetdisp, 'backpage': backpage,
             'attr1': attr1, 'attr2': attr2, 'attr3': attr3, 'attr4': attr4,
             'attr11': attr11, 'attr12': attr12, 'attr13': attr13, 'attr14': attr14,
-            'firstgene': bysex.get('firstgene', '')}
+            'firstgene': bysex.get('firstgene', ''), 'network': networks.ofPage(slug)}
     page.update(shown)
     if motifKey(slug, where) is None:       # nothing to mark prior edges with
         page['netform'].fields['edgetargeting'].widget.attrs['disabled'] = 'disabled'
@@ -587,6 +588,32 @@ def download(request):
 
 def downloads(request):
     return render(request, 'downloads.html')
+
+@functools.lru_cache(maxsize=1)
+def _priorUse():
+    """{prior: {source of the data: number of networks}}: what was built from each prior.  The database changes only with a
+    new version of the site, so each server process counts once."""
+    use = collections.defaultdict(collections.Counter)
+    for network in networks.everything():
+        for address in (network.motif_file, network.ppi_file):
+            if address:
+                use[priors.prior(address)][network.data] += 1
+    for field in ('motif', 'ppi'):
+        for address in Druglanding.objects.values_list(field, flat=True):
+            use[priors.prior(address)]['Connectivity Map'] += 1         # small molecules
+    return use
+
+def _named(files):
+    """[(name, address)] of the places of a prior, each name once: two folders can have the file under the same name."""
+    return list({file.rsplit('/', 1)[1]: priors.address(file) for file in reversed(files)}.items())[::-1]
+
+def priorslist(request):
+    """The motif priors and the PPI networks of the database, with their versions."""
+    def rows(records):
+        return [{'prior': record, 'files': _named(record.files),
+                 'source': priors.sourceName(record.source), 'anchor': priors.anchor(record), 'use': _priorUse()[record].most_common()}
+                for record in records]
+    return render(request, 'priors.html', {'motifs': rows(priors.MOTIFS), 'targets': rows(priors.TARGETS), 'ppis': rows(priors.PPIS)})
 
 def cell(request):
     cells = Cell.objects.all()
