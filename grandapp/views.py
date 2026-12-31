@@ -13,7 +13,7 @@ from .models import Gobpbygene, Gwascata, Gwascatabygene, Pandaac, Dragonac, Tis
 from .models import Enrichtfs, Enrichgenes, Otterac, Egret, Tissuesampleegret, Tissuesamplethy
 from django.core.mail import BadHeaderError
 from .forms import GeneForm, DiseaseForm, NetForm, BabelForm, TarForm, ClueForm, DocumentForm, CompForm, DiffTarForm
-from . import genenames, lungsets, netcache, networks, results, uploads, usage, identifiers, targeting
+from . import compounds, genenames, lungsets, netcache, networks, results, uploads, usage, identifiers, targeting
 from django.conf import settings
 from django.db import transaction
 import csv
@@ -1920,6 +1920,18 @@ def zScore(cosine, nulls):
         return None
     return round((cosine - float(np.mean(nulls))) / spread, 2)
 
+def compoundFacts(drugDF, place, name):
+    """What a result table says about a compound beside its scores: its Broad identifier, its structure
+    and its PubChem id.  CLUE writes -666 where it has no value, and the table shows nothing there; a
+    compound with a page of its own takes the identifier of that page (compounds.py)."""
+    row = drugDF.iloc[place]
+    return {'altid':            compounds.shown(row.iloc[1]),
+            'inchi_key_prefix': compounds.shown(row.iloc[5]),
+            'inchi_key':        compounds.shown(row.iloc[6]),
+            'canonical_smiles': compounds.shown(row.iloc[7]),
+            'pubchem_cid':      compounds.shown(pageCompounds().get(name, row.iloc[8]))}
+
+
 def clueregResults(gene,sampleUp,sampleDown,brd,max_display,combin,own=None):
     """The answer of a CLUEreg query as plain values, for its result pages and for the API.
 
@@ -1971,11 +1983,7 @@ def clueregResults(gene,sampleUp,sampleDown,brd,max_display,combin,own=None):
         pvalsUp.append(drug['pval'])
         drug['tval']    = round(np.sum( tvalUp[i,:] >= drug['cosine'] )/tvalUp.shape[1],4)
         drug['overlap'] = overlap[indSort[i]]
-        drug['altid']           =drugDF.iloc[indSort[i],1]
-        drug['inchi_key_prefix']=drugDF.iloc[indSort[i],5]
-        drug['inchi_key']       =drugDF.iloc[indSort[i],6]
-        drug['canonical_smiles']=drugDF.iloc[indSort[i],7]
-        drug['pubchem_cid']     =pageCompounds().get(currDrugName, drugDF.iloc[indSort[i],8])
+        drug.update(compoundFacts(drugDF, indSort[i], currDrugName))
         rowsUp.append(drug)
         drug = {}
         currDrugName = drugNames[indSort[-1-i]]
@@ -1987,11 +1995,7 @@ def clueregResults(gene,sampleUp,sampleDown,brd,max_display,combin,own=None):
         drug['tval']    = round(np.sum( tvalDown[i,:] <= drug['cosine'] )/tvalDown.shape[1],4)
         pvalsDown.append(drug['pval'])
         drug['overlap'] = overlap[indSort[-1-i]]
-        drug['altid']           =drugDF.iloc[indSort[-1-i],1]
-        drug['inchi_key_prefix']=drugDF.iloc[indSort[-1-i],5]
-        drug['inchi_key']       =drugDF.iloc[indSort[-1-i],6]
-        drug['canonical_smiles']=drugDF.iloc[indSort[-1-i],7]
-        drug['pubchem_cid']     =pageCompounds().get(currDrugName, drugDF.iloc[indSort[-1-i],8])
+        drug.update(compoundFacts(drugDF, indSort[-1-i], currDrugName))
         rowsDown.append(drug)
     # False discovery rate over every compound the query searched, not only the ones
     # it shows: take each compound's p-value, correct them together, and keep the ones
