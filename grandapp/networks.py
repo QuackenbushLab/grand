@@ -184,15 +184,14 @@ def data(source):
 
 def note(entry, sample=None):
     """What else tells a network from the others of the same data: a sample of normal tissue, which has the type 11 in the
-    barcodes of TCGA, a model for each sex, and the run of data that were run twice.  With the genes to leave out, which the
+    barcodes of TCGA, a model for each sex, and the run of data that were run twice.  With the gene to leave out, which the
     pages of the lung networks computed by sex name too (lungsets.py)."""
     normal = sample and ((sample.get('sample_type') or '').startswith('Normal') or re.match(r'TCGA-\w\w-\w{4}-11', sample['sample']))
     bysex  = lungsets.BY_KEY.get((getattr(entry.row, 'cardtissue', '') or getattr(entry.row, 'cardref', '')).replace('#card', ''), {})
     said   = ['normal tissue next to the tumor' if normal else '',
               'computed for men and women apart' if getattr(entry.row, 'subset', '') == 'by sex' else '',
               filelabels.runOf(entry.row),
-              'estimates of %s are not reliable' % bysex['firstgene'] if bysex else '',
-              'nor those of the genes whose expression is the same in all samples' if 'caution' in bysex else '']
+              'estimates of %s are not reliable' % bysex['firstgene'] if bysex else '']
     return ', '.join(filter(None, said)) or None
 
 

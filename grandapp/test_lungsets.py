@@ -188,7 +188,6 @@ class LungSets(SimpleTestCase):
                                ('lungnet_gse68465_2023_08_male', 'A1CF'), ('lungnet_gis031_female', 'A1BG')):
                 page = render_to_string('networksagg.html', views._networkPage(slug, views.mapObjectkey(slug)))
                 self.assertIn('Estimates of %s in this network are not reliable: see the <a href="%s"' % (gene, BUG_NOTE), page)
-                self.assertEqual('the genes whose expression is the same in all samples' in page, 'gis031' in slug)
         # the page of any other network says nothing of the kind
         self.assertIsNone(lungsets.ofPage('Liver_tissue'))
         self.assertNotIn('not reliable', render_to_string('networksagg.html', dict(slug='Liver_tissue', firstgene='')))
@@ -227,7 +226,6 @@ class LungSets(SimpleTestCase):
         self.assertIn('<a href="https://doi.org/10.1038/s41514-025-00247-8"', page)
         self.assertIn('It is the one run with the normal tissue next to the tumors.', page)
         self.assertEqual([page.count('Estimates of %s in these networks are not reliable: see the <a href="%s"' % (gene, BUG_NOTE)) for gene in ('TSPAN6 (ENSG00000000003)', 'A1CF', 'A1BG')], [2, 2, 1])
-        self.assertEqual(page.count('the genes whose expression is the same in all samples (127 in the men, 151 in the women)'), 1)
         self.assertEqual((page.count('each with the regulation prior of their sex'), page.count('both with the regulation prior of the men')), (4, 1))
         link = lungsets.BUCKET + 'cancer/lung_cancer/lung_adenocarcinoma_tcga_panda_lioness_2023_02/lung_adenocarcinoma_tcga_panda_lioness_2023_02_008159f2-5247_network.h5'
         self.assertIn('<a href="%s" title="008159f2-5247 · network (HDF5)"' % link, page)

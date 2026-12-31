@@ -306,7 +306,7 @@ def _networkPage(slug, where, **shown):
             'ssagg': ssagg, 'categorynet': categorynet, 'regnetdisp': regnetdisp, 'backpage': backpage,
             'attr1': attr1, 'attr2': attr2, 'attr3': attr3, 'attr4': attr4,
             'attr11': attr11, 'attr12': attr12, 'attr13': attr13, 'attr14': attr14,
-            'firstgene': bysex.get('firstgene', ''), 'caution': bysex.get('caution', '')}
+            'firstgene': bysex.get('firstgene', '')}
     page.update(shown)
     if motifKey(slug, where) is None:       # nothing to mark prior edges with
         page['netform'].fields['edgetargeting'].widget.attrs['disabled'] = 'disabled'

@@ -42,7 +42,6 @@ OWN    = 'each with the regulation prior of their sex'
 # then the run: the names of its files start with them (README of src/builddbDf, "Naming a new
 # file"). `studies`: the publications of the set; the first one is the one its entries name.
 # `firstgene`: the gene whose estimates are not reliable. `priors`: how the regulation priors were given to the runs.
-# `caution`: what else to know before using the networks of a set.
 SETS = (
     {'key': 'gtex_2023_08', 'page': 'Lung_tissue', 'category': 'Tissues', 'dataset': 'GTEx', 'run': 'August 2023',
      'folder': 'tissues/networks/lung_gtex_panda_lioness_2023_08/', 'stem': ('lung_gtex', '2023_08'),
@@ -85,7 +84,6 @@ SETS = (
      'folder': 'cancer/lung_cancer/lung_adenocarcinoma_gis031_panda_lioness/', 'stem': ('lung_adenocarcinoma_gis031', ''),
      'title': 'East Asian cohort (GIS031), networks by sex', 'type': 'Lung adenocarcinoma', 'subject': 'Patient',
      'firstgene': 'A1BG', 'priors': 'both with the regulation prior of the men',
-     'caution': 'Nor are those of the genes whose expression is the same in all samples (127 in the men, 151 in the women).',
      'source': 'https://www.cbioportal.org/study/summary?id=luad_oncosg_2020',
      'studies': (SEX_STUDY,), 'lead': 'These are the networks of the East Asian cohort of', 'note': ''},
 )
