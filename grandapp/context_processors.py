@@ -7,7 +7,7 @@ GITHUB_URL = 'https://github.com/QuackenbushLab/grand'
 _NAV_SECTIONS = {
     '': 'home',
     'drugs': 'networks', 'cancers': 'networks', 'tissues': 'networks',
-    'cell': 'networks', 'networks': 'networks',
+    'cell': 'networks', 'networks': 'networks', 'gene': 'networks', 'tf': 'networks',
     'search': 'search',
     'cluereg': 'analysis', 'disease': 'analysis', 'drugresult': 'analysis',
     'diseaseresult': 'analysis', 'ownnet': 'analysis', 'ownnetar': 'analysis',

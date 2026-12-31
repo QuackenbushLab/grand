@@ -32,6 +32,11 @@ urlpatterns = [
     re_path('cell/$' ,views.cell, name='cell'),
     re_path(r'^cell/(\w+)/', view=views.celllanding, name='celllanding'),
     re_path(r'genes/' ,views.genes, name='genes'),
+    # The page of one gene and the page of one regulator, and where a visitor looks one up.
+    re_path(r'^gene/$', view=views.profileSearch, name='profiles'),
+    re_path(r'^gene/(?P<typed>[^/]+)/?$', view=views.geneProfile, name='gene-profile'),
+    re_path(r'^tf/$', view=views.profileSearch, name='profiles-tf'),
+    re_path(r'^tf/(?P<typed>[^/]+)/?$', view=views.tfProfile, name='tf-profile'),
     re_path(r'pathways/' ,views.pathways, name='pathways'),
     re_path(r'gwascatalog/' ,views.gwascatalog, name='gwascatalog'),
     re_path('cancers/$', view=views.cancer, name='cancers'),

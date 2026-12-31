@@ -13,15 +13,17 @@ from .models import Gobpbygene, Gwascata, Gwascatabygene, Pandaac, Dragonac, Tis
 from .models import Enrichtfs, Enrichgenes, Otterac, Egret, Tissuesampleegret, Tissuesamplethy
 from django.core.mail import BadHeaderError
 from .forms import GeneForm, DiseaseForm, NetForm, BabelForm, TarForm, ClueForm, DocumentForm, CompForm, DiffTarForm
-from . import genenames, lungsets, netcache, networks, results, uploads, usage, identifiers, targeting
+from . import genenames, lungsets, netcache, networks, profiles, results, uploads, usage, identifiers, targeting
 from django.conf import settings
 from django.db import transaction
 import csv
+import functools
 import hashlib
 import re
 import json
 import os
 import tempfile
+import urllib.parse
 import time
 from django.core import serializers
 
@@ -595,6 +597,129 @@ def cell(request):
 def genes(request):
     geneslanding = Genelanding.objects.all()
     return render(request, 'genes.html',{'geneslanding':geneslanding})
+
+
+# ------------------------------------------------------------- the page of one gene or one regulator
+
+@functools.lru_cache(maxsize=4096)
+def askedName(typed, how):
+    """What mygene.info makes of one name, kept so that the pages do not ask it twice for the same
+    name.  Empty when it cannot be reached or does not know the name."""
+    try:
+        return tuple(convertNames([typed], how=how).converted)
+    except Exception as trouble:                 # a page must not fail because mygene.info is down
+        print('GRAND: could not ask mygene.info for ' + typed + ': ' + str(trouble)[:300], file=sys.stderr)
+        return ()
+
+
+def profileName(typed, which):
+    """One name as the tables of profiles.py spell it: an Ensembl gene id for a gene, a symbol for a
+    regulator.  A name the tables already hold is taken as it is typed; anything else goes to
+    mygene.info, which reads symbols of years ago, transcripts, proteins, Entrez, HGNC, UniProt and
+    RefSeq numbers, probes and the dates a spreadsheet makes of a gene name.  None when neither knows
+    it, or when its gene is not in the networks."""
+    known = profiles.everyName(which)
+    typed = identifiers.tidy(typed)
+    for spelling in (typed, typed.upper()):
+        if spelling in known:
+            return spelling
+    return next((name for name in askedName(typed, 'ens' if which == 'gene' else 'sym') if name in known), None)
+
+
+def profileCompounds(name, which):
+    """The compounds whose signature has this gene or this regulator among the ones they target more,
+    and those that target it less, from the database of CLUEreg.  Each is linked to its own page where
+    it has one; the compounds LINCS measured without naming keep their BRD- identifier and no link."""
+    try:
+        matrix, _, databaseNames, drugs = drugDatabase(1 if which == 'gene' else 0)
+        found = profiles.compounds(matrix, list(databaseNames[0]), list(drugs['pert_iname']), name)
+    except Exception as trouble:                 # the page is worth showing without them
+        print('GRAND: no compounds for ' + str(name) + ': ' + str(trouble)[:300], file=sys.stderr)
+        return None
+    if found is None:
+        return None
+    hasPage = pageCompounds()
+    for side in found.values():
+        # the compounds GRAND has a page for come first: those are the ones a visitor can follow
+        listed = sorted(side['compounds'], key=lambda one: (one not in hasPage, one.lower()))
+        side['compounds'] = [{'name': compound,
+                              'page': '/drugs/%s_drug/' % compound if compound in hasPage else None}
+                             for compound in listed[:profiles.MOST_COMPOUNDS]]
+        side['linked'] = sum(1 for compound in listed if compound in hasPage)
+        side['more'] = max(0, side['count'] - len(side['compounds']))
+    return found
+
+
+def profilePage(request, typed, which):
+    """The page of one gene, or of one regulator: where it is targeted most over the tissues and the
+    cancers, where its gene is expressed most, which regulators or targets it sits with, and which
+    compounds change its targeting."""
+    typed = (typed or '').strip()
+    name = profileName(typed, which)
+    symbol = ensembl = None
+    if name is not None and which == 'gene':
+        ensembl, symbol = name, geneSymbols([name])[0]
+    elif name is not None:
+        symbol = name
+        ensembl = profileName(name, 'gene')
+    page = profiles.profile(name, which, symbol=symbol, ensembl=ensembl,
+                            compoundsFound=profileCompounds(name, which) if name else None) \
+        if name is not None else {'name': None, 'which': which, 'found': False, 'sets': [],
+                                  'built': profiles.built(), 'symbol': None, 'ensembl': None,
+                                  'compounds': None}
+    profileSymbols(page)
+    page['typed'] = typed
+    page['alsoRegulator'] = bool(symbol) and which == 'gene' and symbol in profiles.everyName('tf')
+    page['alsoGene'] = bool(ensembl) and which == 'tf' and ensembl in profiles.everyName('gene')
+    page['charts'] = profileCharts(page)
+    return render(request, 'profile.html', page)
+
+
+def profileSymbols(page):
+    """The names in the tables of regulators and of targets: a regulator is named by symbol already,
+    while the genes a regulator targets are Ensembl ids, which are shown by symbol and linked by id."""
+    for part in page.get('sets', ()):
+        names = [partner['name'] for partner in part['partners']]
+        shown = geneSymbols(names) if page.get('which') == 'tf' and names else names
+        for partner, symbol in zip(part['partners'], shown):
+            partner['link'], partner['name'] = partner['name'], symbol
+
+
+def profileCharts(page):
+    """What the charts of the page draw: for each set of networks the targeting of the name, and the
+    expression of its gene, the largest first and at most profiles.MOST_DRAWN of them."""
+    drawn = []
+    for which, title in (('targeting', 'Targeting'), ('expression', 'Expression')):
+        for part in page.get('sets', ()):
+            rows = part[which][:profiles.MOST_DRAWN]
+            if rows:
+                drawn.append({'canvas': '%s-%s' % (which, part['family']),
+                              'title': '%s in %s' % (title, part['about']),
+                              'labels': [row['name'] for row in rows],
+                              'values': [row['value'] for row in rows],
+                              'pages': [row['page'] for row in rows],
+                              'kind': which})
+    return drawn
+
+
+def geneProfile(request, typed):
+    return profilePage(request, typed, 'gene')
+
+
+def tfProfile(request, typed):
+    return profilePage(request, typed, 'tf')
+
+
+def profileSearch(request):
+    """Where a visitor looks a gene or a regulator up: the form, and the regulators the networks have."""
+    typed = (request.GET.get('name') or '').strip()
+    which = 'tf' if request.GET.get('which') == 'tf' else 'gene'
+    if typed:
+        # the name is quoted whole, so that a name with a slash or a dot in it cannot make another address
+        return redirect('/%s/%s/' % ('tf' if which == 'tf' else 'gene', urllib.parse.quote(typed, safe='')))
+    return render(request, 'profilesearch.html',
+                  {'regulators': sorted(profiles.everyName('tf')), 'built': profiles.built()})
+
 
 def pathways(request):
     gobp = Gobp.objects.all()

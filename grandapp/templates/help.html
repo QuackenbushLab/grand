@@ -265,6 +265,21 @@
     difference can reach a low p-value; the x axis says how large the difference is. The plot draws at most 6,000 points,
     the 3,000 that differ most and a regular sample of the others, and says underneath how many genes or TFs were tested. A
     network with no set like it, a single sample, an uploaded network or a drug network, gets no plot.</p>
+
+    <h4 class="text-primary" id="profiles">Genes and regulators</h4>
+    <p align="justify">Every gene of the aggregate networks has a page of its own, and so does every regulator they are
+    built with. The page ranks the networks of a set by the targeting of that gene: the 38 GTEx tissues, the 26 TCGA cancers
+    of 2021 and the 10 of 2024, each set on its own, with targeting standardized within each network as in the bars above.
+    Next to it the page ranks the same networks by the expression of the gene, the median over the samples the networks were
+    built from, taken from the expression file each set was built with. The three sets were quantified differently, so an
+    expression value means something only beside the values of its own set, and a bar leads to the page of its network.</p>
+    <p align="justify">A gene page also lists the five regulators whose edge to that gene is heaviest, averaged over the
+    networks of the set, and a regulator page the ten genes it targets most. The last card counts the compounds of CLUEreg
+    whose profile has the gene among the ones they target more, and those that target it less, and names them; a compound
+    with a page of its own in GRAND is linked to it. A name is read as the analysis tools read it, so a symbol, an Ensembl
+    id, a transcript, a protein, an Entrez, HGNC, UniProt or RefSeq number, a probe id or a date a spreadsheet made of a
+    gene name all find the same page. The tables behind these pages are built by
+    <code>src/builddbDf/geneProfiles.py</code>, which reads every aggregate network of the three sets.</p>
     </p>
 
 

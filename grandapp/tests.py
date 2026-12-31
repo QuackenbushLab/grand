@@ -18,6 +18,7 @@ import io
 import json
 import os
 import re
+import scipy.sparse
 import sqlite3
 import tempfile
 import time
@@ -31,7 +32,7 @@ from django.test import RequestFactory, SimpleTestCase, override_settings
 from django.template import Context, Template, loader
 from django.urls import resolve, reverse
 
-from . import api_views, compounds, filelabels, genenames, identifiers, models, netcache, phenotypes, serializers, tables, targeting, uploads, views
+from . import api_views, compounds, filelabels, genenames, identifiers, models, netcache, phenotypes, profiles, serializers, tables, targeting, uploads, views
 
 
 class RequestParsing(SimpleTestCase):
@@ -2171,3 +2172,228 @@ def _frame(shift=0.0):
     tfs = targeting.named('gtex', 'tf')[0][:40]
     values = np.linspace(0.1, 1.0, len(tfs) * len(genes)).reshape(len(tfs), len(genes)) + shift
     return pd.DataFrame(values, index=tfs, columns=genes)
+
+
+class GeneAndTfPages(SimpleTestCase):
+    """The page of one gene and the page of one regulator: what they read and what they show."""
+
+    def setUp(self):
+        self.folder = tempfile.mkdtemp()
+        self.tables = os.path.join(self.folder, 'gene_profiles.npz')
+        np.savez(self.tables, **_profileTables())
+        self.patches = [mock.patch.object(profiles, 'PROFILES', self.tables),
+                        mock.patch.object(profiles.networks, 'aggregates', return_value=[]),
+                        mock.patch.object(views, 'pageCompounds', return_value={'sirolimus': 2}),
+                        mock.patch.object(views, 'drugDatabase', side_effect=_drugTables)]
+        for patch in self.patches:
+            patch.start()
+        profiles.tables.cache_clear()
+        profiles.places.cache_clear()
+        profiles.shown.cache_clear()
+        profiles.everyName.cache_clear()
+        profiles.shown.cache_clear()
+        views.askedName.cache_clear()
+
+    def tearDown(self):
+        for patch in self.patches:
+            patch.stop()
+        profiles.tables.cache_clear()
+        profiles.places.cache_clear()
+        profiles.shown.cache_clear()
+        profiles.everyName.cache_clear()
+        profiles.shown.cache_clear()
+
+    def test_the_networks_of_a_set_are_ranked_and_the_missing_ones_left_out(self):
+        found = profiles.ranked('gtex', 'gene', 0, 'z')
+        self.assertEqual([network['name'] for network in found], ['Lung', 'Whole Blood'])
+        self.assertEqual([network['value'] for network in found], [1.0, -1.0])
+        self.assertEqual(profiles.ranked('gtex', 'gene', 2, 'z'),           # one of its two is missing
+                         [{'name': 'Whole Blood', 'page': None, 'value': 0.25}])
+
+    def test_a_network_carries_the_name_and_the_page_of_its_entry(self):
+        entry = mock.Mock(network='https://granddb.s3.amazonaws.com/tissues/networks/Lung.csv',
+                          type='Lung', page='/networks/aggregate/Lung/')
+        with mock.patch.object(profiles.networks, 'aggregates', return_value=[entry]):
+            profiles.places.cache_clear()
+            profiles.shown.cache_clear()
+            self.assertEqual(profiles.label('tissues/networks/Lung'), ('Lung', '/networks/aggregate/Lung/'))
+            self.assertEqual(profiles.label('tissues/networks/Whole_Blood'), ('Whole Blood', None))
+        profiles.places.cache_clear()
+        profiles.shown.cache_clear()
+
+    def test_a_gene_is_given_its_regulators_and_a_regulator_its_targets(self):
+        self.assertEqual(profiles.partners('gtex', 'gene', 0),
+                         [{'name': 'GATA1', 'weight': 3.0}, {'name': 'STAT1', 'weight': 2.0}])
+        self.assertEqual(profiles.partners('gtex', 'tf', 0),
+                         [{'name': 'ENSG3', 'weight': 4.0}, {'name': 'ENSG1', 'weight': 1.0}])
+
+    def test_the_compounds_are_read_from_the_two_halves_of_the_matrix(self):
+        matrix, _, names, drugs = _drugTables(1)
+        found = profiles.compounds(matrix, list(names[0]), list(drugs['pert_iname']), 'ENSG1')
+        self.assertEqual(found['up']['count'], 2)           # a name is kept once and read by itself
+        self.assertEqual(found['up']['compounds'], ['BRD-K12345', 'sirolimus'])
+        self.assertEqual(found['down'], {'count': 1, 'compounds': ['vorinostat']})
+        self.assertIsNone(profiles.compounds(matrix, list(names[0]), list(drugs['pert_iname']), 'NOTAGENE'))
+
+    def test_the_page_of_a_gene_shows_its_targeting_its_expression_and_its_regulators(self):
+        with mock.patch.object(views, 'geneSymbols', return_value=['TP53']):
+            page = self.client.get('/gene/ENSG1/')
+        self.assertEqual(page.status_code, 200)
+        shown = page.content.decode()
+        self.assertIn('TP53', shown)
+        self.assertIn('Highest in Lung, lowest in Whole Blood, over 2 networks.', shown)
+        self.assertIn('GATA1', shown)                       # its heaviest regulator
+        self.assertIn('sirolimus', shown)                   # a compound that targets it more
+        self.assertIn('/drugs/sirolimus_drug/', shown)      # which has a page of its own
+        self.assertIn('js/profile.js', shown)
+        drawn = json.loads(re.search(r'id="profilecharts"[^>]*>(.*?)</script>', shown, re.S).group(1))
+        self.assertEqual([chart['canvas'] for chart in drawn], ['targeting-gtex', 'expression-gtex'])
+        self.assertEqual(drawn[0]['labels'], ['Lung', 'Whole Blood'])
+        self.assertEqual(drawn[1]['values'], [10.0, 3.0])
+
+    def test_the_page_of_a_regulator_takes_its_expression_from_the_gene_it_is(self):
+        with mock.patch.object(views.mg, 'querymany', return_value=[{'query': 'STAT1', 'ensembl': {'gene': 'ENSG2'}}]), \
+                mock.patch.object(views, 'geneSymbols', side_effect=lambda names: ['TP53', 'MYC'][:len(names)]):
+            page = self.client.get('/tf/STAT1/')
+        self.assertEqual(page.status_code, 200)
+        shown = page.content.decode()
+        self.assertIn('/gene/ENSG3/', shown)                # the gene it targets most, linked by its id
+        self.assertIn('>TP53</a>', shown)                   # and named by its symbol
+        self.assertIn('Its page as a gene', shown)
+        drawn = json.loads(re.search(r'id="profilecharts"[^>]*>(.*?)</script>', shown, re.S).group(1))
+        self.assertEqual(drawn[1]['values'], [2.0, 1.0])     # the expression of ENSG2, largest first
+
+    def test_a_name_that_is_in_no_network_gets_a_page_that_says_so(self):
+        with mock.patch.object(views.mg, 'querymany', return_value=[{'query': 'NOTAGENE', 'notfound': True}]):
+            page = self.client.get('/gene/NOTAGENE/')
+        self.assertEqual(page.status_code, 200)
+        self.assertIn('Nothing of this name is in the networks.', page.content.decode())
+        self.assertNotIn('js/profile.js', page.content.decode())
+
+    def test_mygene_being_down_does_not_break_the_page(self):
+        with mock.patch.object(views.mg, 'querymany', side_effect=OSError('no route')), mock.patch('sys.stderr'):
+            page = self.client.get('/gene/TP53/')
+        self.assertEqual(page.status_code, 200)
+        self.assertIn('Nothing of this name is in the networks.', page.content.decode())
+
+    def test_the_look_up_page_lists_the_regulators_and_sends_a_name_to_its_page(self):
+        page = self.client.get('/gene/')
+        self.assertEqual(page.status_code, 200)
+        self.assertIn('/tf/STAT1/', page.content.decode())
+        self.assertIn('The 2 regulators', page.content.decode())
+        self.assertEqual(self.client.get('/gene/', {'name': 'TP53'}).url, '/gene/TP53/')
+        self.assertEqual(self.client.get('/gene/', {'name': 'STAT1', 'which': 'tf'}).url, '/tf/STAT1/')
+        # a name with slashes in it cannot send a visitor somewhere else
+        self.assertEqual(self.client.get('/gene/', {'name': '..//example.com'}).url, '/gene/..%2F%2Fexample.com/')
+
+    def test_without_the_tables_the_pages_say_so_instead_of_failing(self):
+        with mock.patch.object(profiles, 'PROFILES', os.path.join(self.folder, 'nothing.npz')):
+            profiles.tables.cache_clear()
+            profiles.everyName.cache_clear()
+            profiles.shown.cache_clear()
+            self.assertFalse(profiles.built())
+            page = self.client.get('/gene/')
+            self.assertEqual(page.status_code, 200)
+            self.assertIn('are not on this server yet', page.content.decode())
+            with mock.patch.object(views.mg, 'querymany', return_value=[]):
+                self.assertEqual(self.client.get('/gene/TP53/').status_code, 200)
+        profiles.tables.cache_clear()
+        profiles.everyName.cache_clear()
+        profiles.shown.cache_clear()
+
+
+def _profileTables():
+    """A small gene_profiles.npz for the tests above: two tissues, three genes, two regulators."""
+    return {
+        'gtex|networks': np.array(['tissues/networks/Lung', 'tissues/networks/Whole_Blood']),
+        'gtex|gene|names': np.array(['ENSG1', 'ENSG2', 'ENSG3']),
+        'gtex|tf|names': np.array(['STAT1', 'GATA1']),
+        'gtex|gene|z': np.array([[1.0, -1.0], [0.5, 2.0], [np.nan, 0.25]], dtype='float32'),
+        'gtex|tf|z': np.array([[2.0, 0.5], [0.1, 0.2]], dtype='float32'),
+        'gtex|gene|expression': np.array([[10.0, 3.0], [1.0, 2.0], [0.0, 0.0]], dtype='float32'),
+        'gtex|gene|regulators': np.array([[1, 0], [0, 1], [0, 1]], dtype='int32'),
+        'gtex|gene|weights': np.array([[3.0, 2.0], [1.0, 0.5], [0.2, 0.1]], dtype='float32'),
+        'gtex|tf|targets': np.array([[2, 0], [1, 2]], dtype='int32'),
+        'gtex|tf|weights': np.array([[4.0, 1.0], [2.0, 1.5]], dtype='float32'),
+    }
+
+
+def _drugTables(gene):
+    """What views.drugDatabase gives, in small: three compounds, and the genes each targets more
+    (the top half of the matrix) and less (the bottom half)."""
+    names = pd.DataFrame(['ENSG1', 'ENSG2', 'ENSG3'] if gene else ['STAT1', 'GATA1'])
+    half = len(names)
+    rows = np.zeros((half * 2, 3))
+    rows[0, 0] = rows[0, 1] = 1.0                      # the first name: two compounds target it more
+    rows[half, 2] = 1.0                                # and one targets it less
+    matrix = scipy.sparse.csc_matrix(rows)
+    drugs = pd.DataFrame({'pert_iname': ['sirolimus', 'BRD-K12345', 'vorinostat']})
+    return matrix, matrix[:half, :] + matrix[half:, :], names, drugs
+
+
+class GeneProfilesScript(SimpleTestCase):
+    """src/builddbDf/geneProfiles.py: what it makes of the networks it reads."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        path = os.path.join(settings.BASE_DIR, 'src', 'builddbDf', 'geneProfiles.py')
+        spec = importlib.util.spec_from_file_location('geneProfiles', path)
+        cls.script = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.script)
+
+    def _family(self):
+        """Two networks of the same four genes and three regulators."""
+        held = self.script.Family('gtex')
+        first = pd.DataFrame([[1.0, 2.0, 3.0, 4.0], [0.0, 1.0, 0.0, 1.0], [5.0, 0.0, 0.0, 0.0]],
+                             index=['TF1', 'TF2', 'TF3'], columns=['G1', 'G2', 'G3', 'G4'])
+        held.add('tissues/networks/A.csv', first)
+        held.add('tissues/networks/B.csv', first * 3)
+        return held, first
+
+    def test_targeting_is_standardised_within_each_network(self):
+        held, first = self._family()
+        table = held.table('gene', ['tissues/networks/A.csv', 'tissues/networks/B.csv'], held.names('gene'))
+        sums = first.to_numpy().sum(axis=0)
+        self.assertTrue(np.allclose(table[:, 0], (sums - sums.mean()) / sums.std()))
+        # three times the weights give the same standardised targeting
+        self.assertTrue(np.allclose(table[:, 0], table[:, 1]))
+
+    def test_the_heaviest_edges_are_found_over_the_networks_of_the_set(self):
+        held, first = self._family()
+        genes, tfs = held.names('gene'), held.names('tf')
+        places, weights = held.strongest(2, axis=0, mineNames=genes, theirNames=tfs)
+        self.assertEqual(places.shape, (4, 2))
+        self.assertEqual(list(places[:, 0]), [2, 0, 0, 0])   # TF3 is heaviest on G1, TF1 on the rest
+        self.assertTrue(np.allclose(weights[:, 0], [10.0, 4.0, 6.0, 8.0]))   # the mean of x and 3x
+        places, weights = held.strongest(2, axis=1, mineNames=tfs, theirNames=genes)
+        self.assertEqual(places.shape, (3, 2))
+        self.assertEqual(list(places[0]), [3, 2])           # TF1 targets G4 most, then G3
+        self.assertTrue(np.allclose(weights[0], [8.0, 6.0]))
+
+    def test_a_network_of_its_own_genes_joins_the_mean_only_where_it_has_the_edge(self):
+        held, first = self._family()
+        held.add('tissues/networks/C.csv',
+                 pd.DataFrame([[9.0, 9.0, 9.0], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]],
+                              index=['TF1', 'TF2', 'TF3'], columns=['G1', 'G2', 'G5']))
+        genes, tfs = held.names('gene'), held.names('tf')
+        self.assertEqual(list(genes), ['G1', 'G2', 'G3', 'G4', 'G5'])   # the gene of its own is kept
+        self.assertEqual(list(held.counted[0]), [3, 3, 2, 2])           # G3 and G4 are not in it
+        places, weights = held.strongest(2, axis=0, mineNames=genes, theirNames=tfs)
+        # TF3 reaches G1 in all three networks, 5, 15 and 0; TF1 reaches it with 1, 3 and 9
+        self.assertEqual(list(places[0]), [2, 0])
+        self.assertTrue(np.allclose(weights[0], [20.0 / 3, 13.0 / 3]))
+        self.assertEqual(list(places[4]), [-1, -1])                     # G5 is in no list of its own
+        self.assertTrue(np.isnan(weights[4]).all())
+        table = held.table('gene', ['tissues/networks/C.csv'], genes)
+        self.assertTrue(np.isnan(table[2, 0]) and np.isnan(table[3, 0]))
+        self.assertFalse(np.isnan(table[4, 0]))
+
+    def test_the_expression_of_a_set_is_the_file_the_networks_were_built_from(self):
+        self.assertEqual(self.script.EXPRESSION['gtex']('tissues/networks/Lung.csv'),
+                         'tissues/expression/Lung.csv')
+        self.assertEqual(self.script.EXPRESSION['tcga_2021']('cancer/aggnets/networks/panda_LUAD.csv'),
+                         'cancer/aggnets/expression/expression_tcga_LUAD.txt')
+        self.assertEqual(self.script.EXPRESSION['tcga_2024']('cancer/aggnets/networks/panda_tcga_luad.csv'),
+                         'cancer/aggnets/expression/recount3_tcga_luad_purity03_normlogcpm_'
+                         'mintpm1_fracsamples01_tissueall_nodot.txt')

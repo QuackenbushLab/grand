@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% load static %}
+{% load humanize %}
+
+{% block title %}{% if symbol %}{{ symbol }}{% else %}{{ typed }}{% endif %} | {% if which == 'gene' %}Gene{% else %}Regulator{% endif %} | GRAND{% endblock %}
+{% block extra_head %}{% if not found %}<meta name="robots" content="noindex, nofollow">{% endif %}{% endblock %}
+
+{% block content %}
+<div class="col-12 offset-md-1 col-md-10 px-3 px-md-0 mt-4 mt-md-5 mb-5">
+
+  <h1 class="h3 mb-1">{% if symbol %}{{ symbol }}{% else %}{{ typed }}{% endif %}</h1>
+  <p class="text-muted mb-4">
+    {% if found %}
+      {% if which == 'gene' %}Gene{% if ensembl %}, {{ ensembl }}{% endif %}.
+        {% if alsoRegulator %}It is also one of the regulators of the networks: <a href="/tf/{{ symbol }}/" class="text-decoration-none">its page as a regulator</a>.{% endif %}
+      {% else %}Regulator of the networks{% if ensembl %}, {{ ensembl }}{% endif %}.
+        {% if alsoGene %}<a href="/gene/{{ ensembl }}/" class="text-decoration-none">Its page as a gene</a>.{% endif %}
+      {% endif %}
+    {% else %}
+      Nothing of this name is in the networks.
+    {% endif %}
+  </p>
+
+  <form action="{% url 'profiles' %}" method="get" class="row g-2 align-items-center mb-4" autocomplete="off">
+    <div class="col-12 col-sm-5 col-md-4">
+      <input type="text" class="form-control" name="name" placeholder="TP53, ENSG00000141510, 7157" aria-label="Gene or regulator">
+    </div>
+    <div class="col-7 col-sm-4 col-md-3">
+      <select class="form-select" name="which" aria-label="What to look up">
+        <option value="gene"{% if which == 'gene' %} selected{% endif %}>as a gene</option>
+        <option value="tf"{% if which == 'tf' %} selected{% endif %}>as a regulator</option>
+      </select>
+    </div>
+    <div class="col-5 col-sm-3 col-md-2">
+      <button type="submit" class="btn btn-primary w-100">Look up</button>
+    </div>
+  </form>
+
+  {% if not found %}
+    <div class="card mb-4">
+      <div class="card-body">
+        <p class="card-text mb-0">
+          {% if not built %}
+            The tables these pages read are not on this server yet. They are built by
+            <code>src/builddbDf/geneProfiles.py</code> from the networks in the bucket.
+          {% elif which == 'tf' %}
+            The networks are built with the regulators of CIS-BP, so a gene that is not among them has no page
+            as a regulator. Write a symbol such as STAT1, or look the name up
+            <a href="/gene/{{ typed }}/" class="text-decoration-none">as a gene</a>.
+          {% else %}
+            The name was not read, or the gene it names is in none of the networks. Symbols, Ensembl ids,
+            transcripts, proteins, Entrez, HGNC, UniProt and RefSeq numbers and probe ids are all read.
+          {% endif %}
+        </p>
+      </div>
+    </div>
+  {% else %}
+
+    {% for part in sets %}
+      <div class="card mb-4">
+        <h5 class="card-header">{% if part.group == 'tissues' %}Tissues{% else %}Cancers{% endif %} &middot; {{ part.about }}</h5>
+        <div class="card-body">
+          <div class="row">
+            <div class="col-12 col-lg-6">
+              <h6 class="card-title">Targeting</h6>
+              <p class="card-text small text-muted">
+                Highest in {{ part.highest }}, lowest in {{ part.lowest }}, over {{ part.networks }} networks.
+                <a href="/help/#profiles" class="text-decoration-none">How it is computed</a>.
+              </p>
+              <div style="position:relative; height:{% if part.targeting|length > 20 %}620{% else %}420{% endif %}px;">
+                <canvas id="targeting-{{ part.family }}"></canvas>
+              </div>
+            </div>
+            <div class="col-12 col-lg-6">
+              <h6 class="card-title">Expression</h6>
+              {% if part.expression %}
+                <p class="card-text small text-muted">
+                  The median over the samples the networks were built from, as their expression file gives it.
+                  Highest in {{ part.mostExpressed }}.
+                </p>
+                <div style="position:relative; height:{% if part.expression|length > 20 %}620{% else %}420{% endif %}px;">
+                  <canvas id="expression-{{ part.family }}"></canvas>
+                </div>
+              {% else %}
+                <p class="card-text small text-muted">The expression behind these networks is not served by gene, so there is nothing to show here.</p>
+              {% endif %}
+            </div>
+          </div>
+
+          {% if part.partners %}
+            <h6 class="card-title mt-3">{% if which == 'gene' %}Regulators{% else %}Targets{% endif %}</h6>
+            <p class="card-text small text-muted">
+              {% if which == 'gene' %}The regulators whose edge to this gene is heaviest{% else %}The genes this regulator targets most{% endif %},
+              averaged over the networks of this set.
+            </p>
+            <div class="table-responsive">
+              <table class="table table-sm table-hover align-middle mb-0">
+                <thead><tr><th scope="col">{% if which == 'gene' %}Regulator{% else %}Gene{% endif %}</th><th scope="col">Edge weight</th></tr></thead>
+                <tbody>
+                  {% for partner in part.partners %}
+                    <tr>
+                      <td><a href="/{% if which == 'gene' %}tf{% else %}gene{% endif %}/{{ partner.link }}/" class="text-decoration-none">{{ partner.name }}</a></td>
+                      <td>{{ partner.weight }}</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    {% endfor %}
+
+    {% if compounds %}
+      <div class="card mb-4">
+        <h5 class="card-header">Compounds</h5>
+        <div class="card-body">
+          <p class="card-text small text-muted">
+            Of the 19,812 compounds of CLUEreg, {{ compounds.up.count|intcomma }} target
+            {% if which == 'gene' %}this gene{% else %}this regulator{% endif %} more and
+            {{ compounds.down.count|intcomma }} target it less, in the profiles LINCS measured.
+            <a href="/cluereg/" class="text-decoration-none">Search a whole signature in CLUEreg</a>.
+          </p>
+          <div class="row">
+            <div class="col-12 col-md-6">
+              <h6 class="card-title">Targeted more</h6>
+              <p class="card-text small">
+                {% for compound in compounds.up.compounds %}{% if compound.page %}<a href="{{ compound.page }}" class="text-decoration-none">{{ compound.name }}</a>{% else %}{{ compound.name }}{% endif %}{% if not forloop.last %}, {% endif %}{% empty %}None.{% endfor %}{% if compounds.up.more %} and {{ compounds.up.more|intcomma }} more{% endif %}
+              </p>
+            </div>
+            <div class="col-12 col-md-6">
+              <h6 class="card-title">Targeted less</h6>
+              <p class="card-text small">
+                {% for compound in compounds.down.compounds %}{% if compound.page %}<a href="{{ compound.page }}" class="text-decoration-none">{{ compound.name }}</a>{% else %}{{ compound.name }}{% endif %}{% if not forloop.last %}, {% endif %}{% empty %}None.{% endfor %}{% if compounds.down.more %} and {{ compounds.down.more|intcomma }} more{% endif %}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    {% endif %}
+
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if found %}
+{{ charts|json_script:"profilecharts" }}
+<script src="{% static 'js/profile.js' %}?v=1"></script>
+{% endif %}
+{% endblock %}

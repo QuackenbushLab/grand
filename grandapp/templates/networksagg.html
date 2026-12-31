@@ -818,7 +818,9 @@ window.tfvolcano = {% if tfvolcanojson %}JSON.parse("{{ tfvolcanojson|escapejs }
         "data": genetarscore,
         "order": [[ 1, "desc" ]],
         "columns": [
-           {"data": "index"},
+           {"data": "index", "render": function (name, kind) {
+               return kind === 'display' && name ? '<a href="/gene/' + encodeURIComponent(name) + '/" class="text-decoration-none" title="The page of this gene">' + name + '</a>' : name;
+           }},
            {"data": "tar"},
        ],
        buttons: [
@@ -841,7 +843,9 @@ window.tfvolcano = {% if tfvolcanojson %}JSON.parse("{{ tfvolcanojson|escapejs }
         "data": tftarscore,
         "order": [[ 1, "desc" ]],
         "columns": [
-           {"data": "TF"},
+           {"data": "TF", "render": function (name, kind) {
+               return kind === 'display' && name ? '<a href="/tf/' + encodeURIComponent(name) + '/" class="text-decoration-none" title="The page of this regulator">' + name + '</a>' : name;
+           }},
            {"data": "tar"},
        ],
        buttons: [
