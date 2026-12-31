@@ -132,3 +132,10 @@
   }
   .table-scroll table.dataTable tbody tr { background-color: transparent; }
 }
+
+/* The names of a visitor's own query, marked in the targeting profile of a compound: the arrow says which
+   list a name came from, and the colour only goes with it. */
+.asked-up,
+.asked-down { font-size: .8em; vertical-align: super; padding-left: 1px; }
+.asked-up   { color: #0f6efd; }
+.asked-down { color: #b02a37; }

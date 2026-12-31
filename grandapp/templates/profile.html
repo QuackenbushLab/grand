@@ -125,13 +125,13 @@
             <div class="col-12 col-md-6">
               <h6 class="card-title">Targeted more</h6>
               <p class="card-text small">
-                {% for compound in compounds.up.compounds %}{% if compound.page %}<a href="{{ compound.page }}" class="text-decoration-none">{{ compound.name }}</a>{% else %}{{ compound.name }}{% endif %}{% if not forloop.last %}, {% endif %}{% empty %}None.{% endfor %}{% if compounds.up.more %} and {{ compounds.up.more|intcomma }} more{% endif %}
+                {% for compound in compounds.up.compounds %}<a href="{{ compound.page }}" class="text-decoration-none">{{ compound.name }}</a>{% if not forloop.last %}, {% endif %}{% empty %}None.{% endfor %}{% if compounds.up.more %} and {{ compounds.up.more|intcomma }} more{% endif %}
               </p>
             </div>
             <div class="col-12 col-md-6">
               <h6 class="card-title">Targeted less</h6>
               <p class="card-text small">
-                {% for compound in compounds.down.compounds %}{% if compound.page %}<a href="{{ compound.page }}" class="text-decoration-none">{{ compound.name }}</a>{% else %}{{ compound.name }}{% endif %}{% if not forloop.last %}, {% endif %}{% empty %}None.{% endfor %}{% if compounds.down.more %} and {{ compounds.down.more|intcomma }} more{% endif %}
+                {% for compound in compounds.down.compounds %}<a href="{{ compound.page }}" class="text-decoration-none">{{ compound.name }}</a>{% if not forloop.last %}, {% endif %}{% empty %}None.{% endfor %}{% if compounds.down.more %} and {{ compounds.down.more|intcomma }} more{% endif %}
               </p>
             </div>
           </div>

@@ -217,6 +217,10 @@ class Params(models.Model):
     combin     = models.CharField(max_length=400)
     # What CLUEreg found for the visitor's own compound, as JSON; empty if the query had none.
     own        = models.TextField(blank=True, default='')
+    # The names the query was made with, as the database names them, so that the page of a compound can mark
+    # them in its targeting profile: JSON {'kind': 'gene' or 'tf', 'up': [...], 'down': [...]}.  Empty for the
+    # results of the enrichment analysis, and for those CLUEreg kept before January 2027.
+    asked      = models.TextField(blank=True, default='')
 
 class Disease(models.Model):
     idd          = models.IntegerField(default=0)
