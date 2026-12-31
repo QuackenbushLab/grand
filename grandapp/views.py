@@ -1,6 +1,6 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.core.exceptions import ObjectDoesNotExist
-from django.http import FileResponse, HttpResponse, HttpResponseRedirect
+from django.http import FileResponse, HttpResponse, HttpResponseRedirect, JsonResponse
 from django.http import Http404, QueryDict
 from django.core.paginator import Paginator
 from django.core import serializers
@@ -13,11 +13,12 @@ from .models import Gobpbygene, Gwascata, Gwascatabygene, Pandaac, Dragonac, Tis
 from .models import Enrichtfs, Enrichgenes, Otterac, Egret, Tissuesampleegret, Tissuesamplethy
 from django.core.mail import BadHeaderError
 from .forms import GeneForm, DiseaseForm, NetForm, BabelForm, TarForm, ClueForm, DocumentForm, CompForm, DiffTarForm
-from . import genenames, lungsets, netcache, networks, results, uploads, usage
+from . import genenames, lungsets, netcache, networks, results, uploads, usage, identifiers, targeting
 from django.conf import settings
 from django.db import transaction
 import csv
 import hashlib
+import re
 import json
 import os
 import tempfile
@@ -81,6 +82,7 @@ def _add_edge_labels(nodes, edges):
 COMPARISON_MOTIF = 'tissues/motif/tissues_motif.txt'   # the motif "Network comparison" marks edges with
 MOST_EDGES  = 150   # where the "Number of edges" slider ends
 MOST_SCORES = 250   # where the sliders of the targeting tab end
+MOST_NAMES_CHECKED = 2000   # the most names the Validate button of a form looks up at once
 NO_UPLOAD   = 'There is no network to work on yet: please upload one in the first tab.'
 NO_EDGES    = 'No edge is left to draw with this selection.'
 
@@ -301,7 +303,8 @@ def _networkPage(slug, where, **shown):
             'tarform': TarForm({'topbottomtar':'Largest','nedgestar':100,'topbottomtartf':'Largest','nedgestartf':100,'tfgeneseltar':'nosel'}),
             'clueform': ClueForm({'tfgeneselclue':'by gene'}),
             'nodes': nodes, 'edges': edges, 'tftarscore': tftarscore, 'genetarscore': genetarscore,
-            'slug': slug, 'regulator': regulator, 'activetab': '', 'tfgeneseltar': 'nosel',
+            'slug': slug, 'regulator': regulator, 'regulatorplural': regulator + 's',
+            'activetab': '', 'tfgeneseltar': 'nosel',
             'found': '', 'ngenesfound': 0, 'ngwas': 0, 'problem': '', 'sendto': {},
             'ssagg': ssagg, 'categorynet': categorynet, 'regnetdisp': regnetdisp, 'backpage': backpage,
             'attr1': attr1, 'attr2': attr2, 'attr3': attr3, 'attr4': attr4,
@@ -326,22 +329,28 @@ def _netcompPage(slug, **shown):
     page.update(shown)
     return page
 
-def comparedNetwork(name, cancerFirst=False):
+def comparedNetwork(name, cancerFirst=False, withKey=False):
     """An aggregate network of the comparison lists, by the name the lists give it: a tissue's
     (Liver) or a cancer's (LIHC).  It is looked up among the tissues first, or among the cancers
-    first, the way each list of the form is ordered."""
+    first, the way each list of the form is ordered.  With `withKey`, the object key it was read
+    from comes with it, which says which networks it is one of."""
     keys = ['tissues/networks/' + name + '.csv', 'cancer/aggnets/networks/panda_' + name + '.csv']
     try:
-        return fetchNetwork(keys[cancerFirst], keep=True)
+        key = keys[cancerFirst]
+        df = fetchNetwork(key, keep=True)
     except Exception:
-        return fetchNetwork(keys[not cancerFirst], keep=True)
+        key = keys[not cancerFirst]
+        df = fetchNetwork(key, keep=True)
+    return (df, key) if withKey else df
 
-def _comparedNetworks(first, second):
-    """The second aggregate network minus the first, on the genes both have."""
-    df1 = comparedNetwork(first)
-    df2 = comparedNetwork(second, cancerFirst=True)
+def _comparedNetworks(first, second, apart=False):
+    """The second aggregate network minus the first, on the genes both have; with `apart`, the two
+    networks and their object keys as well, for the plot that measures each against its own kind."""
+    df1, key1 = comparedNetwork(first, withKey=True)
+    df2, key2 = comparedNetwork(second, cancerFirst=True, withKey=True)
     intergenes = np.intersect1d(df1.columns, df2.columns)
-    return df2[intergenes] - df1[intergenes]
+    difference = df2[intergenes] - df1[intergenes]
+    return (difference, df1, key1, df2, key2) if apart else difference
 
 def motifEdges(object_key):
     """The edges a motif file gives a value above zero, as a netcache.Support, which says for the
@@ -486,52 +495,80 @@ def databaseAliases(path,names):
     print('GRAND: %d other names for the %d names in %s' % (len(aliases), len(names), path))
     return aliases
 
+def askMygene(names, how):
+    """What mygene.info has for each name: the symbols of the gene, or its Ensembl gene ids, the best
+    fitting one first.  The name may be written in any of the formats identifiers.SCOPES lists."""
+    field = 'ensembl.gene' if how == 'ens' else 'symbol'
+    found = mg.querymany(names, scopes=identifiers.SCOPES, fields=field, species='human', verbose=False)
+    answers = {}
+    for hit in found:
+        if hit.get('notfound'):
+            continue
+        if how == 'ens':
+            ensembl = hit.get('ensembl') or {}
+            values  = [part.get('gene') for part in (ensembl if isinstance(ensembl, list) else [ensembl])]
+        else:
+            values  = [hit.get('symbol')]
+        answers.setdefault(hit['query'], []).extend(value for value in values if value)
+    return answers
+
+
+def convertNames(names, how='sym', known=None, aliases=None):
+    """A visitor's list as the database spells it, with what was made of each name: an
+    identifiers.Conversion.  The names may be symbols of today or of years ago, Ensembl ids,
+    transcripts, proteins, Entrez or HGNC numbers, UniProt accessions, RefSeq numbers, probes, or
+    the dates a spreadsheet made of a gene name."""
+    return identifiers.convert(names, how=how, known=known or (), aliases=aliases, ask=askMygene)
+
+
 def convertGenelist(geneform,how='sym',mod='notfound',known=None,aliases=None):
-    """The submitted names as the databases spell them, through mygene.info.
+    """The submitted names as the databases spell them (identifiers.py through mygene.info).
 
     known: the names a database uses.  A name already among them is kept as it is typed, so a
     database that still has a symbol mygene.info has since renamed (PRKRIR, now THAP12) keeps
-    matching, and a gene mygene.info gives several Ensembl IDs for is given the one that
-    database holds instead of being dropped.
+    matching, and a gene mygene.info gives several Ensembl IDs for is given the one that database
+    holds instead of being dropped.
     aliases: from databaseAliases, other names for those names, so that the query may also give
     the current symbol of a gene the database lists under an older one."""
-    #geneform=str.split(geneform,'\r\n')
-    # convert to gene symbols
     if len(geneform) == 0:
         return geneform
-    known   = set() if known is None else set(known)
-    aliases = {} if aliases is None else aliases
-    geneform     = [g if g in known else aliases.get(g, g) for g in geneform]
-    alreadyNamed = [g for g in geneform if g in known]
-    toConvert    = [g for g in geneform if g not in known]
-    if not toConvert:
-        return np.array(alreadyNamed)
-    if how=='ens':
-        geneSyms = mg.querymany(toConvert , scopes=["ensemblgene", "symbol"], fields='ensembl.gene', species='human',as_dataframe=True, returnall=True)
-    else:
-        geneSyms = mg.querymany(toConvert , scopes=["ensemblgene", "symbol"], fields='symbol', species='human',as_dataframe=True, returnall=True)
-    #remove nonconverted genes
-    geneSyms = geneSyms['out']
-    geneSyms = geneSyms[~geneSyms.index.duplicated(keep='first')]
-    if mod=='notfound':
-        if 'notfound' in geneSyms.columns:
-            geneSyms=geneSyms[geneSyms.notfound != True]
-    if geneSyms.empty:
-        converted = []
-    else:
-        if how=='ens':
-            converted = geneSyms['ensembl.gene'].dropna().values if 'ensembl.gene' in geneSyms.columns else np.array([])
-            if 'ensembl' in geneSyms.columns:
-                # A gene with several Ensembl IDs has them listed under 'ensembl' and nothing
-                # under 'ensembl.gene', and was dropped by dropna() above: 857 of CLUEreg's
-                # 12282 genes.  Take the ID the database holds, or the first one.
-                several = geneSyms['ensembl'][geneSyms['ensembl'].map(lambda e: isinstance(e, list))]
-                extra   = [next((d['gene'] for d in e if d.get('gene') in known), e[0].get('gene'))
-                           for e in several if e and isinstance(e[0], dict)]
-                converted = np.append(converted, [g for g in extra if g is not None])
+    return np.array(convertNames(geneform, how=how, known=known, aliases=aliases).converted)
+
+
+# What the two tools call their lists, for the Validate button.
+CHECKED = {'cluereg-gene': 'genes', 'cluereg-tf': 'transcription factors', 'enrichment': 'transcription factors'}
+
+
+def checkNames(request):
+    """What the Validate button of CLUEreg and of the enrichment analysis answers: how many of the
+    names of a list the database holds, which were read under another name, and which are not in it.
+    Nothing is kept and nothing is counted: it is the same conversion the query itself does."""
+    if request.method != 'POST':
+        return JsonResponse({'told': 'Send the names in a POST request.'}, status=405)
+    which = request.POST.get('list', 'enrichment')
+    names = [name for name in re.split(r'[\s,;]+', request.POST.get('names', '')) if name]
+    if which not in CHECKED:
+        return JsonResponse({'told': 'Unknown list.'}, status=400)
+    if not names:
+        return JsonResponse({'told': 'The list is empty.', 'names': [], 'found': 0, 'submitted': 0})
+    if len(names) > MOST_NAMES_CHECKED:
+        return JsonResponse({'told': 'At most %d names can be checked at a time.' % MOST_NAMES_CHECKED}, status=400)
+    try:
+        if which == 'enrichment':
+            known   = enrichmentTfNames()
+            found   = convertNames(names, known=known, aliases=databaseAliases(ENRICHMENT_TFS, known))
         else:
-            converted = geneSyms.symbol.values
-    return np.append(np.array(alreadyNamed), converted)
+            gene    = 1 if which == 'cluereg-gene' else 0
+            known   = clueregNames(gene)
+            aliases = databaseAliases('src/cluereg/data/tfNames.csv', known) if gene == 0 else None
+            found   = convertNames(names, how='ens' if gene else 'sym', known=known, aliases=aliases)
+    except Exception as problem:            # mygene.info is asked about every name the database does not list
+        print('GRAND: could not check names: ' + str(problem)[:300], file=sys.stderr)
+        return JsonResponse({'told': 'The names could not be looked up at mygene.info just now. The query itself '
+                                     'will try again.'}, status=503)
+    return JsonResponse({'told': found.told(), 'submitted': len(found.names), 'found': len(found.converted),
+                         'names': [name.told() for name in found.names]})
+
 
 def home(request):
     return render(request, 'home.html')
@@ -836,6 +873,7 @@ def taragg(request,slug):
             genetarscore['index'] = geneSymbols(genetarscore['index'])
         page.update(tftarscore=tftarscore.to_json(orient='records'), genetarscore=genetarscore.to_json(orient='records'),
                     tfgeneseltar=tfgeneseltar, found=found, ngenesfound=ngenesfound, ngwas=ngwas)
+        page.update(volcanoes(df, where[0]))
     return render(request, 'networksagg.html', _networkPage(slug, where, **page))
 
 def difftaragg(request,slug):
@@ -859,7 +897,7 @@ def difftaragg(request,slug):
         comp1          = request.POST.get('comp11', False)
         comp2          = request.POST.get('comp22', False)
         # fetch network
-        df = _comparedNetworks(comp1, comp2)
+        df, df1, key1, df2, key2 = _comparedNetworks(comp1, comp2, apart=True)
         genetarscore, found, ngwas, ngenesfound = computetargeting(df,absvaltar,topbottomtar,nedgestar,'gene',tfgeneseltar,geneformtar,goformtar,gwasformtar)
         tftarscore, foundslug, ngwasslug, negensfoundslug    = computetargeting(df,absvaltartf,topbottomtartf,nedgestartf,'tf',tfgeneseltar,geneformtar,goformtar,gwasformtar)
         _set_first_column_name(tftarscore, 'TF')
@@ -871,6 +909,7 @@ def difftaragg(request,slug):
             genetarscore['index'] = geneSymbols(genetarscore['index'])
         page.update(tftarscore=tftarscore.to_json(orient='records'), genetarscore=genetarscore.to_json(orient='records'),
                     tfgeneseltar=tfgeneseltar, found=found, ngenesfound=ngenesfound, ngwas=ngwas)
+        page.update(volcanoes(df1, key1, other=(df2, key2)))
     return render(request, 'netcomp.html', _netcompPage(slug, **page))
 
 def owntaragg(request,slug):
@@ -947,8 +986,9 @@ def disease(request):
          form = DiseaseForm(request.POST, auto_id=True)
          if form.is_valid():
              content   = request.POST['content']
-             data = content.split('\r\n')
-             data = list(filter(None, data))
+             # One name a line is what the page asks for; a list separated by commas, semicolons or
+             # blanks is read as well.
+             data = [name for name in re.split(r'[\s,;]+', content) if name]
              tfNames = enrichmentTfNames()
              data = convertGenelist(data,known=tfNames,aliases=databaseAliases(ENRICHMENT_TFS, tfNames))
              contentdf = pd.DataFrame(data, columns = ['Gene'])
@@ -1435,9 +1475,9 @@ def analysis(request):
              # Ensembl IDs, which mygene.info resolves a symbol to on its own.
              dbAliases  = databaseAliases('src/cluereg/data/tfNames.csv', dbNames) if gene==0 else None
              def pasted(content):
-                 """A list pasted in one of the boxes, a name on each line, as the database names them."""
-                 data = content.split('\r\n')
-                 data = list(filter(None, data))
+                 """A list pasted in one of the boxes, as the database names them.  One name a line is what
+                 the page asks for, and a list separated by commas, semicolons or blanks is read as well."""
+                 data = [name for name in re.split(r'[\s,;]+', content) if name]
                  data = convertGenelist(data,how=how,known=dbNames,aliases=dbAliases)
                  return pd.DataFrame(data, columns = ['Gene'])
              sampleUp   = pasted(contentup)
@@ -1758,6 +1798,8 @@ def combDf(sparse_matrix_combined,max_display,drugNames,indSort,mode):
 CLUEREG = {'version': 'December 2026', 'compounds': 19812, 'tfs': 644, 'genes': 12282}
 
 _drugDatabase = {}
+_clueregNames = {}
+_pageCompounds = {}
 
 def drugDatabase(gene):
     """The drug matrix, the names of its rows and the drug list.  They are the same for every
@@ -1777,6 +1819,24 @@ def drugDatabase(gene):
         half = 12282 if gene==1 else 644
         _drugDatabase[gene] = (sparse_matrix, sparse_matrix[:half,:] + sparse_matrix[half:,:], genNames, drugDF)
     return _drugDatabase[gene]
+
+def pageCompounds():
+    """The PubChem id of each compound that has a page of its own, as the database holds it after
+    migration 0291: one identifier per compound, where the Drug Repurposing Hub and CLUE describe the
+    same molecule.  The result tables of CLUEreg show it in place of CLUE's, so that a compound is
+    given the same identifier wherever the site names it; the compounds without a page keep CLUE's,
+    the only one there is for them."""
+    if not _pageCompounds:
+        _pageCompounds.update(Drugdesc.objects.values_list('pert_iname', 'pubchem_cid'))
+    return _pageCompounds
+
+def clueregNames(gene):
+    """The names CLUEreg's database holds: its Ensembl gene ids, or the symbols of its TFs.  Only the
+    names, so that the Validate button of the form does not wait for the matrices to be read."""
+    path = 'src/cluereg/data/geneNames.csv' if gene == 1 else 'src/cluereg/data/tfNames.csv'
+    if path not in _clueregNames:
+        _clueregNames[path] = set(pd.read_csv(path, header=None).iloc[:, 0])
+    return _clueregNames[path]
 
 def markedNames(genNames,sampleGenesUp,sampleGenesDown):
     """Two lists of names as the database sees them: 1 at each of its names that the up list holds,
@@ -1847,6 +1907,19 @@ def enrichCmapReg(gene,sampleGenesUp,sampleGenesDown,brd,max_display,combin):
             resdfcombdown = combDf(sparse_matrix_combined,max_display,drugNames,indSort,mode='down')  
     return drugNames, cosDist, overlap, indSort, stat1, stat2, stat3, stat4, drugDF, resdfcombup, resdfcombdown
 
+def zScore(cosine, nulls):
+    """Where a cosine sits in what random queries give for the same compound: its distance from their
+    mean in standard deviations.  It says the same as the P-value, on a scale that keeps telling the
+    strong results apart once the P-value has reached the smallest value the null table can show.
+    A compound whose random cosines are all the same value has no scale to measure against, and then
+    no z-score."""
+    if len(nulls) < 2:
+        return None
+    spread = float(np.std(nulls, ddof=1))
+    if not spread or not np.isfinite(spread):
+        return None
+    return round((cosine - float(np.mean(nulls))) / spread, 2)
+
 def clueregResults(gene,sampleUp,sampleDown,brd,max_display,combin,own=None):
     """The answer of a CLUEreg query as plain values, for its result pages and for the API.
 
@@ -1894,6 +1967,7 @@ def clueregResults(gene,sampleUp,sampleDown,brd,max_display,combin,own=None):
         drug['drug']    = currDrugName[0].upper() + currDrugName[1:]
         drug['cosine']  = round(cosDist[indSort[i]],4)
         drug['pval']    = np.sum( pvalUp[i,:] >= drug['cosine'] )/pvalUp.shape[1]
+        drug['zval']    = zScore(drug['cosine'], pvalUp[i,:])
         pvalsUp.append(drug['pval'])
         drug['tval']    = round(np.sum( tvalUp[i,:] >= drug['cosine'] )/tvalUp.shape[1],4)
         drug['overlap'] = overlap[indSort[i]]
@@ -1901,7 +1975,7 @@ def clueregResults(gene,sampleUp,sampleDown,brd,max_display,combin,own=None):
         drug['inchi_key_prefix']=drugDF.iloc[indSort[i],5]
         drug['inchi_key']       =drugDF.iloc[indSort[i],6]
         drug['canonical_smiles']=drugDF.iloc[indSort[i],7]
-        drug['pubchem_cid']     =drugDF.iloc[indSort[i],8]
+        drug['pubchem_cid']     =pageCompounds().get(currDrugName, drugDF.iloc[indSort[i],8])
         rowsUp.append(drug)
         drug = {}
         currDrugName = drugNames[indSort[-1-i]]
@@ -1909,6 +1983,7 @@ def clueregResults(gene,sampleUp,sampleDown,brd,max_display,combin,own=None):
         drug['drug']    = currDrugName[0].upper() + currDrugName[1:]
         drug['cosine']  = round(cosDist[indSort[-1-i]],4)
         drug['pval']    = np.sum( pvalDown[i,:] <= drug['cosine'] )/pvalDown.shape[1]
+        drug['zval']    = zScore(drug['cosine'], pvalDown[i,:])
         drug['tval']    = round(np.sum( tvalDown[i,:] <= drug['cosine'] )/tvalDown.shape[1],4)
         pvalsDown.append(drug['pval'])
         drug['overlap'] = overlap[indSort[-1-i]]
@@ -1916,7 +1991,7 @@ def clueregResults(gene,sampleUp,sampleDown,brd,max_display,combin,own=None):
         drug['inchi_key_prefix']=drugDF.iloc[indSort[-1-i],5]
         drug['inchi_key']       =drugDF.iloc[indSort[-1-i],6]
         drug['canonical_smiles']=drugDF.iloc[indSort[-1-i],7]
-        drug['pubchem_cid']     =drugDF.iloc[indSort[-1-i],8]
+        drug['pubchem_cid']     =pageCompounds().get(currDrugName, drugDF.iloc[indSort[-1-i],8])
         rowsDown.append(drug)
     # False discovery rate over every compound the query searched, not only the ones
     # it shows: take each compound's p-value, correct them together, and keep the ones
@@ -2044,6 +2119,40 @@ def buildNxGraph(nodes,edges,brd):
         nodesbs = nx.betweenness_centrality(G)
     nodes['value']=list(nodesbs.values())
     return nodes
+
+# How many points a volcano plot draws, and what the page says about the ones it leaves out.
+VOLCANO_POINTS = 6000
+NO_VOLCANO = ('This network has no set of networks like it to be compared with, so the plot of targeting '
+              'differences is only drawn for the aggregate tissue, cancer and PUMA networks. The '
+              '<a class="text-decoration-none" href="/networks/comparison/">network comparison</a> tab compares '
+              'any two networks.')
+
+
+def volcanoes(df, key, other=None):
+    """What the two volcano plots of a targeting tab draw, as the page's context holds it.
+
+    df, key: the network of the page and its object key.  other: (df, key) of a second network, when
+    the tab compares two.  The dicts are passed to the page twice, once for the sentence under each
+    plot and once as JSON for the canvas."""
+    page = {}
+    try:
+        for side, names, sums, those in (('gene', df.columns, df.sum(axis=0), None if other is None else
+                                          (other[0].columns, other[0].sum(axis=0), other[1])),
+                                         ('tf', df.index, df.sum(axis=1), None if other is None else
+                                          (other[0].index, other[0].sum(axis=1), other[1]))):
+            found = targeting.plot(np.asarray(names), np.asarray(sums), key, how=side,
+                                   symbols=geneSymbols if side == 'gene' else None, other=those,
+                                   most=VOLCANO_POINTS)
+            page['%svolcano' % side] = found
+            page['%svolcanojson' % side] = json.dumps(found) if found else ''
+    except Exception as problem:      # a plot is never worth a page that does not open
+        print('GRAND: no volcano for %s: %s' % (key, str(problem)[:300]), file=sys.stderr)
+        return {}
+    page['volcanohalf'] = VOLCANO_POINTS // 2
+    if not page.get('genevolcano') and not page.get('tfvolcano'):
+        page['novolcano'] = NO_VOLCANO
+    return page
+
 
 def computetargeting(df,absvaltartf,topbottomtartf,nedgestartf,how,tfgenesel,geneform,goform,gwasform,modality='compute'):
     found,ngwas,ngenesfound='',0,0

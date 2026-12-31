@@ -313,6 +313,7 @@ def cluereg(request):
                  'p_value': float(row['pval']),
                  'q_value': float(row['qval']),
                  'tau': float(row['tval']),
+                 'z': None if row.get('zval') is None else float(row['zval']),
                  'broad_id': _text(row['altid']),
                  'inchi_key': _text(row['inchi_key']),
                  'smiles': _text(row['canonical_smiles']),
@@ -342,7 +343,7 @@ def cluereg(request):
         answer['own_compound'] = {'name': ownName,
                                   'up':   {'submitted': len(ownUp),   'recognized': len(ownUpIn),   'names': ownUpIn},
                                   'down': {'submitted': len(ownDown), 'recognized': len(ownDownIn), 'names': ownDownIn},
-                                  'overlap': _count(found['overlap']), 'cosine': found['cosine'],
+                                  'overlap': _count(found['overlap']), 'cosine': found['cosine'], 'z': found['zval'],
                                   'reverse': tested('reverse'), 'similar': tested('similar')}
         usage.increment(usage.OWN_COMPOUNDS_SCORED)
     usage.increment(usage.GENE_SETS_ANALYZED)
@@ -533,6 +534,8 @@ _compound = dict(
     overlap=_integer('Overlap score.'),
     cosine=_float('Cosine similarity, to four decimals.'),
     p_value=_float(), q_value=_float(), tau=_float(),
+    z=_float('How far the cosine sits from the cosines this compound gets for random queries, in standard deviations '
+             'of those; `null` if the random lists are not on the server.'),
     broad_id=_string('Broad identifier of the compound (BRD-...).'),
     inchi_key=_string(), smiles=_string(), pubchem_cid=_string('PubChem compound identifier.'))
 _pair = dict(compound_1=_string(), compound_2=_string(), cosine=_float('Cosine similarity of the two profiles.'))
@@ -566,6 +569,8 @@ _CLUEREG_ANSWER = _object(
     own_compound=_object('Only with `own_up` or `own_down`: your own compound, scored against the query.',
                          name=_string('The name sent in `own_name`.'), up=_sent(), down=_sent(),
                          overlap=_integer('Overlap score.'), cosine=_float('Cosine similarity, to four decimals.'),
+                         z=_float('How far that cosine sits from the cosines its profile gets for random queries, in '
+                                  'standard deviations of those; `null` if the random lists are not on the server.'),
                          reverse=_tested('reverses'), similar=_tested('resembles')))
 
 _enriched = dict(count=_integer(), intersect=_integer(), tfs=_list('The query names in the row.'), p_value=_float(), q_value=_float())
@@ -598,10 +603,10 @@ _CLUEREG_EXAMPLE = {
               'down': {'submitted': 8, 'recognized': 8, 'names': ['MEIS2', 'MEOX1', 'MESP1', 'MGA', 'MITF', 'MIXL1', 'MLX', 'MLXIPL']},
               'compounds_searched': 19812},
     'reverse': [{'rank': 1, 'compound': 'BRD-K43009525', 'overlap': 4, 'cosine': -0.088, 'p_value': 0.0294, 'q_value': 1.0,
-                 'tau': 0.0616, 'broad_id': 'BRD-K43009525', 'inchi_key': 'WGKYYZDYHYOKQV-UHFFFAOYSA-N',
+                 'tau': 0.0616, 'z': -1.93, 'broad_id': 'BRD-K43009525', 'inchi_key': 'WGKYYZDYHYOKQV-UHFFFAOYSA-N',
                  'smiles': 'N1c2ccccc2Nc3nc4ccccc4nc13', 'pubchem_cid': '616479'}],
     'similar': [{'rank': 1, 'compound': 'benzohydroxamic-acid', 'overlap': -7, 'cosine': 0.1005, 'p_value': 0.0038, 'q_value': 1.0,
-                 'tau': 0.1508, 'broad_id': 'BRD-K59773493', 'inchi_key': 'VDEUYMSGMPQMIK-UHFFFAOYSA-N',
+                 'tau': 0.1508, 'z': 2.74, 'broad_id': 'BRD-K59773493', 'inchi_key': 'VDEUYMSGMPQMIK-UHFFFAOYSA-N',
                  'smiles': 'ONC(=O)c1ccccc1', 'pubchem_cid': None}]}
 _TFENRICHMENT_QUERY = {'tfs': ['MAX', 'MYC', 'MYOD1', 'CLOCK', 'NEUROD1', 'TCF3', 'IRF4', 'IRF8']}
 _TFENRICHMENT_EXAMPLE = {

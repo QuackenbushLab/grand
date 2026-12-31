@@ -55,17 +55,24 @@
     <code>Edg:</code> stands for <code>edges</code> format. The network is written on a file with the following format:
     <pre>                node1    node2    edge_weight 
     <br>          e.g.,  A        B        1.0</pre>
-    <br> or in the following format for multi-sample files:
-    <pre>                node1:node2    edge_weight_sample_1   edge_weight_sample_n
-    <br>          e.g.,  A:B            1.0                    2.0</pre>
-    <br><code>Adj:</code> stands for <code>Adjacency</code> matrix format. The bipartite network is saved as the weighted adjacency matrix W(TFs,Genes).
+    <br> or in the following format for multi-sample files, with one column per sample:
+    <pre>                node1::node2            sample_1    sample_n
+    <br>          e.g.,  AHR::ENSG00000000003    1.2311      0.3545</pre>
+    <br> In the multi-sample files of the cancers, node1 and node2 have a column each:
+    <pre>                node1    node2    sample_1    sample_n
+    <br>          e.g.,  AHR      A1BG     0.1750      -0.4017</pre>
+    <br> The colon cancer files have 2 more columns before the samples, <code>prior</code> and <code>panda</code>. The glioblastoma and pancreas cancer files start with a column of row numbers.
+    <br> The motif and PPI priors are written in the edges format, separated by tabs and without a first line of names. The priors of the {{ 'OTTER'|methods }} networks are adjacency matrices.
+    <br><code>Adj:</code> stands for <code>Adjacency</code> matrix format. The bipartite network is saved as the weighted adjacency matrix W(TFs,Genes):
+    <pre>                         gene_1     gene_n
+    <br>          e.g.,  AHR       -1.0776    0.2432</pre>
     <br><code>gt:</code> stands for gene targeting. Gene targeting is the sum of weighted in-degrees in the network.
     <br><code>tt:</code> stands for TF targeting. TF targeting is the sum of weighted out-degrees in the network.
     <br> Networks are saved on 2 file extensions: First, a clear text <code>.csv</code> or <code>.txt</code> file for most of the networks of GRAND. More recently, we started adopting binary <code>.h5</code> files which use only 1/3 of memory space in comparison to clear text files. 
     <h5>Edge weights:</h5>
     The edges weights are computed by {{ 'PANDA'|methods }}, {{ 'PUMA'|methods }}, {{ 'OTTER'|methods }}, and {{ 'LIONESS'|methods }} algorithms. They usually vary between -20 and 20.
     A large value means a high likelihood of the existence of an edge between two nodes, a low negative value means a small probability of interaction between two given nodes. For {{ 'DRAGON'|methods }}, edges weights are partial correlations between the nodes.
-    <br>Download options are available in different formats. For example <button type="button" class="btn btn-outline-primary">Edg</button> allows to download a network in <code>edges</code> format with original edge weights.</p>
+    <br>Download options are available in different formats. For example <button type="button" class="btn btn-outline-primary">Edg</button> allows to download a network in <code>edges</code> format with original edge weights, and <button type="button" class="btn btn-outline-primary">Adj</button> in <code>Adjacency</code> matrix format.</p>
     <div class="container alert alert-warning alert-dismissible fade show" role="alert">
     <strong>Important!</strong> All gene regulatory networks are complete bipartite graphs of genes*TFs edges.
     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close">
@@ -194,6 +201,9 @@
     in bipartite gene regulatory networks.</p>
     <p align="justify">The small molecule analysis section allows to find compounds that optimally reverse the gene targeting or the transcription factor activity patterns in the query set.</p>
     <p align="justify">Gene targeting refers to the weighted in-degree of a given gene. Since {{ 'PANDA'|methods }} is usually validated against ChIP-seq data, targeting can be interpreted as the binding profile of TFs for a given gene in a particular experiment. Transcription targeting activity refers to the weighted out-degree of a given transcription factor. This tool serves for hypothesis generation whereas compounds that reverse/aggravate the gene/TF targeting patterns of a given experiment are hypothetical candidates for experimental validation. </p>
+    <p align="justify">TFs and genes can be listed as gene symbols, ENSEMBL gene IDs, or mixed lists. Older symbols work as well, so ARNTL finds BMAL1. ENSEMBL transcript and protein IDs, Entrez, HGNC and UniProt identifiers, RefSeq numbers and microarray probes are converted with <a class="text-decoration-none" href="https://mygene.info" target="_blank">mygene.info</a>. Gene names that a spreadsheet turned into dates are read back, e.g. 9-Sep for SEPT9. 1-Mar and 2-Mar are not converted, since each of them can be two genes.</p>
+    <p align="justify">The <i>Validate</i> button reads the lists and says which names are valid before the query is sent. One name per line is expected, and lists separated by commas, semicolons or spaces work as well. Only one of the two lists is required.</p>
+
     <p align="justify">The overlap score is equal to card(intersect(Input_Genes_Up,Drug_Genes_down)) + card(intersect(Input_Genes_Down,Drug_Genes_Up))
      - card(intersect(Input_Genes_Up,Drugs_Genes_Up)) - card(intersect(Input_Genes_Down,Drugs_Genes_Down)). The cosine similarity compares the input vector to all the drugs. It is a signed measure that computes the direction of the vectors rather than their amplitude. In our case, we are interested in measuring the vectors of opposite directions, thus having negative cosine similarity.</p>
 
@@ -203,13 +213,14 @@
       <li>its <b>overlap</b> and its <b>cosine</b>, computed as for a row of the table;</li>
       <li>its <b>P-value</b>: the share of 10,000 random lists that score a cosine at least as extreme against it. These are the same lists that the compounds of the database are tested with;</li>
       <li>its <b>Tau</b>: the same share among the 19,812 compounds of the database taken as queries;</li>
+      <li>its <b>Z</b>: how far its cosine is from the cosines of the same 10,000 random lists, in standard deviations. It separates the strong results when the P-value reaches 0;</li>
       <li>its <b>Q-value</b>: its P-value corrected for multiple testing together with the P-values of the compounds searched;</li>
       <li>its <b>rank</b>: the place that its overlap gives it in the table, among the compounds searched.</li>
     </ul>
-    <p align="justify">A compound of the database entered this way gets the overlap, the cosine, the P-value and the Tau of its row in the table. Only the scores of your compound are stored with the result, not its lists. The same can be done through the <a class="text-decoration-none" href="#api">API</a>, with <code>own_up</code> and <code>own_down</code> (see Tutorial 3).</p>
+    <p align="justify">The two result tables give the same overlap, cosine, P-value, Q-value, Tau and Z for each compound. A compound of the database entered as your own gets the overlap, the cosine, the P-value and the Tau of its row in the table. Only the scores of your compound are stored with the result, not its lists. The same can be done through the <a class="text-decoration-none" href="#api">API</a>, with <code>own_up</code> and <code>own_down</code> (see Tutorial 3).</p>
 
     <h4>Making the targeting profile of a compound</h4>
-    <p align="justify">The profiles of the database were made as follows. For each compound, one {{ 'PANDA'|methods }} network was built from all its expression profiles in <a class="text-decoration-none" href="https://clue.io" target="_blank">CLUE</a>, across cell lines, doses and time points. The targeting of each TF (the sum of the weights of its edges) and of each gene (the sum of the weights of the edges that reach it) was taken from that network, and standardised across the 19,812 compounds. The TFs and genes more than 2 standard deviations above the mean are the high-targeted ones of a compound; the ones more than 2 below the mean are its low-targeted ones.</p>
+    <p align="justify">The profiles of the database were made as follows. For each compound, one {{ 'PANDA'|methods }} network was built from all its expression profiles in <a class="text-decoration-none" href="https://clue.io" target="_blank">CLUE</a>, across cell lines, doses and time points. The targeting of each TF (the sum of the weights of its edges) and of each gene (the sum of the weights of the edges that reach it) was taken from that network, and standardized across the 19,812 compounds. The TFs and genes more than 2 standard deviations above the mean are the high-targeted ones of a compound; the ones more than 2 below the mean are its low-targeted ones.</p>
     <p align="justify">For a compound of your own, with the expression profiles of treated samples and of control samples:</p>
     <ol>
       <li>Build a {{ 'PANDA'|methods }} network from the treated samples and another one from the control samples, with the same motif and protein-protein interaction data and the same genes, for example with <a class="text-decoration-none" href="https://netzoo.github.io" target="_blank">netZooPy, netZooR or netZooM</a>.</li>
@@ -238,6 +249,22 @@
     <img class="img-fluid" src="https://granddb.s3.us-east-2.amazonaws.com/gifs/targeting.gif" width="500" height="250">
     </div>
   </div>
+    <h4 class="text-primary" id="targeting">Targeting differences</h4>
+    <p align="justify">The bars of the targeting view rank the genes and the TFs of one network. The volcano plot under them
+    compares that network with the networks that were built the same way: the 38 aggregate GTEx tissue networks, the 26
+    aggregate TCGA cancer networks of 2021, the 10 of 2024, and the two sets of 38 PUMA networks. Targeting is standardized
+    within each network first, as in the bars. For a gene <code>g</code> in network <code>i</code>, the plot shows the
+    difference <code>d = z(g,i) - mean z(g)</code> on the x axis, where the mean is taken over the other networks of the set,
+    and <code>-log10</code> of the corrected p-value on the y axis. The p-value is that of a two-sided t-test of
+    <code>d</code> divided by the standard deviation of <code>z(g)</code> over those same networks, with the degrees of
+    freedom the set leaves, and the correction is that of Benjamini and Hochberg over all the genes tested. The network of
+    the page is left out of the mean and of the standard deviation, so that it is never compared with itself. In the network
+    comparison tab, the plot shows the difference between the two networks, each of them measured against the networks of
+    its own kind, which gives a spread of <code>sqrt(2)</code>.</p>
+    <p align="justify">The networks of a set share their motif and PPI priors, so their targeting is close and a small
+    difference can reach a low p-value; the x axis says how large the difference is. The plot draws at most 6,000 points,
+    the 3,000 that differ most and a regular sample of the others, and says underneath how many genes or TFs were tested. A
+    network with no set like it, a single sample, an uploaded network or a drug network, gets no plot.</p>
     </p>
 
 

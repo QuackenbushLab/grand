@@ -169,6 +169,7 @@ class DrugResultUp(models.Model):
     pval = models.FloatField(default=0.1)
     qval = models.FloatField(default=0.1)
     tval = models.FloatField(default=0.1)
+    zval = models.FloatField(null=True, blank=True, default=None)
 
 class DrugResultDown(models.Model):
     idd       = models.IntegerField(default=0)
@@ -186,6 +187,7 @@ class DrugResultDown(models.Model):
     pval = models.FloatField(default=0.1)
     qval = models.FloatField(default=0.1)
     tval = models.FloatField(default=0.1)
+    zval = models.FloatField(null=True, blank=True, default=None)
 
 class Drugcombsup(models.Model):
     drug1      = models.CharField(max_length=400)

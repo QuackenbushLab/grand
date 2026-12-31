@@ -296,7 +296,7 @@ class ThePagesAndTheEndpoint(SimpleTestCase):
         found.update(upin=1, downin=2, name='<b>x</b>', stats=found['reverse'])
         text = ' '.join(render_to_string('partials/own_compound.html', {'own': found, 'sense': 'reverse'}).split())
         self.assertIn('&lt;b&gt;x&lt;/b&gt;', text)                              # a name is shown as text
-        self.assertEqual(text.count('not available'), 2)                        # p-value and q-value
+        self.assertEqual(text.count('not available'), 3)                        # p-value, q-value and z, all three from the random lists
         self.assertIn('(3 compounds with the same overlap)', text)
         found = scored('', '', ('AB', 'CD'))
         found.update(upin=2, downin=0, name='', stats=found['reverse'])

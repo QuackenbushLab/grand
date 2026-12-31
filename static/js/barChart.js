@@ -200,7 +200,7 @@ $(document).ready(function() {
           columnDefs: [
             { orderable: false, targets: 0 },
                 {
-                    "targets": [ 7,8,9,10,11,12 ],
+                    "targets": [ 8,9,10,11,12,13 ],
                     "visible": false,
                 }
               ],
@@ -267,7 +267,7 @@ $(document).ready(function() {
     columnDefs: [
       { orderable: false, targets: 0 },
           {
-              "targets": [ 7,8,9,10,11,12 ],
+              "targets": [ 8,9,10,11,12,13 ],
               "visible": false,
           }
         ],

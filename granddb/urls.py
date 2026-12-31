@@ -72,6 +72,8 @@ urlpatterns = [
     re_path(r'^search/$', view=views.search, name='search'),
     # The script of the help page that makes a compound's targeting profile from one's own networks.
     re_path(r'^cluereg/signature\.py$', view=views.clueregSignature, name='cluereg-signature'),
+    # What the Validate button of the two forms asks: how the names of a list are read.
+    re_path(r'^names/check/?$', view=views.checkNames, name='check-names'),
     re_path(r'^cluereg/$', view=views.analysis, name='analysis'),
     # CLUEreg's address until December 2026: links to it and bookmarks keep working.
     re_path(r'^analysis/', view=views.analysisMoved, name='analysis-moved'),

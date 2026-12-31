@@ -4,7 +4,7 @@ from .models import Lala, netmod, tarmod, cluemod, compmod, difftarmod
 class GeneForm(forms.Form):
     CHOICES = [('Gene targeting','Gene targeting'),('TF targeting','TF targeting')]
     contentup = forms.CharField(
-        required=True,
+        required=False,
         widget=forms.Textarea(attrs={'rows':7, 'cols':20}),
         label="up"
     )
@@ -31,6 +31,15 @@ class GeneForm(forms.Form):
         widget=forms.Textarea(attrs={'rows':4, 'cols':20}),
         label="down, your compound"
     )
+
+    def clean(self):
+        """One of the two lists is enough: a query with only high-targeted names, or only
+        low-targeted ones, is scored as any other, the missing side adding nothing to the overlap
+        and to the cosine."""
+        cleaned = super().clean()
+        if not cleaned.get('contentup', '').strip() and not cleaned.get('contentdown', '').strip():
+            raise forms.ValidationError('Enter a list of high-targeted genes or TFs, of low-targeted ones, or both.')
+        return cleaned
 
 class DiseaseForm(forms.Form):
     content = forms.CharField(

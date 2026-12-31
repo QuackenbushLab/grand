@@ -86,6 +86,13 @@
                       data-bs-animation="false"
                       data-bs-content="Tau is a P-value using the database as a null model as implemented in https://clue.io. Large value could indicate promiscuous compounds.">
                     </i></th>
+                    <th scope="col">Z <i class="far fa-question-circle"
+                      data-bs-toggle="popover"
+                      data-bs-trigger="hover"
+                      data-bs-placement="top"
+                      data-bs-animation="false"
+                      data-bs-content="How far the cosine sits from the cosines the same compound gets for random queries, in standard deviations of those. It says the same as the P-value, on a scale that keeps telling strong results apart below the smallest P-value the null distribution can show.">
+                    </i></th>
                     <th scope="col">Drug</th>
                   </tr>
                 </thead>
@@ -100,6 +107,7 @@
         <td>{{ dd.pval }}</td>
         <td>{{ dd.qval }}</td>
         <td>{{ dd.tval }}</td>
+        <td>{{ dd.zval|default_if_none:"" }}</td>
         <td>{{ dd.altid }} </td>
         <td>{{ dd.inchi_key_prefix }} </td>
         <td>{{ dd.inchi_key }} </td>
@@ -198,26 +206,27 @@
       return '<table cellpadding="5" cellspacing="0" border="0" style="padding-left:50px;">' +
           '<tr>' +
               '<td>Broad ID name:</td>' +
-              '<td>' + dd[7] + '</td>' +
-          '</tr>' +
-          '<tr>' +
-              '<td>Inchi key prefix:</td>' +
               '<td>' + dd[8] + '</td>' +
           '</tr>' +
           '<tr>' +
-              '<td>Inchi key:</td>' +
+              '<td>Inchi key prefix:</td>' +
               '<td>' + dd[9] + '</td>' +
           '</tr>' +
           '<tr>' +
-              '<td>Canonical smiles:</td>' +
+              '<td>Inchi key:</td>' +
               '<td>' + dd[10] + '</td>' +
           '</tr>' +
           '<tr>' +
-              '<td>Pubchem cid:</td>' +
-              '<td><a href="https://pubchem.ncbi.nlm.nih.gov/compound/'+dd[11]+'">' + dd[11] + '</a></td>' +
+              '<td>Canonical smiles:</td>' +
+              '<td>' + dd[11] + '</td>' +
           '</tr>' +
           '<tr>' +
-            '<img src="/static/molcluereg/'+dd[12]+'.svg" width="300" height="300" >'
+              '<td>Pubchem cid:</td>' +
+              (/^\d+$/.test(dd[12]) ? '<td><a href="https://pubchem.ncbi.nlm.nih.gov/compound/'+dd[12]+'" target="_blank">' + dd[12] + '</a></td>'
+                                      : '<td>not known</td>') +
+          '</tr>' +
+          '<tr>' +
+            '<img src="/static/molcluereg/'+dd[13]+'.svg" width="300" height="300" >'
           '</tr>' +
       '</table>';  
  }
@@ -255,5 +264,5 @@ function theFunction () {
   var sense = "{{ sense }}"
 </script>
 
-<script src="{% static 'js/barChart.js' %}"></script>
+<script src="{% static 'js/barChart.js' %}?v=1"></script>
 {% endblock scripts %}

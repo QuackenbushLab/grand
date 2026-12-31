@@ -111,6 +111,18 @@ def corrected(pvalues, pvalue):
     return float(multitest.fdrcorrection(np.append(np.asarray(pvalues, dtype=np.float64), pvalue))[1][-1])
 
 
+def zscore(fromRandom, cosine):
+    """Where the cosine sits in the cosines of the random queries: their mean is 0 of the scale and
+    their standard deviation its unit.  None when there are no random queries to compare with, or
+    when they are all the same value."""
+    if fromRandom is None or len(fromRandom) < 2:
+        return None
+    spread = float(np.std(fromRandom, ddof=1))
+    if not spread or not np.isfinite(spread):
+        return None
+    return round((cosine - float(np.mean(fromRandom))) / spread, 2)
+
+
 def score(up, down, queryUp, queryDown, profiles, randoms, overlaps, pvalues, scores):
     """What a result row holds, for a visitor's own compound, in each of the two senses.
 
@@ -123,9 +135,9 @@ def score(up, down, queryUp, queryDown, profiles, randoms, overlaps, pvalues, sc
     pvalues              for each sense, the p-value of each compound searched, or None if unknown
     scores               the function that scores a query against a database: views.overlapAndCosine
 
-    Returns the overlap and the cosine (rounded as the result rows round it), how many names of each
-    list the database has, and for each sense the p-value, q-value, tau and rank; None where a file
-    it needs is missing."""
+    Returns the overlap, the cosine (rounded as the result rows round it) and the z-score of that
+    cosine among the random queries, how many names of each list the database has, and for each
+    sense the p-value, q-value, tau and rank; None where a file it needs is missing."""
     up, down = np.asarray(up), np.asarray(down)
     stored   = column(up, down)
     half     = len(up)
@@ -137,7 +149,7 @@ def score(up, down, queryUp, queryDown, profiles, randoms, overlaps, pvalues, sc
     fromDatabase = cosines(*signatures(profiles), profile)
     found = {'up': int(np.count_nonzero(up)), 'down': int(np.count_nonzero(down)),
              'names': int(np.count_nonzero(profile)), 'overlap': overlap, 'cosine': float(cosine),
-             'searched': int(len(overlaps))}
+             'searched': int(len(overlaps)), 'zval': zscore(fromRandom, cosine)}
     for sense in SENSES:
         pvalue = share(fromRandom, cosine, sense) if fromRandom is not None else None
         qvalue = None

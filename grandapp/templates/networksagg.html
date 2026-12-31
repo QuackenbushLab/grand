@@ -520,9 +520,11 @@ Please click on the submit button after selecting the parameters to retrieve the
               <div class="row-4">
                 <canvas id="tftardiv" style="width:100%; height:400px;"></canvas>
               </div>
+              {% include 'partials/volcano.html' with found=genevolcano which='genevolcano' what='genes' half=volcanohalf nofamily=novolcano %}
               <div class="row-4">
                 <canvas id="genetardiv" style="width:100%; height:400px;"></canvas>
               </div>
+              {% include 'partials/volcano.html' with found=tfvolcano which='tfvolcano' what=regulatorplural half=volcanohalf %}
               </div>
             </div>
           </div>
@@ -803,6 +805,8 @@ $("#btnFetchTar").click(function() {
 <script>
 var tftarscore = JSON.parse("{{tftarscore|escapejs}}");  
 var genetarscore = JSON.parse("{{genetarscore|escapejs}}"); 
+window.genevolcano = {% if genevolcanojson %}JSON.parse("{{ genevolcanojson|escapejs }}"){% else %}null{% endif %};
+window.tfvolcano = {% if tfvolcanojson %}JSON.parse("{{ tfvolcanojson|escapejs }}"){% else %}null{% endif %};
 </script>
 
 
@@ -854,6 +858,7 @@ var genetarscore = JSON.parse("{{genetarscore|escapejs}}");
 
 
 <script src="{% static 'js/bartar.js' %}?v=1"></script>
+<script src="{% static 'js/volcano.js' %}?v=1"></script>
 
 
 
