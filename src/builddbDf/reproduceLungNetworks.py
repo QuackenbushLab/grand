@@ -30,10 +30,11 @@ Method   1. PANDA on the samples of one sex, with the genes both the expression 
             N x (network of all N) - (N - 1) x (network without the sample).
          In single precision, as the authors' runs, on a GPU, were: S in the Precision column of the pages.
 
-Do not use the FIRST GENE of these networks: TSPAN6 (ENSG00000000003) in GTEx and TCGA, A1BG-AS1 in
-LGRC, A1CF in GSE68465, A1BG in GIS031. In this mode, netZooPy up to 0.9.10 writes the inputs of the
-genes it leaves out over the first gene, which ends up the most targeted of all. Release 0.9.11
-corrected it. This script runs 0.9.10 and gives the networks as they were published, that gene included.
+Estimates of the FIRST GENE of these networks are not reliable: TSPAN6 (ENSG00000000003) in GTEx and
+TCGA, A1BG-AS1 in LGRC, A1CF in GSE68465, A1BG in GIS031. In this mode, netZooPy up to 0.9.10 writes the
+inputs of the genes it leaves out over the first gene, which ends up the most targeted of all (corrected
+since: https://netzoo.github.io/#changes-that-may-affect-results). This script runs 0.9.10 and gives the
+networks as they were published, that gene included.
 
 Checked  December 2026, all eight sets, men and women. The PANDA networks come back to 0.0025 (their edges
          run from -10 to 23) and one LIONESS network of each to 0.25 (from -900 to 460); correlation 0.999995

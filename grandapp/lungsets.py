@@ -7,9 +7,9 @@ cohort. GTEx, TCGA and GSE68465 were run twice. Each data set and run is a "set"
 name src/builddbDf/convertLungNetworks.py gives it; that script wrote the files and their names,
 and src/builddbDf/lungSiteTables.py wrote what the database holds of them.
 
-The first gene of every one of these networks is not to be used (`firstgene`): netZooPy up to 0.9.10,
-as it was run here, wrote the data of the genes missing from the regulation prior over the first
-gene. The pages say so.
+Estimates of the first gene of every one of these networks are not reliable (`firstgene`): netZooPy up
+to 0.9.10, as it was run here, wrote the data of the genes missing from the regulation prior over the
+first gene. The pages say so, with a link to the note of netzoo.github.io on this bug.
 
 The Lung tissue page and the Lung adenocarcinoma page list the sets (lungsets.html); a network
 page of a sample or of an aggregate network has an address that starts with `lungnet_`.
@@ -41,7 +41,7 @@ OWN    = 'each with the regulation prior of their sex'
 # In the order the pages list them. `stem` is what the files of a set are about and their source,
 # then the run: the names of its files start with them (README of src/builddbDf, "Naming a new
 # file"). `studies`: the publications of the set; the first one is the one its entries name.
-# `firstgene`: the gene not to be used. `priors`: how the regulation priors were given to the runs.
+# `firstgene`: the gene whose estimates are not reliable. `priors`: how the regulation priors were given to the runs.
 # `caution`: what else to know before using the networks of a set.
 SETS = (
     {'key': 'gtex_2023_08', 'page': 'Lung_tissue', 'category': 'Tissues', 'dataset': 'GTEx', 'run': 'August 2023',
@@ -85,8 +85,7 @@ SETS = (
      'folder': 'cancer/lung_cancer/lung_adenocarcinoma_gis031_panda_lioness/', 'stem': ('lung_adenocarcinoma_gis031', ''),
      'title': 'East Asian cohort (GIS031), networks by sex', 'type': 'Lung adenocarcinoma', 'subject': 'Patient',
      'firstgene': 'A1BG', 'priors': 'both with the regulation prior of the men',
-     'caution': 'Leave out, too, the genes whose expression is the same in all samples (127 in the men, 151 in the women): '
-                'their edges depend on rounding errors.',
+     'caution': 'Nor are those of the genes whose expression is the same in all samples (127 in the men, 151 in the women).',
      'source': 'https://www.cbioportal.org/study/summary?id=luad_oncosg_2020',
      'studies': (SEX_STUDY,), 'lead': 'These are the networks of the East Asian cohort of', 'note': ''},
 )

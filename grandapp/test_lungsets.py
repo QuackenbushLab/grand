@@ -26,6 +26,8 @@ from django.test import SimpleTestCase
 
 from . import lungsets, models, netcache, networks, phenotypes, views
 
+BUG_NOTE = 'https://netzoo.github.io/#changes-that-may-affect-results'
+
 
 class Samples:
     """The table of the samples of the lung networks, as much of it as the pages ask."""
@@ -180,16 +182,16 @@ class LungSets(SimpleTestCase):
                 views.pageExpression('lungnet_tcga_2023_02_male')
             self.assertEqual((means.call_args[0][0], list(means.call_args[0][1])), (folder + 'lung_adenocarcinoma_tcga_2023_02_expression.csv', [0, 1]))
 
-    def test_a_network_page_says_which_gene_not_to_use(self):
+    def test_a_network_page_says_which_gene_is_not_reliable(self):
         with self.table():
             for slug, gene in (('lungnet_tcga_2023_02_male', 'TSPAN6 (ENSG00000000003)'), ('lungnet_lgrc_female', 'A1BG-AS1'),
                                ('lungnet_gse68465_2023_08_male', 'A1CF'), ('lungnet_gis031_female', 'A1BG')):
                 page = render_to_string('networksagg.html', views._networkPage(slug, views.mapObjectkey(slug)))
-                self.assertIn('<strong>Do not use the gene %s.</strong>' % gene, page)
+                self.assertIn('Estimates of %s in this network are not reliable: see the <a href="%s"' % (gene, BUG_NOTE), page)
                 self.assertEqual('the genes whose expression is the same in all samples' in page, 'gis031' in slug)
         # the page of any other network says nothing of the kind
         self.assertIsNone(lungsets.ofPage('Liver_tissue'))
-        self.assertNotIn('Do not use the gene', render_to_string('networksagg.html', dict(slug='Liver_tissue', firstgene='')))
+        self.assertNotIn('not reliable', render_to_string('networksagg.html', dict(slug='Liver_tissue', firstgene='')))
         self.assertTrue(all(entry['firstgene'] and entry['priors'] for entry in lungsets.SETS))
 
     def test_an_address_of_no_network_is_a_missing_page(self):
@@ -224,7 +226,7 @@ class LungSets(SimpleTestCase):
         self.assertIn('id="cardtcga_2023_02"', page)
         self.assertIn('<a href="https://doi.org/10.1038/s41514-025-00247-8"', page)
         self.assertIn('It is the one run with the normal tissue next to the tumors.', page)
-        self.assertEqual([page.count('<strong>Do not use the gene %s.</strong>' % gene) for gene in ('TSPAN6 (ENSG00000000003)', 'A1CF', 'A1BG')], [2, 2, 1])
+        self.assertEqual([page.count('Estimates of %s in these networks are not reliable: see the <a href="%s"' % (gene, BUG_NOTE)) for gene in ('TSPAN6 (ENSG00000000003)', 'A1CF', 'A1BG')], [2, 2, 1])
         self.assertEqual(page.count('the genes whose expression is the same in all samples (127 in the men, 151 in the women)'), 1)
         self.assertEqual((page.count('each with the regulation prior of their sex'), page.count('both with the regulation prior of the men')), (4, 1))
         link = lungsets.BUCKET + 'cancer/lung_cancer/lung_adenocarcinoma_tcga_panda_lioness_2023_02/lung_adenocarcinoma_tcga_panda_lioness_2023_02_008159f2-5247_network.h5'
@@ -481,14 +483,14 @@ class LungSets(SimpleTestCase):
             self.assertEqual((network.page, network.sex, network.landing_page),
                              ('/networks/aggregate/%s/' % row['cleanname'], row['sex'].lower(), '/%s/' % lungsets.BACK[entry['page']]))
             self.assertEqual(network.note.startswith('normal tissue'), row['sampletype'].startswith('Normal'))
-            for said in ('computed for men and women apart', 'do not use the gene ' + entry['firstgene']) + (('run of ' + entry['run'],) if entry['run'] else ()):
+            for said in ('computed for men and women apart', 'estimates of %s are not reliable' % entry['firstgene']) + (('run of ' + entry['run'],) if entry['run'] else ()):
                 self.assertIn(said, network.note)
         for entry in lungsets.SETS:
             for sex in lungsets.SEXES:
                 network, = [network for network in every if network.page == '/networks/aggregate/%s/' % lungsets.aggregateName(entry, sex)]
                 self.assertEqual((network.network, network.sex, network.kind), (lungsets.BUCKET + lungsets.aggregateKey(entry, sex), sex, 'aggregate'))
                 self.assertGreater(network.size_mb, 200)
-                self.assertIn('do not use the gene ' + entry['firstgene'], network.note)
+                self.assertIn('estimates of %s are not reliable' % entry['firstgene'], network.note)
         # the data under one name for the samples and for the aggregate networks
         self.assertEqual({network.data for network in every}, {'GTEx', 'TCGA', 'GEO', 'East Asian cohort'})
         self.assertEqual({network.data for network in every if network.kind == 'aggregate'}, {network.data for network in single.values()})

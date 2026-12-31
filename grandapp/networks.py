@@ -191,8 +191,8 @@ def note(entry, sample=None):
     said   = ['normal tissue next to the tumor' if normal else '',
               'computed for men and women apart' if getattr(entry.row, 'subset', '') == 'by sex' else '',
               filelabels.runOf(entry.row),
-              'do not use the gene ' + bysex['firstgene'] if bysex else '',
-              'nor the genes whose expression is the same in all samples' if 'caution' in bysex else '']
+              'estimates of %s are not reliable' % bysex['firstgene'] if bysex else '',
+              'nor those of the genes whose expression is the same in all samples' if 'caution' in bysex else '']
     return ', '.join(filter(None, said)) or None
 
 

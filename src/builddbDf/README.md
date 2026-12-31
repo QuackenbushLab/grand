@@ -331,13 +331,15 @@ the targeting scores of the network (the sum of each gene's edges) must be those
 has for that sample. They are for all 3,425 (largest difference 0.005, in tables made from rounded
 numbers; 5e-11 for the sets whose table was made from the full numbers), and each file was read back.
 
-**The first gene is not to be used.** In this mode netZooPy up to 0.9.10 writes what it was given for the
+**Estimates of the first gene are not reliable.** In this mode netZooPy up to 0.9.10 writes what it was given for the
 genes it leaves out (those missing from the prior or from the expression) over the first gene of the
 network: TSPAN6 (ENSG00000000003) in GTEx and TCGA, A1BG-AS1 in LGRC, A1CF in GSE68465, A1BG in GIS031. It
 has edges of nearly every regulator in its prior and is the most targeted gene of each of the 16
-aggregate networks. Release 0.9.11 (November 2022) corrected it. The networks are served as they were
-published, and their pages say it. The other networks of GRAND computed with netZooPy are of later
-releases.
+aggregate networks. Release 0.9.11 (November 2022) no longer does it but stops with an
+error on such inputs; 0.9.15 (May 2023) is the first that runs. The networks are served as they were
+published, and their pages say it, with a link to the
+[note on this bug](https://netzoo.github.io/#changes-that-may-affect-results). The other
+networks of GRAND computed with netZooPy are of later releases.
 
 **Computed again from the public inputs.** `reproduceLungNetworks.py`, run from end to end in December
 2026 with the release, in single precision, for the 16 aggregate networks and for one sample network of
