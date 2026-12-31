@@ -14,6 +14,7 @@
       The targeting profile CLUEreg compares a query with: the genes and the TFs whose targeting this
       compound raises, and those whose targeting it lowers.
       <a href="/help/#cluereg" class="text-decoration-none">How it was made</a>.
+      {% if back %}<a href="{{ back }}" class="text-decoration-none">Back to your results</a>.{% endif %}
     {% else %}
       No compound of this name or of this identifier is in CLUEreg. Its compounds are named as
       CLUE names them, and a Broad identifier such as BRD-K02404261 finds one as well.
@@ -47,16 +48,29 @@
       </div>
     </div>
 
+    {% if back %}
+      <p class="small mb-3">
+        {% if marked %}
+          Your query is marked here: <span class="asked-up">&uarr;</span> was in your up list,
+          <span class="asked-down">&darr;</span> in your down list. This profile holds {{ marked|intcomma }} of its
+          names, {{ opposite|intcomma }} of them the other way round and {{ same|intcomma }} the same way. The overlap
+          in your result table is the first less the second, {{ overlap|intcomma }}.
+        {% else %}
+          No name of your query is in this profile.
+        {% endif %}
+      </p>
+    {% endif %}
+
     <div class="card mb-4">
       <h5 class="card-header">Genes</h5>
       <div class="card-body">
-        <h6 class="card-title">High-targeted &middot; {{ genesHigh|length|intcomma }}</h6>
+        <h6 class="card-title">High-targeted &middot; {{ genesHigh|length|intcomma }}{% if fromQuery.genesHigh %} &middot; {{ fromQuery.genesHigh }} from your query{% endif %}</h6>
         <p class="card-text small">
-          {% for gene in genesHigh %}<a href="/gene/{{ gene.name }}/" class="text-decoration-none">{{ gene.shown }}</a>{% if not forloop.last %}, {% endif %}{% empty %}None.{% endfor %}
+          {% for gene in genesHigh %}<a href="/gene/{{ gene.name }}/" class="text-decoration-none{% if gene.asked %} fw-bold{% endif %}">{{ gene.shown }}</a>{% if gene.asked == 'up' %}<span class="asked-up">&uarr;</span>{% elif gene.asked == 'down' %}<span class="asked-down">&darr;</span>{% endif %}{% if not forloop.last %}, {% endif %}{% empty %}None.{% endfor %}
         </p>
-        <h6 class="card-title mt-3">Low-targeted &middot; {{ genesLow|length|intcomma }}</h6>
+        <h6 class="card-title mt-3">Low-targeted &middot; {{ genesLow|length|intcomma }}{% if fromQuery.genesLow %} &middot; {{ fromQuery.genesLow }} from your query{% endif %}</h6>
         <p class="card-text small mb-0">
-          {% for gene in genesLow %}<a href="/gene/{{ gene.name }}/" class="text-decoration-none">{{ gene.shown }}</a>{% if not forloop.last %}, {% endif %}{% empty %}None.{% endfor %}
+          {% for gene in genesLow %}<a href="/gene/{{ gene.name }}/" class="text-decoration-none{% if gene.asked %} fw-bold{% endif %}">{{ gene.shown }}</a>{% if gene.asked == 'up' %}<span class="asked-up">&uarr;</span>{% elif gene.asked == 'down' %}<span class="asked-down">&darr;</span>{% endif %}{% if not forloop.last %}, {% endif %}{% empty %}None.{% endfor %}
         </p>
       </div>
     </div>
@@ -64,13 +78,13 @@
     <div class="card mb-4">
       <h5 class="card-header">TFs</h5>
       <div class="card-body">
-        <h6 class="card-title">High-targeted &middot; {{ tfsHigh|length|intcomma }}</h6>
+        <h6 class="card-title">High-targeted &middot; {{ tfsHigh|length|intcomma }}{% if fromQuery.tfsHigh %} &middot; {{ fromQuery.tfsHigh }} from your query{% endif %}</h6>
         <p class="card-text small">
-          {% for tf in tfsHigh %}<a href="/tf/{{ tf.name }}/" class="text-decoration-none">{{ tf.shown }}</a>{% if not forloop.last %}, {% endif %}{% empty %}None.{% endfor %}
+          {% for tf in tfsHigh %}<a href="/tf/{{ tf.name }}/" class="text-decoration-none{% if tf.asked %} fw-bold{% endif %}">{{ tf.shown }}</a>{% if tf.asked == 'up' %}<span class="asked-up">&uarr;</span>{% elif tf.asked == 'down' %}<span class="asked-down">&darr;</span>{% endif %}{% if not forloop.last %}, {% endif %}{% empty %}None.{% endfor %}
         </p>
-        <h6 class="card-title mt-3">Low-targeted &middot; {{ tfsLow|length|intcomma }}</h6>
+        <h6 class="card-title mt-3">Low-targeted &middot; {{ tfsLow|length|intcomma }}{% if fromQuery.tfsLow %} &middot; {{ fromQuery.tfsLow }} from your query{% endif %}</h6>
         <p class="card-text small mb-0">
-          {% for tf in tfsLow %}<a href="/tf/{{ tf.name }}/" class="text-decoration-none">{{ tf.shown }}</a>{% if not forloop.last %}, {% endif %}{% empty %}None.{% endfor %}
+          {% for tf in tfsLow %}<a href="/tf/{{ tf.name }}/" class="text-decoration-none{% if tf.asked %} fw-bold{% endif %}">{{ tf.shown }}</a>{% if tf.asked == 'up' %}<span class="asked-up">&uarr;</span>{% elif tf.asked == 'down' %}<span class="asked-down">&darr;</span>{% endif %}{% if not forloop.last %}, {% endif %}{% empty %}None.{% endfor %}
         </p>
       </div>
     </div>

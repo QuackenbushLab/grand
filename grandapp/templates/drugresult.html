@@ -103,7 +103,7 @@
 		 {% for dd in drugdown %}
 		    <tr>
         <td class="details-control"><i class="fa fa-plus-circle" aria-hidden="true"></i></td>
-		    <td><a href="/cluereg/compound/{{ dd.orig|urlencode:'' }}/" class="text-decoration-none" title="The targeting profile of this compound">{{ dd.drug }}</a></td>
+		    <td><a href="/cluereg/compound/{{ dd.orig|urlencode:'' }}/?from={{ id }}&amp;sense=reverse" class="text-decoration-none" title="The targeting profile of this compound">{{ dd.drug }}</a></td>
 		    <td>{{ dd.overlap }}</td>
 		    <td>{{ dd.cosine }}</td>
         <td>{{ dd.pval }}</td>

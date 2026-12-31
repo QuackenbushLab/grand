@@ -16,7 +16,7 @@ from .models import (Disease, DrugResultDown, DrugResultUp, Drugcombsdown, Drugc
 TABLES = (DrugResultUp, DrugResultDown, Drugcombsup, Drugcombsdown, Disease, Gwas, TissueEx, TissueTar)
 
 # What the summary of a result says of what it does not name.
-EMPTY = {'genesupin': 0, 'genesdownin': 0, 'genesup': 0, 'genesdown': 0, 'combin': '', 'own': ''}
+EMPTY = {'genesupin': 0, 'genesdownin': 0, 'genesup': 0, 'genesdown': 0, 'combin': '', 'own': '', 'asked': ''}
 
 
 def keep(tables, **summary):

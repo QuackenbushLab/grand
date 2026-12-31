@@ -28,11 +28,11 @@ import numpy as np
 import pandas as pd
 from django.conf import settings
 from django.core.cache import cache
-from django.test import RequestFactory, SimpleTestCase, override_settings
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.template import Context, Template, loader
 from django.urls import resolve, reverse
 
-from . import api_views, compounds, filelabels, genenames, identifiers, models, netcache, phenotypes, profiles, serializers, signatures, tables, targeting, uploads, views
+from . import api_views, compounds, filelabels, genenames, identifiers, models, netcache, phenotypes, profiles, results, serializers, signatures, tables, targeting, uploads, views
 
 
 class RequestParsing(SimpleTestCase):
@@ -2365,15 +2365,15 @@ def _drugTables(gene):
     return matrix, matrix[:half, :] + matrix[half:, :], names, drugs
 
 
-class CompoundProfile(SimpleTestCase):
-    """The page of one compound of CLUEreg: what a query is compared with."""
+class FakeCompounds:
+    """Two compounds of CLUEreg, as views.drugDatabase hands them over."""
 
     GENES = ['ENSG1', 'ENSG2', 'ENSG3']
     TFS = ['GATA1', 'STAT1']
 
     def _database(self, gene):
-        """Two compounds as views.drugDatabase hands them over: the names twice, targeted more above
-        and targeted less below, +1 and -1 as the real database writes them."""
+        """The names twice, targeted more above and targeted less below, +1 and -1 as the real database
+        writes them."""
         names = self.GENES if gene == 1 else self.TFS
         half = len(names)
         values = np.zeros((2 * half, 2), dtype='float64')
@@ -2393,26 +2393,31 @@ class CompoundProfile(SimpleTestCase):
                                       'n_profiles', 'n_cell_lines'])
         return matrix, matrix[:half] + matrix[half:], pd.DataFrame(names), drugs
 
-    def setUp(self):
-        self.database = mock.patch.object(views, 'drugDatabase', side_effect=self._database)
-        self.database.start()
-        self.names = mock.patch.object(views, 'geneSymbols',
-                                       side_effect=lambda listed: [{'ENSG1': 'TP53', 'ENSG2': 'MYC',
-                                                                    'ENSG3': 'EGFR'}.get(name, name)
-                                                                   for name in listed])
-        self.names.start()
-        self.sizes = mock.patch.object(views, 'GENE_NAMES', len(self.GENES))
-        self.sizes.start()
-        self.tfSizes = mock.patch.object(views, 'TF_NAMES', len(self.TFS))
-        self.tfSizes.start()
-        self.pages = mock.patch.object(views, 'pageCompounds', return_value={})
-        self.pages.start()
+    def useFakeDatabase(self):
+        """Patches, until tearDown, what the pages read."""
+        self.patches = [mock.patch.object(views, 'drugDatabase', side_effect=self._database),
+                        mock.patch.object(views, 'geneSymbols',
+                                          side_effect=lambda listed: [{'ENSG1': 'TP53', 'ENSG2': 'MYC',
+                                                                       'ENSG3': 'EGFR'}.get(name, name)
+                                                                      for name in listed]),
+                        mock.patch.object(views, 'GENE_NAMES', len(self.GENES)),
+                        mock.patch.object(views, 'TF_NAMES', len(self.TFS)),
+                        mock.patch.object(views, 'pageCompounds', return_value={})]
+        for patch in self.patches:
+            patch.start()
         views.compoundPlaces.cache_clear()
 
     def tearDown(self):
-        for patch in (self.database, self.names, self.sizes, self.tfSizes, self.pages):
+        for patch in self.patches:
             patch.stop()
         views.compoundPlaces.cache_clear()
+
+
+class CompoundProfile(FakeCompounds, SimpleTestCase):
+    """The page of one compound of CLUEreg: what a query is compared with."""
+
+    def setUp(self):
+        self.useFakeDatabase()
 
     def test_a_compound_is_found_by_its_name_or_by_its_broad_identifier(self):
         places = signatures.lookup(self._database(1)[3])
@@ -2477,6 +2482,79 @@ class CompoundProfile(SimpleTestCase):
         for page in ('drugresult.html', 'drugresultsimilar.html'):
             with open(os.path.join(os.path.dirname(__file__), 'templates', page)) as handle:
                 self.assertIn('/cluereg/compound/{{ dd.orig|urlencode', handle.read(), page)
+
+
+class CompoundProfileOfAQuery(FakeCompounds, TestCase):
+    """The names of a visitor's own query, marked in the profile of a compound they came from."""
+
+    def setUp(self):
+        self.useFakeDatabase()
+
+    def kept(self, kind, up, down, query=4242):
+        """A result of CLUEreg as results.keep leaves it, with the names its query was made with."""
+        models.Params.objects.update_or_create(
+            id=7, defaults={'query': query, 'asked': json.dumps({'kind': kind, 'up': up, 'down': down})})
+        return query
+
+    def test_a_query_is_kept_with_its_result(self):
+        self.assertEqual(json.loads(signatures.asked(1, ['ENSG1'], ['ENSG2'])),
+                         {'kind': 'gene', 'up': ['ENSG1'], 'down': ['ENSG2']})
+        self.assertEqual(json.loads(signatures.asked(0, ['GATA1'], []))['kind'], 'tf')
+        many = signatures.asked(1, ['ENSG%d' % i for i in range(signatures.MOST_ASKED + 500)], [])
+        self.assertEqual(len(json.loads(many)['up']), signatures.MOST_ASKED)
+        self.assertIn('asked', results.EMPTY)                      # and a result that names none keeps none
+
+    def test_only_the_names_of_the_query_are_marked(self):
+        query = self.kept('gene', ['ENSG1'], ['ENSG2'])
+        page = self.client.get('/cluereg/compound/caffeine/', {'from': query, 'sense': 'reverse'})
+        shown = page.content.decode()
+        self.assertIn('Your query is marked here', shown)
+        self.assertIn('/drugresult/%d/reverse/' % query, shown)     # and the way back to the results
+        # ENSG1 was sent up and is high-targeted (the same way); ENSG2 was sent down and is low-targeted
+        self.assertInHTML('<a href="/gene/ENSG1/" class="text-decoration-none fw-bold">TP53</a>', shown)
+        self.assertInHTML('<a href="/gene/ENSG3/" class="text-decoration-none">EGFR</a>', shown)
+        self.assertEqual(shown.count('asked-up">&uarr;</span>'), 1 + 1)   # the legend and ENSG1
+        self.assertEqual(shown.count('asked-down">&darr;</span>'), 1 + 1)
+        self.assertIn('This profile holds 2 of its', shown)
+
+    def test_the_sentence_counts_each_way_and_gives_the_overlap_of_the_result(self):
+        # ENSG1 up and high-targeted goes the same way; ENSG2 down and low-targeted goes the same way too
+        query = self.kept('gene', ['ENSG1'], ['ENSG2'])
+        shown = self.client.get('/cluereg/compound/caffeine/', {'from': query}).content.decode()
+        self.assertIn('0 of them the other way round and 2 the same way', shown)
+        self.assertIn('the first less the second, -2', shown)
+        # the other way round: both names go against the compound
+        query = self.kept('gene', ['ENSG2'], ['ENSG1'], query=4243)
+        shown = self.client.get('/cluereg/compound/caffeine/', {'from': query}).content.decode()
+        self.assertIn('2 of them the other way round and 0 the same way', shown)
+        self.assertIn('the first less the second, 2', shown)
+
+    def test_a_query_of_tfs_marks_tfs_and_leaves_the_genes_alone(self):
+        query = self.kept('tf', ['GATA1'], [])
+        shown = self.client.get('/cluereg/compound/caffeine/', {'from': query}).content.decode()
+        self.assertInHTML('<a href="/tf/GATA1/" class="text-decoration-none fw-bold">GATA1</a>', shown)
+        self.assertInHTML('<a href="/gene/ENSG1/" class="text-decoration-none">TP53</a>', shown)
+        self.assertIn('This profile holds 1 of its', shown)
+
+    def test_a_query_whose_names_are_not_in_the_profile_says_so(self):
+        query = self.kept('tf', ['STAT1'], [])      # caffeine's profile holds GATA1 only
+        shown = self.client.get('/cluereg/compound/caffeine/', {'from': query}).content.decode()
+        self.assertIn('No name of your query is in this profile', shown)
+        self.assertNotIn('fw-bold', shown)
+
+    def test_a_result_that_kept_no_query_leaves_the_page_as_it_is(self):
+        models.Params.objects.create(id=8, query=99, asked='')
+        for address in ('/cluereg/compound/caffeine/?from=99', '/cluereg/compound/caffeine/?from=nothing',
+                        '/cluereg/compound/caffeine/?from=123456', '/cluereg/compound/caffeine/'):
+            shown = self.client.get(address).content.decode()
+            self.assertNotIn('Your query is marked here', shown)
+            self.assertNotIn('fw-bold', shown)
+            self.assertIn('High-targeted', shown)
+
+    def test_the_result_tables_carry_the_query_to_the_profile(self):
+        for page, sense in (('drugresult.html', 'reverse'), ('drugresultsimilar.html', 'similar')):
+            with open(os.path.join(os.path.dirname(__file__), 'templates', page)) as handle:
+                self.assertIn('?from={{ id }}&amp;sense=%s' % sense, handle.read(), page)
 
 
 class GeneProfilesScript(SimpleTestCase):

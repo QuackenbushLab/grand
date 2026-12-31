@@ -729,6 +729,19 @@ def compoundPlaces():
     return signatures.lookup(drugDatabase(1)[3])
 
 
+def askedOf(request):
+    """The query a visitor came from, if the address names one: its kept names, and where to go back to.
+
+    A result page sends `from`, the number in its own address, and `sense`, which of its two tables the
+    compound was in."""
+    came = (request.GET.get('from') or '').strip()
+    if not came.isdigit():
+        return '', None
+    kept = Params.objects.filter(query=int(came)).values_list('asked', flat=True).first()
+    sense = 'similar' if request.GET.get('sense') == 'similar' else 'reverse'
+    return (kept or ''), '/drugresult/%s/%s/' % (came, sense)
+
+
 def compoundProfile(request, typed, asFile=False):
     """The page of one compound of CLUEreg: the genes and the TFs whose targeting it raises, and those
     whose targeting it lowers, which is what a query of CLUEreg is compared with."""
@@ -756,13 +769,25 @@ def compoundProfile(request, typed, asFile=False):
                                         % re.sub(r'[^A-Za-z0-9._-]+', '_', name))
         return answer
     facts = compoundFacts(drugs, at, name)
-    return render(request, 'compound.html', {
+    # The names of the query the visitor came from are marked in the profile: that overlap is what the
+    # result table scored.
+    kept, back = askedOf(request)
+    geneUp, geneDown = signatures.marks(kept, 'gene')
+    tfUp, tfDown = signatures.marks(kept, 'tf')
+    lists, from_, opposite = {}, {}, 0
+    for key, listed, up, down in (('genesHigh', genes(genesHigh), geneUp, geneDown),
+                                  ('genesLow', genes(genesLow), geneUp, geneDown),
+                                  ('tfsHigh', regulators(tfsHigh), tfUp, tfDown),
+                                  ('tfsLow', regulators(tfsLow), tfUp, tfDown)):
+        lists[key], from_[key], theOtherWay = signatures.mark(listed, up, down, high=key.endswith('High'))
+        opposite += theOtherWay
+    return render(request, 'compound.html', dict(lists, **{
         'found': True, 'typed': typed, 'name': name, 'shown': name[0].upper() + name[1:],
         'page': '/drugs/%s_drug/' % name if name in pageCompounds() else None,
         'facts': facts, 'profiles': _said(row, 'n_profiles'), 'cells': _said(row, 'n_cell_lines'),
-        'genesHigh': genes(genesHigh), 'genesLow': genes(genesLow),
-        'tfsHigh': regulators(tfsHigh), 'tfsLow': regulators(tfsLow),
-        'cluereg': CLUEREG})
+        'cluereg': CLUEREG, 'back': back, 'fromQuery': from_, 'marked': sum(from_.values()),
+        'opposite': opposite, 'same': sum(from_.values()) - opposite,
+        'overlap': 2 * opposite - sum(from_.values())}))
 
 
 def _said(row, column):
@@ -1685,7 +1710,8 @@ def analysis(request):
                      DrugResultUp: result['similar'], DrugResultDown: result['reverse'],
                      Drugcombsup: pairs(result['combup']), Drugcombsdown: pairs(result['combdown'])},
                      genesupin=stats[0], genesdownin=stats[1], genesup=stats[2], genesdown=stats[3], combin=combin,
-                     own=json.dumps(dict(result['own'], name=form.cleaned_data['ownname'].strip())) if own else '')
+                     own=json.dumps(dict(result['own'], name=form.cleaned_data['ownname'].strip())) if own else '',
+                     asked=signatures.asked(gene, sampleUp['Gene'], sampleDown['Gene']))
                  usage.increment(usage.GENE_SETS_ANALYZED)
                  if own:
                      usage.increment(usage.OWN_COMPOUNDS_SCORED)

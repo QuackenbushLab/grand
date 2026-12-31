@@ -11,6 +11,7 @@ the names more than two standard deviations above or below the mean kept.
 """
 import io
 import csv
+import json
 
 import numpy as np
 
@@ -42,6 +43,43 @@ def profile(matrix, names, column, half):
     high = names[np.flatnonzero(line[:half])]
     low = names[np.flatnonzero(line[half:])]
     return [str(name) for name in high], [str(name) for name in low]
+
+
+# The most names of a query a result keeps, so that one long list cannot make a large row.
+MOST_ASKED = 5000
+
+
+def asked(kind, up, down):
+    """The names a query was made with, as a result keeps them (models.Params.asked)."""
+    return json.dumps({'kind': 'gene' if kind == 1 else 'tf',
+                       'up': [str(name) for name in up[:MOST_ASKED]],
+                       'down': [str(name) for name in down[:MOST_ASKED]]})
+
+
+def marks(kept, which):
+    """The names of a kept query to mark in a list of `which` ('gene' or 'tf'): (the up ones, the down ones).
+
+    A query of genes has nothing to say about the TFs of a profile, and the other way round, so a list of the
+    other kind is left unmarked.  Empty for a result kept before the queries were."""
+    try:
+        query = json.loads(kept) if kept else None
+    except ValueError:
+        return set(), set()
+    if not isinstance(query, dict) or query.get('kind') != which:
+        return set(), set()
+    return set(query.get('up') or ()), set(query.get('down') or ())
+
+
+def mark(listed, up, down, high):
+    """A list of the profile with each name said to be in the up list of the query, in its down list, or in
+    neither.  Returns the list, how many of its names the query holds, and how many of those go the other
+    way round: a name sent as up that the compound targets less, or one sent as down that it targets more.
+    That is what CLUEreg scores, less the names that go the same way."""
+    other = 'down' if high else 'up'
+    for one in listed:
+        one['asked'] = 'up' if one['name'] in up else 'down' if one['name'] in down else ''
+    return (listed, sum(1 for one in listed if one['asked']),
+            sum(1 for one in listed if one['asked'] == other))
 
 
 def asFile(compound, parts):
