@@ -13,15 +13,17 @@ from .models import Gobpbygene, Gwascata, Gwascatabygene, Pandaac, Dragonac, Tis
 from .models import Enrichtfs, Enrichgenes, Otterac, Egret, Tissuesampleegret, Tissuesamplethy
 from django.core.mail import BadHeaderError
 from .forms import GeneForm, DiseaseForm, NetForm, BabelForm, TarForm, ClueForm, DocumentForm, CompForm, DiffTarForm
-from . import genenames, lungsets, netcache, neighbourhood, networks, results, uploads, usage, identifiers, targeting
+from . import compounds, genenames, lungsets, netcache, neighbourhood, networks, profiles, results, signatures, uploads, usage, identifiers, targeting
 from django.conf import settings
 from django.db import transaction
 import csv
+import functools
 import hashlib
 import re
 import json
 import os
 import tempfile
+import urllib.parse
 import time
 from django.core import serializers
 
@@ -595,6 +597,222 @@ def cell(request):
 def genes(request):
     geneslanding = Genelanding.objects.all()
     return render(request, 'genes.html',{'geneslanding':geneslanding})
+
+
+# ------------------------------------------------------------- the page of one gene or one regulator
+
+@functools.lru_cache(maxsize=4096)
+def askedName(typed, how):
+    """What mygene.info makes of one name, kept so that the pages do not ask it twice for the same
+    name.  Empty when it cannot be reached or does not know the name."""
+    try:
+        return tuple(convertNames([typed], how=how).converted)
+    except Exception as trouble:                 # a page must not fail because mygene.info is down
+        print('GRAND: could not ask mygene.info for ' + typed + ': ' + str(trouble)[:300], file=sys.stderr)
+        return ()
+
+
+def profileName(typed, which):
+    """One name as the tables of profiles.py spell it: an Ensembl gene id for a gene, a symbol for a
+    regulator.  A name the tables already hold is taken as it is typed; anything else goes to
+    mygene.info, which reads symbols of years ago, transcripts, proteins, Entrez, HGNC, UniProt and
+    RefSeq numbers, probes and the dates a spreadsheet makes of a gene name.  None when neither knows
+    it, or when its gene is not in the networks."""
+    known = profiles.everyName(which)
+    typed = identifiers.tidy(typed)
+    for spelling in (typed, typed.upper()):
+        if spelling in known:
+            return spelling
+    return next((name for name in askedName(typed, 'ens' if which == 'gene' else 'sym') if name in known), None)
+
+
+def profileCompounds(name, which):
+    """The compounds whose signature has this gene or this regulator among the ones they target more,
+    and those that target it less, from the database of CLUEreg.  Each is linked to its own page where
+    it has one; the compounds LINCS measured without naming keep their BRD- identifier and no link."""
+    try:
+        matrix, _, databaseNames, drugs = drugDatabase(1 if which == 'gene' else 0)
+        found = profiles.compounds(matrix, list(databaseNames[0]), list(drugs['pert_iname']), name)
+    except Exception as trouble:                 # the page is worth showing without them
+        print('GRAND: no compounds for ' + str(name) + ': ' + str(trouble)[:300], file=sys.stderr)
+        return None
+    if found is None:
+        return None
+    hasPage = pageCompounds()
+    for side in found.values():
+        # the compounds with a page of their own in GRAND come first: those are the ones a visitor is
+        # likeliest to know, and every compound leads to its targeting profile
+        listed = sorted(side['compounds'], key=lambda one: (one not in hasPage, one.lower()))
+        side['compounds'] = [{'name': compound,
+                              'page': '/cluereg/compound/%s/' % urllib.parse.quote(compound, safe='')}
+                             for compound in listed[:profiles.MOST_COMPOUNDS]]
+        side['more'] = max(0, side['count'] - len(side['compounds']))
+    return found
+
+
+def profilePage(request, typed, which):
+    """The page of one gene, or of one regulator: where it is targeted most over the tissues and the
+    cancers, where its gene is expressed most, which regulators or targets it sits with, and which
+    compounds change its targeting."""
+    typed = (typed or '').strip()
+    name = profileName(typed, which)
+    symbol = ensembl = None
+    if name is not None and which == 'gene':
+        ensembl, symbol = name, geneSymbols([name])[0]
+    elif name is not None:
+        symbol = name
+        ensembl = profileName(name, 'gene')
+    page = profiles.profile(name, which, symbol=symbol, ensembl=ensembl,
+                            compoundsFound=profileCompounds(name, which) if name else None) \
+        if name is not None else {'name': None, 'which': which, 'found': False, 'sets': [],
+                                  'built': profiles.built(), 'symbol': None, 'ensembl': None,
+                                  'compounds': None}
+    profileSymbols(page)
+    page['typed'] = typed
+    page['alsoRegulator'] = bool(symbol) and which == 'gene' and symbol in profiles.everyName('tf')
+    page['alsoGene'] = bool(ensembl) and which == 'tf' and ensembl in profiles.everyName('gene')
+    page['charts'] = profileCharts(page)
+    return render(request, 'profile.html', page)
+
+
+def profileSymbols(page):
+    """The names in the tables of regulators and of targets: a regulator is named by symbol already,
+    while the genes a regulator targets are Ensembl ids, which are shown by symbol and linked by id."""
+    for part in page.get('sets', ()):
+        names = [partner['name'] for partner in part['partners']]
+        shown = geneSymbols(names) if page.get('which') == 'tf' and names else names
+        for partner, symbol in zip(part['partners'], shown):
+            partner['link'], partner['name'] = partner['name'], symbol
+
+
+def profileCharts(page):
+    """What the charts of the page draw: for each set of networks the targeting of the name, and the
+    expression of its gene, the largest first and at most profiles.MOST_DRAWN of them."""
+    drawn = []
+    for which, title in (('targeting', 'Targeting'), ('expression', 'Expression')):
+        for part in page.get('sets', ()):
+            rows = part[which][:profiles.MOST_DRAWN]
+            if rows:
+                drawn.append({'canvas': '%s-%s' % (which, part['family']),
+                              'title': '%s in %s' % (title, part['about']),
+                              'labels': [row['name'] for row in rows],
+                              'values': [row['value'] for row in rows],
+                              'pages': [row['page'] for row in rows],
+                              'kind': which})
+    return drawn
+
+
+def geneProfile(request, typed):
+    return profilePage(request, typed, 'gene')
+
+
+def tfProfile(request, typed):
+    return profilePage(request, typed, 'tf')
+
+
+def profileSearch(request):
+    """Where a visitor looks a gene or a regulator up: the form, and the regulators the networks have."""
+    typed = (request.GET.get('name') or '').strip()
+    which = 'tf' if request.GET.get('which') == 'tf' else 'gene'
+    if typed:
+        # the name is quoted whole, so that a name with a slash or a dot in it cannot make another address
+        return redirect('/%s/%s/' % ('tf' if which == 'tf' else 'gene', urllib.parse.quote(typed, safe='')))
+    return render(request, 'profilesearch.html',
+                  {'regulators': sorted(profiles.everyName('tf')), 'built': profiles.built()})
+
+
+# ------------------------------------------------------------- the targeting profile of one compound
+
+@functools.lru_cache(maxsize=1)
+def compoundPlaces():
+    """Where each compound of CLUEreg sits in its database, by name and by Broad identifier."""
+    return signatures.lookup(drugDatabase(1)[3])
+
+
+def askedOf(request):
+    """The query a visitor came from, if the address names one: its kept names, and where to go back to.
+
+    A result page sends `from`, the number in its own address, and `sense`, which of its two tables the
+    compound was in."""
+    came = (request.GET.get('from') or '').strip()
+    if not came.isdigit():
+        return '', None
+    kept = Params.objects.filter(query=int(came)).values_list('asked', flat=True).first()
+    sense = 'similar' if request.GET.get('sense') == 'similar' else 'reverse'
+    return (kept or ''), '/drugresult/%s/%s/' % (came, sense)
+
+
+def compoundProfile(request, typed, asFile=False):
+    """The page of one compound of CLUEreg: the genes and the TFs whose targeting it raises, and those
+    whose targeting it lowers, which is what a query of CLUEreg is compared with."""
+    at = signatures.place(compoundPlaces(), typed)
+    if at is None:
+        return render(request, 'compound.html', {'typed': typed, 'found': False, 'cluereg': CLUEREG}, status=404)
+    geneMatrix, _, geneNames, drugs = drugDatabase(1)
+    tfMatrix, _, tfNames, _ = drugDatabase(0)
+    genesHigh, genesLow = signatures.profile(geneMatrix, geneNames.iloc[:, 0], at, half=GENE_NAMES)
+    tfsHigh, tfsLow = signatures.profile(tfMatrix, tfNames.iloc[:, 0], at, half=TF_NAMES)
+    shown = geneSymbols(genesHigh + genesLow)
+    named = dict(zip(genesHigh + genesLow, shown))
+    def genes(listed):
+        return [{'name': name, 'shown': named.get(name, name)} for name in listed]
+    def regulators(listed):
+        return [{'name': name, 'shown': name} for name in listed]
+    row = drugs.iloc[at]
+    name = str(row.iloc[0])
+    if asFile:
+        parts = (('gene', [(one['name'], one['shown']) for one in genes(genesHigh)],
+                  [(one['name'], one['shown']) for one in genes(genesLow)]),
+                 ('tf', [(name_, name_) for name_ in tfsHigh], [(name_, name_) for name_ in tfsLow]))
+        answer = HttpResponse(signatures.asFile(name, parts), content_type='text/csv')
+        answer['Content-Disposition'] = ('attachment; filename="%s_cluereg_profile.csv"'
+                                        % re.sub(r'[^A-Za-z0-9._-]+', '_', name))
+        return answer
+    facts = compoundFacts(drugs, at, name)
+    # The names of the query the visitor came from are marked in the profile: that overlap is what the
+    # result table scored.
+    kept, back = askedOf(request)
+    geneUp, geneDown = signatures.marks(kept, 'gene')
+    tfUp, tfDown = signatures.marks(kept, 'tf')
+    lists, from_, opposite = {}, {}, 0
+    for key, listed, up, down in (('genesHigh', genes(genesHigh), geneUp, geneDown),
+                                  ('genesLow', genes(genesLow), geneUp, geneDown),
+                                  ('tfsHigh', regulators(tfsHigh), tfUp, tfDown),
+                                  ('tfsLow', regulators(tfsLow), tfUp, tfDown)):
+        lists[key], from_[key], theOtherWay = signatures.mark(listed, up, down, high=key.endswith('High'))
+        opposite += theOtherWay
+    # The chart of the page: the four lists as bars, with the names of the query marked off in them.
+    order = (('genesHigh', 'Genes, high-targeted'), ('genesLow', 'Genes, low-targeted'),
+             ('tfsHigh', 'TFs, high-targeted'), ('tfsLow', 'TFs, low-targeted'))
+    chart = {'labels': [title for key, title in order],
+             'mine': [from_[key] for key, title in order] if back and sum(from_.values()) else None,
+             'rest': [len(lists[key]) - (from_[key] if back else 0) for key, title in order]}
+    return render(request, 'compound.html', dict(lists, chart=chart, **{
+        'found': True, 'typed': typed, 'name': name, 'shown': name[0].upper() + name[1:],
+        'page': '/drugs/%s_drug/' % name if name in pageCompounds() else None,
+        'facts': facts, 'profiles': _said(row, 'n_profiles'), 'cells': _said(row, 'n_cell_lines'),
+        'cluereg': CLUEREG, 'back': back, 'fromQuery': from_, 'marked': sum(from_.values()),
+        'opposite': opposite, 'same': sum(from_.values()) - opposite,
+        'overlap': 2 * opposite - sum(from_.values())}))
+
+
+def _said(row, column):
+    """A count of the compound table as a page says it, or None where CLUE has none."""
+    value = compounds.shown(row[column] if column in row.index else None)
+    return value.split('.')[0] if value else None
+
+
+def compoundProfileFile(request, typed):
+    return compoundProfile(request, typed, asFile=True)
+
+
+def compoundSearch(request):
+    """Where a visitor looks a compound up by name or by Broad identifier."""
+    typed = (request.GET.get('name') or '').strip()
+    if typed:
+        return redirect('/cluereg/compound/%s/' % urllib.parse.quote(typed, safe=''))
+    return redirect('/cluereg/')
+
 
 def pathways(request):
     gobp = Gobp.objects.all()
@@ -1511,7 +1729,8 @@ def analysis(request):
                      DrugResultUp: result['similar'], DrugResultDown: result['reverse'],
                      Drugcombsup: pairs(result['combup']), Drugcombsdown: pairs(result['combdown'])},
                      genesupin=stats[0], genesdownin=stats[1], genesup=stats[2], genesdown=stats[3], combin=combin,
-                     own=json.dumps(dict(result['own'], name=form.cleaned_data['ownname'].strip())) if own else '')
+                     own=json.dumps(dict(result['own'], name=form.cleaned_data['ownname'].strip())) if own else '',
+                     asked=signatures.asked(gene, sampleUp['Gene'], sampleDown['Gene']))
                  usage.increment(usage.GENE_SETS_ANALYZED)
                  if own:
                      usage.increment(usage.OWN_COMPOUNDS_SCORED)
@@ -1814,6 +2033,12 @@ _drugDatabase = {}
 _clueregNames = {}
 _pageCompounds = {}
 
+# How many names each database of CLUEreg holds: its matrix keeps them twice, targeted more and
+# targeted less, one half under the other.
+GENE_NAMES = 12282
+TF_NAMES = 644
+
+
 def drugDatabase(gene):
     """The drug matrix, the names of its rows and the drug list.  They are the same for every
     query, so read them from disk once per worker.  None of python's sparse libraries allow
@@ -1829,7 +2054,7 @@ def drugDatabase(gene):
             genNames      = pd.read_csv('src/cluereg/data/tfNames.csv',header=None) #'geneNames.csv'
         drugDF = pd.read_csv('src/cluereg/data/drugNamesAug.csv', header=0,index_col=0)
         # The cosine similarity is computed against the up and down halves added together.
-        half = 12282 if gene==1 else 644
+        half = GENE_NAMES if gene==1 else TF_NAMES
         _drugDatabase[gene] = (sparse_matrix, sparse_matrix[:half,:] + sparse_matrix[half:,:], genNames, drugDF)
     return _drugDatabase[gene]
 
@@ -1933,6 +2158,18 @@ def zScore(cosine, nulls):
         return None
     return round((cosine - float(np.mean(nulls))) / spread, 2)
 
+def compoundFacts(drugDF, place, name):
+    """What a result table says about a compound beside its scores: its Broad identifier, its structure
+    and its PubChem id.  CLUE writes -666 where it has no value, and the table shows nothing there; a
+    compound with a page of its own takes the identifier of that page (compounds.py)."""
+    row = drugDF.iloc[place]
+    return {'altid':            compounds.shown(row.iloc[1]),
+            'inchi_key_prefix': compounds.shown(row.iloc[5]),
+            'inchi_key':        compounds.shown(row.iloc[6]),
+            'canonical_smiles': compounds.shown(row.iloc[7]),
+            'pubchem_cid':      compounds.shown(pageCompounds().get(name, row.iloc[8]))}
+
+
 def clueregResults(gene,sampleUp,sampleDown,brd,max_display,combin,own=None):
     """The answer of a CLUEreg query as plain values, for its result pages and for the API.
 
@@ -1984,11 +2221,7 @@ def clueregResults(gene,sampleUp,sampleDown,brd,max_display,combin,own=None):
         pvalsUp.append(drug['pval'])
         drug['tval']    = round(np.sum( tvalUp[i,:] >= drug['cosine'] )/tvalUp.shape[1],4)
         drug['overlap'] = overlap[indSort[i]]
-        drug['altid']           =drugDF.iloc[indSort[i],1]
-        drug['inchi_key_prefix']=drugDF.iloc[indSort[i],5]
-        drug['inchi_key']       =drugDF.iloc[indSort[i],6]
-        drug['canonical_smiles']=drugDF.iloc[indSort[i],7]
-        drug['pubchem_cid']     =pageCompounds().get(currDrugName, drugDF.iloc[indSort[i],8])
+        drug.update(compoundFacts(drugDF, indSort[i], currDrugName))
         rowsUp.append(drug)
         drug = {}
         currDrugName = drugNames[indSort[-1-i]]
@@ -2000,11 +2233,7 @@ def clueregResults(gene,sampleUp,sampleDown,brd,max_display,combin,own=None):
         drug['tval']    = round(np.sum( tvalDown[i,:] <= drug['cosine'] )/tvalDown.shape[1],4)
         pvalsDown.append(drug['pval'])
         drug['overlap'] = overlap[indSort[-1-i]]
-        drug['altid']           =drugDF.iloc[indSort[-1-i],1]
-        drug['inchi_key_prefix']=drugDF.iloc[indSort[-1-i],5]
-        drug['inchi_key']       =drugDF.iloc[indSort[-1-i],6]
-        drug['canonical_smiles']=drugDF.iloc[indSort[-1-i],7]
-        drug['pubchem_cid']     =pageCompounds().get(currDrugName, drugDF.iloc[indSort[-1-i],8])
+        drug.update(compoundFacts(drugDF, indSort[-1-i], currDrugName))
         rowsDown.append(drug)
     # False discovery rate over every compound the query searched, not only the ones
     # it shows: take each compound's p-value, correct them together, and keep the ones

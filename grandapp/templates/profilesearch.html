@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% load static %}
+{% load humanize %}
+
+{% block title %}Genes and regulators | GRAND{% endblock %}
+
+{% block content %}
+<div class="col-12 offset-md-1 col-md-10 px-3 px-md-0 mt-4 mt-md-5 mb-5">
+  <h1 class="h3 mb-1">Genes and regulators</h1>
+  <p class="text-muted mb-4">One page per gene and per regulator: the tissues and cancers where it is targeted
+    most, where it is expressed most, the regulators it sits under or the genes it targets, and the compounds
+    that change its targeting.</p>
+
+  <form action="{% url 'profiles' %}" method="get" class="row g-2 align-items-center mb-4" autocomplete="off">
+    <div class="col-12 col-sm-5 col-md-4">
+      <input type="text" class="form-control" name="name" placeholder="TP53, ENSG00000141510, 7157" aria-label="Gene or regulator" autofocus>
+    </div>
+    <div class="col-7 col-sm-4 col-md-3">
+      <select class="form-select" name="which" aria-label="What to look up">
+        <option value="gene">as a gene</option>
+        <option value="tf">as a regulator</option>
+      </select>
+    </div>
+    <div class="col-5 col-sm-3 col-md-2">
+      <button type="submit" class="btn btn-primary w-100">Look up</button>
+    </div>
+  </form>
+
+  <div class="card mb-4">
+    <h5 class="card-header">What the pages read</h5>
+    <div class="card-body">
+      <p class="card-text">Names are read as the two analysis tools read them: symbols of today or of years ago,
+        Ensembl gene ids, transcripts, proteins, Entrez, HGNC, UniProt and RefSeq numbers, microarray probes, and
+        the dates a spreadsheet makes of a gene name. A gene has a page if it is in one of the aggregate networks;
+        a regulator has one if the motif prior of those networks has it.</p>
+      <p class="card-text mb-0">Examples:
+        <a href="/gene/TP53/" class="text-decoration-none">TP53</a>,
+        <a href="/gene/LZTFL1/" class="text-decoration-none">LZTFL1</a>,
+        <a href="/gene/ENSG00000141510/" class="text-decoration-none">ENSG00000141510</a>,
+        <a href="/tf/STAT1/" class="text-decoration-none">STAT1</a>,
+        <a href="/tf/GATA1/" class="text-decoration-none">GATA1</a>.
+      </p>
+    </div>
+  </div>
+
+  {% if regulators %}
+    <div class="card">
+      <h5 class="card-header">The {{ regulators|length|intcomma }} regulators</h5>
+      <div class="card-body">
+        <p class="card-text small text-muted">Every regulator the aggregate networks are built with.</p>
+        <p class="card-text small">
+          {% for name in regulators %}<a href="/tf/{{ name }}/" class="text-decoration-none">{{ name }}</a>{% if not forloop.last %} &middot; {% endif %}{% endfor %}
+        </p>
+      </div>
+    </div>
+  {% elif not built %}
+    <div class="card">
+      <div class="card-body">
+        <p class="card-text mb-0">The tables these pages read are not on this server yet. They are built by
+          <code>src/builddbDf/geneProfiles.py</code> from the networks in the bucket.</p>
+      </div>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}
