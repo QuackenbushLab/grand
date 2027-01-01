@@ -1199,6 +1199,19 @@ class NetworkPageScript(SimpleTestCase):
                 for name in set(re.findall(r"""getElementById\(["'](\w+)["']\)""", html)):
                     self.assertIn(name, ids, '%s, %s: %s' % (slug, state, name))
 
+    def test_the_script_of_the_comparison_page_finds_them_too(self):
+        states = {'as first shown': {}, 'a comparison asked for': {'netform': views.CompForm(dict(self.network, comp1='Liver', comp2='LIHC'), auto_id=True)},
+                  'targeting scores asked for': {'tarform': views.DiffTarForm(dict(self.targeting, comp11='Liver', comp22='LIHC', tfseltar='nosel'), auto_id=True), 'activetab': 'tar'}}
+        for state, shown in states.items():
+            html = loader.render_to_string('netcomp.html', views._netcompPage('1', **shown))
+            ids = set(re.findall(r'\bid="([^"]+)"', html))
+            fields = set(re.findall(r"formField\('(\w+)'\)", html))
+            self.assertEqual(fields, {'comp1', 'comp2', 'comp11', 'comp22', 'absval', 'brd'})
+            for name in fields:
+                self.assertEqual(len({name, 'id_' + name} & ids), 1, '%s: %s' % (state, name))
+            for name in set(re.findall(r"""getElementById\(["'](\w+)["']\)""", html)):
+                self.assertIn(name, ids, '%s: %s' % (state, name))
+
     def test_the_fields_of_a_submitted_form_have_their_bare_names(self):
         states = dict(self.states('mirnadragon'))
         shown = loader.render_to_string('networksagg.html', states['as first shown'])
