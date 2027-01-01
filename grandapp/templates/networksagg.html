@@ -563,11 +563,11 @@ Please click on the submit button after selecting the parameters to retrieve the
               <div class="row-4">
                 <canvas id="tftardiv" style="width:100%; height:400px;"></canvas>
               </div>
-              {% include 'partials/volcano.html' with found=genevolcano which='genevolcano' what='genes' half=volcanohalf nofamily=novolcano %}
+              {% include 'partials/volcano.html' with found=genevolcano which='genevolcano' what='genes' nofamily=novolcano %}
               <div class="row-4">
                 <canvas id="genetardiv" style="width:100%; height:400px;"></canvas>
               </div>
-              {% include 'partials/volcano.html' with found=tfvolcano which='tfvolcano' what=regulatorplural half=volcanohalf %}
+              {% include 'partials/volcano.html' with found=tfvolcano which='tfvolcano' what=regulatorplural %}
               </div>
             </div>
           </div>
@@ -906,7 +906,7 @@ window.tfvolcano = {% if tfvolcanojson %}JSON.parse("{{ tfvolcanojson|escapejs }
 
 
 <script src="{% static 'js/bartar.js' %}?v=1"></script>
-<script src="{% static 'js/volcano.js' %}?v=1"></script>
+<script src="{% static 'js/volcano.js' %}?v=2"></script>
 
 
 

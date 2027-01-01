@@ -44,7 +44,7 @@ class Network:
     regulators: str             # 'TF' or 'miRNA'
     version: int                # 1, or the next number for networks that were computed or labeled again
     version_date: str           # the day the files of this version were added to the bucket
-    history: list               # all its versions (`versions`), empty where this is the only one; not in the API
+    history: list               # all its versions and what changed with each (`versions`); not in the API
     motif: str                  # the regulation prior it was built from, in the words of priors.py, and the file
     motif_file: str
     ppi: str                    # the same for the PPI
@@ -212,11 +212,9 @@ def genotypeSpecific(entry):
     return entry.tool == 'EGRET'
 
 
-def versions(row, motif, ppi):
-    """All versions of the networks of an entry, the last one first: [{'version', 'date', 'motif', 'ppi'}].  `motif` and `ppi` are
-    the addresses of the priors of the last one; an earlier one had the same unless the history of the entry says otherwise."""
-    last = {'version': row.version, 'date': row.versionDate, 'motif': motif, 'ppi': ppi}
-    return [last] + [dict(last, **earlier) for earlier in row.history]
+def versions(row):
+    """All versions of the networks of an entry and what changed with each, the last one first; none where there is only one."""
+    return [{'version': row.version, 'date': row.versionDate, 'change': row.versionChange}] + row.history if row.history else []
 
 
 def built(entry, sex=None):
@@ -228,7 +226,7 @@ def built(entry, sex=None):
         if record and priors.path(address) not in record.files:         # the prior of the women
             address = priors.address(record.files[0])
         said.update({name: record and priors.words(record), name + '_file': address if record else None})
-    said['history'] = versions(row, said['motif_file'], said['ppi_file']) if row.history else []
+    said['history'] = versions(row)
     return said
 
 

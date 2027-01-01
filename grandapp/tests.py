@@ -1199,6 +1199,19 @@ class NetworkPageScript(SimpleTestCase):
                 for name in set(re.findall(r"""getElementById\(["'](\w+)["']\)""", html)):
                     self.assertIn(name, ids, '%s, %s: %s' % (slug, state, name))
 
+    def test_the_script_of_the_comparison_page_finds_them_too(self):
+        states = {'as first shown': {}, 'a comparison asked for': {'netform': views.CompForm(dict(self.network, comp1='Liver', comp2='LIHC'), auto_id=True)},
+                  'targeting scores asked for': {'tarform': views.DiffTarForm(dict(self.targeting, comp11='Liver', comp22='LIHC', tfseltar='nosel'), auto_id=True), 'activetab': 'tar'}}
+        for state, shown in states.items():
+            html = loader.render_to_string('netcomp.html', views._netcompPage('1', **shown))
+            ids = set(re.findall(r'\bid="([^"]+)"', html))
+            fields = set(re.findall(r"formField\('(\w+)'\)", html))
+            self.assertEqual(fields, {'comp1', 'comp2', 'comp11', 'comp22', 'absval', 'brd'})
+            for name in fields:
+                self.assertEqual(len({name, 'id_' + name} & ids), 1, '%s: %s' % (state, name))
+            for name in set(re.findall(r"""getElementById\(["'](\w+)["']\)""", html)):
+                self.assertIn(name, ids, '%s: %s' % (state, name))
+
     def test_the_fields_of_a_submitted_form_have_their_bare_names(self):
         states = dict(self.states('mirnadragon'))
         shown = loader.render_to_string('networksagg.html', states['as first shown'])
@@ -2161,13 +2174,13 @@ class TargetingVolcano(SimpleTestCase):
 
     def test_the_plot_draws_at_most_six_thousand_points_and_counts_the_rest(self):
         deviation = np.concatenate([np.linspace(-6, 6, 25000), np.array([40.0])])
-        drawn, every = targeting.thinned(deviation, 6000)
+        drawn = targeting.thinned(deviation, 6000)
         self.assertLessEqual(len(drawn), 6000)
         self.assertEqual(drawn[0], len(deviation) - 1)              # the one that deviates most is drawn
-        self.assertGreater(every, 1)
-        few, every = targeting.thinned(np.array([1.0, -2.0]), 6000)
+        self.assertGreater(len(drawn), 3000)                        # with a sample of the others
+        self.assertEqual(len(set(drawn.tolist())), len(drawn))
+        few = targeting.thinned(np.array([1.0, -2.0]), 6000)
         self.assertEqual(sorted(few.tolist()), [0, 1])
-        self.assertEqual(every, 1)
 
     def test_a_network_of_no_family_gets_no_plot(self):
         names = np.array(['A', 'B', 'C'])
@@ -2175,8 +2188,12 @@ class TargetingVolcano(SimpleTestCase):
         self.assertIsNone(targeting.plot(np.array([]), np.array([]), 'tissues/networks/Lung.csv'))
 
     def test_the_page_of_such_a_network_says_so_instead(self):
-        self.assertIn('no set of networks like it', views.NO_VOLCANO)
-        self.assertIn('novolcano', views.volcanoes(_frame(), 'cells/networks/ccle/ACH-000001.csv'))
+        page = views.volcanoes(_frame(), 'cells/networks/ccle/ACH-000001.csv')
+        self.assertTrue(page['novolcano'])
+        said = loader.render_to_string('partials/volcano.html', {'found': page['genevolcano'], 'nofamily': page['novolcano']})
+        self.assertIn('not available for this network', said)
+        self.assertNotIn('&lt;', said)
+        self.assertEqual(re.findall('href="([^"]+)"', said), ['/help/#targeting'])
 
     def test_what_the_canvas_is_given(self):
         found = views.volcanoes(_frame(), 'tissues/networks/Lung.csv')
@@ -2188,14 +2205,30 @@ class TargetingVolcano(SimpleTestCase):
             self.assertEqual(plot['about'], 'than in the 38 aggregate GTEx tissue networks')
             self.assertTrue(all(value >= 0 for value in plot['y']))
             self.assertEqual(json.loads(found['%svolcanojson' % side])['tested'], plot['tested'])
-        self.assertEqual(found['volcanohalf'], views.VOLCANO_POINTS // 2)
 
     def test_the_comparison_tab_subtracts_two_networks(self):
         found = views.volcanoes(_frame(), 'tissues/networks/Lung.csv',
                                 other=(_frame(shift=0.5), 'cancer/aggnets/networks/panda_LUAD.csv'))
-        self.assertEqual(found['genevolcano']['about'],
-                         'between the two networks, each of them against the networks of its own kind')
+        self.assertEqual(found['genevolcano']['about'], 'between the two networks')
         self.assertEqual(found['tfvolcano']['family'], 'the 26 aggregate TCGA cancer networks of 2021')
+
+    def test_the_line_under_a_plot(self):
+        line = lambda passing, tested, about, what: ' '.join(re.sub(r'<[^>]+>', '', loader.render_to_string('partials/volcano.html', {
+            'found': {'passing': passing, 'tested': tested, 'about': about}, 'which': 'genevolcano', 'what': what})).split())
+        self.assertEqual(line(78, 29375, 'between the two networks', 'genes'),
+                         '78 of the 29,375 genes are targeted differently between the two networks, with a corrected '
+                         'p-value (FDR) below 0.05. How it is computed.')
+        self.assertEqual(line(1, 644, 'than in the 38 aggregate GTEx tissue networks', 'TFs'),
+                         '1 of the 644 TFs is targeted differently than in the 38 aggregate GTEx tissue networks, with a '
+                         'corrected p-value (FDR) below 0.05. How it is computed.')
+
+    def test_the_title_and_the_legend(self):
+        with open(os.path.join(os.path.dirname(os.path.dirname(__file__)), 'static', 'js', 'volcano.js')) as handle:
+            shown = handle.read()
+        self.assertIn("text: 'Differentially targeted ' + what}", shown)
+        self.assertIn('return item.text !== EDGE;', shown)          # the legend names the two groups of points only
+        for gone in ('the rest', 'own kind', 'data.about'):
+            self.assertNotIn(gone, shown)
 
     def test_both_pages_draw_it(self):
         for page in ('networksagg.html', 'netcomp.html'):

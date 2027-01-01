@@ -2,12 +2,12 @@
 {% if found %}
 <div class="row-4">
   <div style="position:relative; height:400px;"><canvas id="{{ which }}"></canvas></div>
-  <p class="small text-muted px-3 mb-2">{{ found.passing|intcomma }} of the {{ found.tested|intcomma }} {{ what }} are
-    targeted differently {{ found.about }}, with a corrected P-value below 0.05.
-    {% if found.drawn < found.tested %}The {{ found.drawn|intcomma }} points drawn are the {{ half|intcomma }} that
-    differ most and one in {{ found.every }} of the others.{% endif %}
+  <p class="small text-muted px-3 mb-2">{{ found.passing|intcomma }} of the {{ found.tested|intcomma }} {{ what }}
+    {{ found.passing|pluralize:"is,are" }} targeted differently {{ found.about }}, with a corrected
+    <span class="text-nowrap">p-value (FDR)</span> below 0.05.
     <a href="/help/#targeting" class="text-decoration-none">How it is computed</a>.</p>
 </div>
 {% elif nofamily %}
-<p class="small text-muted px-3 mb-2">{{ nofamily }}</p>
+<p class="small text-muted px-3 mb-2">Differentially targeted genes are not available for this network.
+  The <a href="/help/#targeting" class="text-decoration-none">help page</a> lists the networks that have them.</p>
 {% endif %}

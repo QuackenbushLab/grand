@@ -580,11 +580,11 @@ Please click on the submit button after selecting the parameters to retrieve the
               <div class="row-4">
                 <canvas id="tftardiv" style="width:100%; height:400px;"></canvas>
               </div>
-              {% include 'partials/volcano.html' with found=genevolcano which='genevolcano' what='genes' half=volcanohalf %}
+              {% include 'partials/volcano.html' with found=genevolcano which='genevolcano' what='genes' %}
               <div class="row-4">
                 <canvas id="genetardiv" style="width:100%; height:400px;"></canvas>
               </div>
-              {% include 'partials/volcano.html' with found=tfvolcano which='tfvolcano' what='TFs' half=volcanohalf %}
+              {% include 'partials/volcano.html' with found=tfvolcano which='tfvolcano' what='TFs' %}
               </div>
             </div>
           </div>
@@ -841,68 +841,25 @@ $("#btnFetchTar").click(function() {
 <script src="{% static 'js/networksagg.js' %}?v=2"></script>
 
 <script>
-      document.getElementById('id_comp1').onchange = function() {
-        if ( document.getElementById('id_comp1').value==document.getElementById('id_comp2').value ){
-          $('#exampleModalnet').modal('show');
-          document.getElementById('btnFetch').disabled = true
-        }else{
-          document.getElementById('btnFetch').disabled = false
-        }
+  // A field of the form that was just submitted has its bare name as its id ("comp1"); a field of
+  // a form as the page first shows it has "id_" before the name ("id_comp1").
+  function formField(name){
+    return document.getElementById(name) || document.getElementById('id_' + name);
+  }
+  // A network is not compared with itself.
+  function twoNetworks(first, second, button){
+    first.onchange = second.onchange = function() {
+      button.disabled = first.value == second.value;
+      if(button.disabled){
+        $('#exampleModalnet').modal('show');
       }
-      document.getElementById('id_comp2').onchange = function() {
-        if ( document.getElementById('id_comp1').value==document.getElementById('id_comp2').value ){
-          $('#exampleModalnet').modal('show');
-          document.getElementById('btnFetch').disabled = true
-        }else{
-          document.getElementById('btnFetch').disabled = false
-        }
-      }
-
-      document.getElementById('id_comp11').onchange = function() {
-        if ( document.getElementById('id_comp11').value==document.getElementById('id_comp22').value ){
-          $('#exampleModalnet').modal('show');
-          document.getElementById('btnFetchTar').disabled = true
-        }else{
-          document.getElementById('btnFetchTar').disabled = false
-        }
-      }
-      document.getElementById('id_comp22').onchange = function() {
-        if ( document.getElementById('id_comp11').value==document.getElementById('id_comp22').value ){
-          $('#exampleModalnet').modal('show');
-          document.getElementById('btnFetchTar').disabled = true
-        }else{
-          document.getElementById('btnFetchTar').disabled = false
-        }
-      }
-
-      
-  if(document.getElementById('absval')==null){
-    if(slug.substr(0,3)=='ACH' || slug == 'mirnadragon' ){
-      document.getElementById('id_edgetargeting').disabled = true; 
-    }
-    if(slug == 'mirnadragon' ){
-      document.getElementById('id_tfgeneselclue_1').disabled = true; 
-      var element = document.getElementById("btnenrich");
-      element.classList.add("disabled");
-    }
-    document.getElementById('id_absval').onchange = function() {
-        document.getElementById('id_brd').checked = this.checked;
-
-    };
-  }else if(document.getElementById('id_absval')==null){
-    if(slug.substr(0,3)=='ACH' || slug == 'mirnadragon' ){
-      document.getElementById('edgetargeting').disabled = true; 
-      document.getElementById('tfgeneselclue_1').disabled = true; 
-    }
-    if(slug == 'mirnadragon' ){
-      document.getElementById('tfgeneselclue_1').disabled = true; 
-      var element = document.getElementById("btnenrich");
-      element.classList.add("disabled");
-    }
-    document.getElementById('absval').onchange = function() {
-        document.getElementById('brd').checked = this.checked;
     };
   }
+  twoNetworks(formField('comp1'), formField('comp2'), document.getElementById('btnFetch'));
+  twoNetworks(formField('comp11'), formField('comp22'), document.getElementById('btnFetchTar'));
+  formField('absval').onchange = function() {
+    formField('brd').checked = this.checked;
+  };
 </script>
 
 <script>
@@ -965,7 +922,7 @@ window.tfvolcano = {% if tfvolcanojson %}JSON.parse("{{ tfvolcanojson|escapejs }
 
 
 <script src="{% static 'js/bartar.js' %}?v=1"></script>
-<script src="{% static 'js/volcano.js' %}?v=1"></script>
+<script src="{% static 'js/volcano.js' %}?v=2"></script>
 
 
 

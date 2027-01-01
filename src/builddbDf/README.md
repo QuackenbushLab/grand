@@ -460,16 +460,18 @@ the name of the first one and goes into a folder named by the day it was made, a
     cells/motif/regMatCont2ProcessedEdges.csv
     cells/motif/2027-01-15/regMatCont2ProcessedEdges.csv
 
-The pages have one entry for each of them, with the last version, and a click on the version opens the earlier ones.
+The pages have one entry for each of them, with the last version. A click on the version opens its history, which says in
+one line what changed with each version.
 
 - A prior: add its record to `grandapp/priors.py`, with the next version and the name of the first file. The page of
   versions (`/priors/`), the pop-ups of the pages and the API (`ppiVersion`, `motifVersion`) read it there; a prior
   without a record says nothing.
-- A network: a migration gives its entry the address of the new file, the next `version` and its `versionDate`, and the
-  motif and the PPI it was made from. The version before it becomes the first item of the `history` of the entry, with its
-  `version`, its `date`, the address of its file (`network`) and, where they were others, its `motif` and its `ppi`.
-- A file of the Downloads page: change its address and its version in the table of the page, and put the version before it
-  into the `<details>` of the cell, as for the files that have one.
+- A network: a migration gives its entry the address of the new file, the motif and the PPI it was made from, the next
+  `version`, its `versionDate` and its `versionChange`: what changed, and whether the motif and the PPI did ("Corrected 31 of
+  the 10,701 gene names. Same motif and PPI."). The version before it becomes the first item of the `history` of the
+  entry, with its `version`, its `date`, its `change` and the address of its file (`network`).
+- A file of the Downloads page: change its address and its version in the table of the page, and add the month and what
+  changed to the `{% history %}` of the cell, as for the files that have one.
 
 `python manage.py check_versions` compares the records with the bucket: a prior by its ETag, an aggregate network by its
 date. It only reads.

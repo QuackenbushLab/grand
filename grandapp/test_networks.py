@@ -111,16 +111,11 @@ class TheList(FewNetworks):
         self.assertEqual((of['ACH-000019'].motif, of['ACH-000019'].motif_file, of['ACH-000019'].ppi, of['ACH-000019'].ppi_file), (None,) * 4)
 
     def test_the_history_of_a_network(self):
-        """All its versions, the last one first, where there are several: an earlier one had the same priors unless the entry says otherwise."""
+        """All its versions and what changed with each, the last one first, where there are several."""
         self.assertEqual({tuple(network.history) for network in networks.everything()}, {()})
-        motifs = [BUCKET + 'tissues/motif/MotifPriorGencode_p5%s.txt' % of for of in ('', '_female_PARonX')]
-        lung = entry(models.Cancerlanding, version=3, motif=motifs[0], motif2=motifs[1], ppi=BUCKET + 'tissues/ppi/ppi_Gencode_p5.txt',
-                     history=[{'version': 2, 'date': '2024-11'}, {'version': 1, 'date': '2021-01-26', 'ppi': BUCKET + 'tissues/ppi/tissues_ppi.txt'}])
-        for sex, motif in (('male', motifs[0]), ('female', motifs[1])):
-            self.assertEqual([tuple(one.values()) for one in networks.built(lung, sex)['history']],
-                             [(3, datetime.date(2024, 11, 29), motif, BUCKET + 'tissues/ppi/ppi_Gencode_p5.txt'),
-                              (2, '2024-11', motif, BUCKET + 'tissues/ppi/ppi_Gencode_p5.txt'),
-                              (1, '2021-01-26', motif, BUCKET + 'tissues/ppi/tissues_ppi.txt')])
+        before = [{'version': 2, 'date': '2024-11', 'change': 'PPI changed.'}, {'version': 1, 'date': '2021-01-26'}]
+        lung   = entry(models.Cancerlanding, version=3, versionChange='Motif changed.', history=before)
+        self.assertEqual(networks.built(lung)['history'], [{'version': 3, 'date': datetime.date(2024, 11, 29), 'change': 'Motif changed.'}] + before)
 
     def test_the_two_networks_of_a_sample_have_their_own_method_and_page(self):
         first, second = sorted((network for network in networks.everything() if network.sample == 'TCGA-AA-1'), key=lambda network: network.software)
