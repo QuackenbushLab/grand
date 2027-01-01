@@ -5,9 +5,12 @@
     {% priorsource tissue 'ppi' %}    the link to the database a prior was made from; its pop-up says which version
     {% precision tissue %}            S or D, the precision the tool was run with
     {% version tissue %}              the cell of the version of the networks; its pop-up says which motif and PPI they were
-                                      built from, and a click on it opens the earlier versions
+                                      built from, and a click on it opens the version history
+    {% history '2027-03' 'Same as version 2, with gene symbols.' '2026-12' 'Computed again.' '2021-01' %}
+                                      the version history of a file
 """
 import datetime
+import itertools
 import re
 
 from django import template
@@ -103,7 +106,15 @@ def underscores(name):
 @register.inclusion_tag('partials/versioncell.html')
 def version(entry):
     return {'entry': entry, 'added': month(entry.versionDate, '%b %Y') if entry.versionDate else '', 'built': '<br>'.join(built(entry)),
-            'versions': networks.versions(entry, entry.motif, entry.ppi) if entry.history else [], 'targets': ofTargets(entry)}
+            'versions': networks.versions(entry)}
+
+
+@register.inclusion_tag('partials/history.html')
+def history(*told):
+    """The versions of a file of the Downloads page, the last one first: the month of each and what changed with it, and the month
+    of the first."""
+    versions = list(itertools.zip_longest(told[::2], told[1::2]))
+    return {'versions': [{'version': len(versions) - place, 'date': month, 'change': change} for place, (month, change) in enumerate(versions)]}
 
 
 @register.simple_tag

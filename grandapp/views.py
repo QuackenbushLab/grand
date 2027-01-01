@@ -1211,7 +1211,7 @@ def owntaragg(request,slug):
 
 def drug(request):
     drugslanding = Druglanding.objects.all()
-    data = serializers.serialize("json", drugslanding)
+    data = serializers.serialize("json", drugslanding, fields=('drug', 'nsamples', 'avgtftar', 'avggenetar'))  # for the chart
     return render(request, 'drugs.html', {'data':data})
 
 def druglanding(request):

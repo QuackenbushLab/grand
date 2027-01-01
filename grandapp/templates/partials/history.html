@@ -1,7 +1,7 @@
-{% load entries %}{% comment %}The versions of a network with what each was built from, the last one first: `versions` from networks.versions, and `targets` for a network of miRNAs.{% endcomment %}
+{% load entries %}{% comment %}The version history of a network or of a file, the last version first: `versions` from networks.versions or from the tag {% history %}.{% endcomment %}
 <div class="history"><table class="table table-sm small mb-0">
-  <thead><tr><th scope="col">Version</th><th scope="col">{% if targets %}miRNA targets{% else %}Motif{% endif %}</th><th scope="col">PPI</th></tr></thead>
+  <thead><tr><th scope="col">Version</th><th scope="col">What changed</th></tr></thead>
   <tbody>{% for one in versions %}
-    <tr><td class="text-nowrap">{% dated one.version one.date %}{% if one.network %} <a href="{{ one.network }}" title="Version {{ one.version }}"><i class="fas fa-download"></i></a>{% endif %}</td><td>{% networkprior one.motif %}</td><td>{% networkprior one.ppi %}</td></tr>{% endfor %}
+    <tr><td class="text-nowrap">{% dated one.version one.date %}{% if one.network %} <a href="{{ one.network }}" title="Version {{ one.version }}"><i class="fas fa-download"></i></a>{% endif %}</td><td>{{ one.change|default:"First version" }}</td></tr>{% endfor %}
   </tbody>
 </table></div>

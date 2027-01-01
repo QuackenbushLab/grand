@@ -60,8 +60,11 @@ class Celllanding(models.Model):
     # labeled again are the next version (src/builddbDf/README.md, "Versions").
     version   = models.IntegerField(default=1)
     versionDate = models.DateField(null=True, blank=True)
-    # The versions before it, the last one first, each with its day (or its month, where only that is known) and with what
-    # was not the same as now: [{"version": 1, "date": "2021-01-26"}], and "network", "motif" or "ppi" with an address.
+    # What changed with this version, in one line: "Corrected 31 of the 10,701 gene names. Same motif and PPI."
+    versionChange = models.CharField(max_length=200, default='', blank=True)
+    # The versions before it, the last one first, each with its day (or its month, where only that is known), what changed
+    # with it and the address of its file: [{"version": 2, "date": "2026-12-18", "change": "...", "network": "..."},
+    # {"version": 1, "date": "2021-01"}].  The first one has no change.
     history   = models.JSONField(default=list, blank=True)
 
 class Egret(models.Model):
@@ -161,6 +164,7 @@ class Druglanding(models.Model):
     precision = models.CharField(max_length=1, default='S')     # as in Celllanding
     version   = models.IntegerField(default=1)                  # as in Celllanding
     versionDate = models.DateField(null=True, blank=True)
+    versionChange = models.CharField(max_length=200, default='', blank=True)
     history   = models.JSONField(default=list, blank=True)
 
 class DrugResultUp(models.Model):
@@ -332,6 +336,7 @@ class Tissuelanding(models.Model):
     precision = models.CharField(max_length=1, default='D')     # as in Celllanding
     version   = models.IntegerField(default=1)                  # as in Celllanding
     versionDate = models.DateField(null=True, blank=True)
+    versionChange = models.CharField(max_length=200, default='', blank=True)
     history   = models.JSONField(default=list, blank=True)
 
 
@@ -568,6 +573,7 @@ class Cancerlanding(models.Model):
     precision = models.CharField(max_length=1, default='D')     # as in Celllanding
     version   = models.IntegerField(default=1)                  # as in Celllanding
     versionDate = models.DateField(null=True, blank=True)
+    versionChange = models.CharField(max_length=200, default='', blank=True)
     history   = models.JSONField(default=list, blank=True)
     # The link of a second publication.
     refs3     = models.CharField(max_length=200, default='#')

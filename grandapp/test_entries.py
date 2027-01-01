@@ -126,18 +126,15 @@ class Versions(SimpleTestCase):
 
     def test_the_history_in_the_table(self):
         """One entry for a network: its version is a button, and the versions it opens wait in the cell."""
-        _, tag = self.said(tool='PUMA', reg='miRNA', version=2, motif=BUCKET + 'tissues/motif/tissue_TargetScan_prior.txt', ppi='-', history=[{'version': 1, 'date': '2021-01-26'}])
+        _, tag = self.said(tool='PUMA', reg='miRNA', version=2, versionChange='Corrected the genes. Same miRNA targets.', motif=BUCKET + 'tissues/motif/tissue_TargetScan_prior.txt', ppi='-',
+                           history=[{'version': 1, 'date': '2021-01-26'}])
         self.assertRegex(tag, r'^<td [^>]*><button type="button" class="versions" aria-expanded="false"[^>]*>2</button><br><small [^>]*>Dec 2026</small>\s*<template>')
-        self.assertEqual(self.rows(tag), [['Version', 'miRNA targets', 'PPI'], ['2 · December 2026', 'TargetScan release 7.1, discrete', 'none'],
-                                          ['1 · January 2021', 'TargetScan release 7.1, discrete', 'none']])
+        self.assertEqual(self.rows(tag), [['Version', 'What changed'], ['2 · December 2026', 'Corrected the genes. Same miRNA targets.'], ['1 · January 2021', 'First version']])
 
-    def test_an_earlier_version_with_other_priors_and_its_own_file(self):
-        _, tag = self.said(models.Celllanding, tool='LIONESS', reg='TF', version=3, motif=priors.address('netbooks/netZooPy/Building_a_regulation_prior_network/regMatCont2.csv'), ppi=BUCKET + 'optPANDA/ppi/ppi_complete.txt',
-                           history=[{'version': 2, 'date': '2026-11', 'network': BUCKET + 'cells/2026-11-02/network.csv'},
-                                    {'version': 1, 'date': '2021-03-25', 'motif': BUCKET + 'cells/motif/regMatCont2ProcessedEdges.csv', 'ppi': ''}])
-        self.assertEqual(self.rows(tag)[1:], [['3 · December 2026', 'CIS-BP build 1.94d, continuous, version 2', 'STRING version 11.0'],
-                                              ['2 · November 2026', 'CIS-BP build 1.94d, continuous, version 2', 'STRING version 11.0'],
-                                              ['1 · March 2021', 'CIS-BP build 1.94d, continuous, version 1 (version 2 is available)', 'none']])
+    def test_an_earlier_version_with_its_own_file(self):
+        _, tag = self.said(models.Celllanding, tool='LIONESS', version=3, versionChange='Motif changed to version 2. Same PPI.', motif='', ppi='',
+                           history=[{'version': 2, 'date': '2026-11', 'change': 'Gene symbols updated.', 'network': BUCKET + 'cells/2026-11-02/network.csv'}, {'version': 1, 'date': '2021-03-25'}])
+        self.assertEqual(self.rows(tag)[1:], [['3 · December 2026', 'Motif changed to version 2. Same PPI.'], ['2 · November 2026', 'Gene symbols updated.'], ['1 · March 2021', 'First version']])
         self.assertEqual(re.findall(r'<a href="([^"]*network.csv)"', tag), [BUCKET + 'cells/2026-11-02/network.csv'])
 
     def test_a_motif_with_a_newer_version(self):
@@ -162,14 +159,14 @@ class Versions(SimpleTestCase):
         with mock.patch.object(networks, 'ofPage', return_value=network):
             page = loader.render_to_string('networksagg.html', views._networkPage('ACC', views.mapObjectkey('ACC')))
             network.version, network.version_date = 2, '2027-01-15'
-            network.history = networks.versions(models.Celllanding(version=2, versionDate=datetime.date(2027, 1, 15), history=[{'version': 1, 'date': '2021-03-25'}]), network.motif_file, None)
+            network.history = networks.versions(models.Celllanding(version=2, versionDate=datetime.date(2027, 1, 15), versionChange='Gene names corrected.', history=[{'version': 1, 'date': '2021-03-25'}]))
             later = loader.render_to_string('networksagg.html', views._networkPage('ACC', views.mapObjectkey('ACC')))
         lines = ['Version: 1 · March 2021', '<a href="/priors/#regMatCont2ProcessedEdges" class="text-decoration-none">CIS-BP build 1.94d, continuous, version 1</a> (version 2 is available)', 'PPI: none']
         for line in lines:                          # in both tabs
             self.assertEqual(page.count(line), 2, line)
         self.assertNotIn('class="versions"', page)
         self.assertEqual(later.count('<summary>Version: <span class="versions">2 · January 2027</span></summary>'), 2)
-        self.assertEqual([row[0] for row in self.rows(later)], ['Version', '2 · January 2027', '1 · March 2021'])
+        self.assertEqual(self.rows(later), [['Version', 'What changed'], ['2 · January 2027', 'Gene names corrected.'], ['1 · March 2021', 'First version']])
 
     def test_the_page_of_the_priors(self):
         use = collections.defaultdict(collections.Counter, {priors.PRIORS['cells/motif/regMatCont2ProcessedEdges.csv']: collections.Counter(CCLE=1375)})
@@ -200,8 +197,15 @@ class Versions(SimpleTestCase):
     def test_the_downloads_page_has_the_version_of_each_file(self):
         text = read('grandapp', 'templates', 'downloads.html')
         rows = [row for row in re.findall(r'<tr>.*?</tr>', text, re.S) if '<th' not in row]
-        day = r'[A-Z][a-z]{2} 20\d\d'
-        self.assertEqual(len(rows), len(re.findall(r'<td class="text-nowrap">(?:1 · %s|<details class="versioned"><summary><span class="versions">2 · %s</span></summary>1 · %s</details>)</td>\s*<td><a href=' % (day, day, day), text)))
+        for row in rows:
+            version, month, year, _, told = re.search(r'<td class="text-nowrap">(?:<button type="button" class="versions" aria-expanded="false">)?(\d) · ([A-Z][a-z]{2}) (20\d\d)(</button><template>\{% history (.*?) %\}</template>)?</td>\s*<td><a href=', row).groups()
+            months = re.findall(r"'(20\d\d-\d\d)'", told or '')
+            # Its history starts with the month of the cell, has one for each version and says what changed with each but the first.
+            self.assertEqual(len(months), int(version) if int(version) > 1 else 0, row)
+            self.assertEqual(months[:1], [datetime.datetime.strptime(month + year, '%b%Y').strftime('%Y-%m')] if months else [], row)
+            self.assertEqual(len(re.findall("'[A-Z][^']*[.]'", told or '')), max(len(months) - 1, 0), row)
+        tag = template.Template("{% load entries %}{% history '2027-03' 'Gene symbols.' '2026-12' 'Computed again.' '2021-01' %}").render(template.Context())
+        self.assertEqual(self.rows(tag)[1:], [['3 · March 2027', 'Gene symbols.'], ['2 · December 2026', 'Computed again.'], ['1 · January 2021', 'First version']])
 
     def test_the_check_of_the_files(self):
         """It is satisfied with the files of the records, and names one that was written over."""
