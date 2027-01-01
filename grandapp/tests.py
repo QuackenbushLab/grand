@@ -2188,8 +2188,12 @@ class TargetingVolcano(SimpleTestCase):
         self.assertIsNone(targeting.plot(np.array([]), np.array([]), 'tissues/networks/Lung.csv'))
 
     def test_the_page_of_such_a_network_says_so_instead(self):
-        self.assertIn('no set of networks like it', views.NO_VOLCANO)
-        self.assertIn('novolcano', views.volcanoes(_frame(), 'cells/networks/ccle/ACH-000001.csv'))
+        page = views.volcanoes(_frame(), 'cells/networks/ccle/ACH-000001.csv')
+        self.assertTrue(page['novolcano'])
+        said = loader.render_to_string('partials/volcano.html', {'found': page['genevolcano'], 'nofamily': page['novolcano']})
+        self.assertIn('not available for this network', said)
+        self.assertNotIn('&lt;', said)
+        self.assertEqual(re.findall('href="([^"]+)"', said), ['/help/#targeting'])
 
     def test_what_the_canvas_is_given(self):
         found = views.volcanoes(_frame(), 'tissues/networks/Lung.csv')
