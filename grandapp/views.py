@@ -2392,7 +2392,7 @@ def buildNxGraph(nodes,edges,brd):
     nodes['value']=list(nodesbs.values())
     return nodes
 
-# How many points a volcano plot draws, and what the page says about the ones it leaves out.
+# How many points a volcano plot draws at most, and what the page says where there is no plot.
 VOLCANO_POINTS = 6000
 NO_VOLCANO = ('This network has no set of networks like it to be compared with, so the plot of targeting '
               'differences is only drawn for the aggregate tissue, cancer and PUMA networks. The '
@@ -2420,7 +2420,6 @@ def volcanoes(df, key, other=None):
     except Exception as problem:      # a plot is never worth a page that does not open
         print('GRAND: no volcano for %s: %s' % (key, str(problem)[:300]), file=sys.stderr)
         return {}
-    page['volcanohalf'] = VOLCANO_POINTS // 2
     if not page.get('genevolcano') and not page.get('tfvolcano'):
         page['novolcano'] = NO_VOLCANO
     return page

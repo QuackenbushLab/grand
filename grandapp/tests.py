@@ -2161,13 +2161,13 @@ class TargetingVolcano(SimpleTestCase):
 
     def test_the_plot_draws_at_most_six_thousand_points_and_counts_the_rest(self):
         deviation = np.concatenate([np.linspace(-6, 6, 25000), np.array([40.0])])
-        drawn, every = targeting.thinned(deviation, 6000)
+        drawn = targeting.thinned(deviation, 6000)
         self.assertLessEqual(len(drawn), 6000)
         self.assertEqual(drawn[0], len(deviation) - 1)              # the one that deviates most is drawn
-        self.assertGreater(every, 1)
-        few, every = targeting.thinned(np.array([1.0, -2.0]), 6000)
+        self.assertGreater(len(drawn), 3000)                        # with a sample of the others
+        self.assertEqual(len(set(drawn.tolist())), len(drawn))
+        few = targeting.thinned(np.array([1.0, -2.0]), 6000)
         self.assertEqual(sorted(few.tolist()), [0, 1])
-        self.assertEqual(every, 1)
 
     def test_a_network_of_no_family_gets_no_plot(self):
         names = np.array(['A', 'B', 'C'])
@@ -2188,14 +2188,30 @@ class TargetingVolcano(SimpleTestCase):
             self.assertEqual(plot['about'], 'than in the 38 aggregate GTEx tissue networks')
             self.assertTrue(all(value >= 0 for value in plot['y']))
             self.assertEqual(json.loads(found['%svolcanojson' % side])['tested'], plot['tested'])
-        self.assertEqual(found['volcanohalf'], views.VOLCANO_POINTS // 2)
 
     def test_the_comparison_tab_subtracts_two_networks(self):
         found = views.volcanoes(_frame(), 'tissues/networks/Lung.csv',
                                 other=(_frame(shift=0.5), 'cancer/aggnets/networks/panda_LUAD.csv'))
-        self.assertEqual(found['genevolcano']['about'],
-                         'between the two networks, each of them against the networks of its own kind')
+        self.assertEqual(found['genevolcano']['about'], 'between the two networks')
         self.assertEqual(found['tfvolcano']['family'], 'the 26 aggregate TCGA cancer networks of 2021')
+
+    def test_the_line_under_a_plot(self):
+        line = lambda passing, tested, about, what: ' '.join(re.sub(r'<[^>]+>', '', loader.render_to_string('partials/volcano.html', {
+            'found': {'passing': passing, 'tested': tested, 'about': about}, 'which': 'genevolcano', 'what': what})).split())
+        self.assertEqual(line(78, 29375, 'between the two networks', 'genes'),
+                         '78 of the 29,375 genes are targeted differently between the two networks, with a corrected '
+                         'p-value (FDR) below 0.05. How it is computed.')
+        self.assertEqual(line(1, 644, 'than in the 38 aggregate GTEx tissue networks', 'TFs'),
+                         '1 of the 644 TFs is targeted differently than in the 38 aggregate GTEx tissue networks, with a '
+                         'corrected p-value (FDR) below 0.05. How it is computed.')
+
+    def test_the_title_and_the_legend(self):
+        with open(os.path.join(os.path.dirname(os.path.dirname(__file__)), 'static', 'js', 'volcano.js')) as handle:
+            shown = handle.read()
+        self.assertIn("text: 'Differentially targeted ' + what}", shown)
+        self.assertIn('return item.text !== EDGE;', shown)          # the legend names the two groups of points only
+        for gone in ('the rest', 'own kind', 'data.about'):
+            self.assertNotIn(gone, shown)
 
     def test_both_pages_draw_it(self):
         for page in ('networksagg.html', 'netcomp.html'):

@@ -142,8 +142,8 @@ def plot(names, sums, key, how='gene', symbols=None, other=None, most=6000):
     difference between the two, each measured against its own family.
     most: the most points to draw; the rest of the names are tested and counted but not drawn.
 
-    Returns {'family', 'name', 'x', 'y', 'tested', 'drawn', 'every', 'passing', 'most'}: the names,
-    the difference in targeting, and -log10 of the corrected P-value, ready for the canvas.
+    Returns {'family', 'about', 'name', 'x', 'y', 'tested', 'passing', 'most'}: the names, the
+    difference in targeting, and -log10 of the corrected P-value, ready for the canvas.
     """
     family = familyOf(key)
     if family is None or not len(names):
@@ -170,35 +170,32 @@ def plot(names, sums, key, how='gene', symbols=None, other=None, most=6000):
         deviation = (otherDifference[at] / otherSpread[at] - deviation[kept]) / np.sqrt(2.0)
         freedom, family = min(freedom, otherFreedom), otherFamily
     pvalues, qvalues = tested(deviation, freedom)
-    drawn, every = thinned(deviation, most)
+    drawn = thinned(deviation, most)
     shown = names[drawn]
     if symbols is not None and len(shown) and str(shown[0])[:4] == 'ENSG':
         shown = np.asarray(symbols(shown))
     these = FAMILIES[family] % len(reference()['%s|networks' % family])
     return {'family': these,
-            'about': ('between the two networks, each of them against the networks of its own kind'
-                      if other is not None else 'than in ' + these),
+            'about': 'between the two networks' if other is not None else 'than in ' + these,
             'name': shown.tolist(),
             'x': [round(float(value), 3) for value in difference[drawn]],
             'y': [round(float(-np.log10(max(value, 1e-300))), 3) for value in qvalues[drawn]],
             'tested': int(len(deviation)),
-            'drawn': int(len(drawn)),
-            'every': int(every),
             'passing': int((qvalues < 0.05).sum()),
             'most': round(float(np.max(np.abs(deviation))), 2) if len(deviation) else 0.0}
 
 
 def thinned(deviation, most):
-    """Which points a plot of this many names draws, and how thinly the rest are sampled.
+    """Which points a plot of this many names draws.
 
     Everything is drawn while the names are few.  Beyond that, half the places go to the names that
     deviate most, which carry what the plot is about, and the other half to every n-th of the rest in
-    that same order, so that the cloud in the middle keeps its shape and its edges.  The page says how
-    many of the names are drawn."""
+    that same order, so that the cloud in the middle keeps its shape and its edges.  The help page says
+    so, and the counts under a plot are of all the names."""
     order = np.argsort(-np.abs(np.asarray(deviation, dtype=float)))
     if len(order) <= most:
-        return order, 1
+        return order
     half = most // 2
     rest = order[half:]
     every = int(np.ceil(len(rest) / float(most - half)))
-    return np.concatenate([order[:half], rest[::every]]), every
+    return np.concatenate([order[:half], rest[::every]])

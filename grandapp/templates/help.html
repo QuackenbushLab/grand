@@ -283,12 +283,15 @@
     <code>d</code> divided by the standard deviation of <code>z(g)</code> over those same networks, with the degrees of
     freedom the set leaves, and the correction is that of Benjamini and Hochberg over all the genes tested. The network of
     the page is left out of the mean and of the standard deviation, so that it is never compared with itself. In the network
-    comparison tab, the plot shows the difference between the two networks, each of them measured against the networks of
-    its own kind, which gives a spread of <code>sqrt(2)</code>.</p>
+    comparison tab, <code>d</code> is computed for both networks, and the plot shows <code>d</code> of network 2 minus
+    <code>d</code> of network 1. For the t-test, each <code>d</code> is first divided by its standard deviation, and the
+    difference between the two is divided by <code>sqrt(2)</code>.</p>
     <p align="justify">The networks of a set share their motif and PPI priors, so their targeting is close and a small
-    difference can reach a low p-value; the x axis says how large the difference is. The plot draws at most 6,000 points,
-    the 3,000 that differ most and a regular sample of the others, and says underneath how many genes or TFs were tested. A
-    network with no set like it, a single sample, an uploaded network or a drug network, gets no plot.</p>
+    difference can reach a low p-value; the x axis says how large the difference is. Genes with a corrected p-value below
+    0.05 are in green, TFs in blue, and the others are in gray. When more than 6,000 genes were tested, the plot draws the
+    3,000 with the lowest p-values and an even sample of the others, so that the page stays fast. The numbers under the plot
+    count all of them. A network with no set like it, a single sample, an uploaded network or a drug network, gets no
+    plot.</p>
 
     <h4 class="text-primary" id="profiles">Genes and regulators</h4>
     <p align="justify">Every gene of the aggregate networks has a page of its own, and so does every regulator they are
