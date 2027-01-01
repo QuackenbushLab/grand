@@ -608,12 +608,15 @@ def _named(files):
     return list({file.rsplit('/', 1)[1]: priors.address(file) for file in reversed(files)}.items())[::-1]
 
 def priorslist(request):
-    """The motif priors and the PPI networks of the database, with their versions."""
-    def rows(records):
-        return [{'prior': record, 'files': _named(record.files),
-                 'source': priors.sourceName(record.source), 'anchor': priors.anchor(record), 'use': _priorUse()[record].most_common()}
-                for record in records]
-    return render(request, 'priors.html', {'motifs': rows(priors.MOTIFS), 'targets': rows(priors.TARGETS), 'ppis': rows(priors.PPIS)})
+    """The motif priors and the PPI networks of the database: one entry for each, which opens its earlier versions.  The entry has
+    the networks that were built from any of them."""
+    def row(record, others=()):
+        return {'prior': record, 'files': _named(record.files), 'source': priors.sourceName(record.source), 'anchor': priors.anchor(record),
+                'use': [(data, number, one.version if one in others else None) for one in (record, *others) for data, number in _priorUse()[one].most_common()]}
+    def entries(records):
+        for last, *earlier in (priors.versions(record)[::-1] for record in records if record.version == 1):
+            yield [row(last, earlier)] + [row(one) for one in earlier]
+    return render(request, 'priors.html', {'motifs': entries(priors.MOTIFS), 'targets': entries(priors.TARGETS), 'ppis': entries(priors.PPIS)})
 
 def cell(request):
     cells = Cell.objects.all()

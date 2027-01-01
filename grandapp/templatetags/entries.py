@@ -4,7 +4,8 @@
     {% filter methodsofrows %}        the same in the rows between it and {% endfilter %} that describe a file
     {% priorsource tissue 'ppi' %}    the link to the database a prior was made from; its pop-up says which version
     {% precision tissue %}            S or D, the precision the tool was run with
-    {% version tissue %}              the version of the networks; its pop-up says which motif and PPI they were built from
+    {% version tissue %}              the cell of the version of the networks; its pop-up says which motif and PPI they were
+                                      built from, and a click on it opens the earlier versions
 """
 import datetime
 import re
@@ -14,7 +15,7 @@ from django.urls import reverse
 from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
 
-from grandapp import filelabels, priors
+from grandapp import filelabels, networks, priors
 
 register = template.Library()
 
@@ -65,9 +66,20 @@ def precision(entry):
     return format_html('<span class="badge rounded-pill bg-{}">{}</span>', 'success' if entry.precision == 'S' else 'primary', entry.precision)
 
 
-def dated(version, day, month='%B'):
+def month(day, form='%B %Y'):
+    """'December 2026' for a date, or for the text of a day or of a month: '2026-12-18', '2026-12'."""
+    return datetime.date.fromisoformat(str(day)[:7] + '-01').strftime(form)
+
+
+@register.simple_tag
+def dated(version, day):
     """'2 · December 2026'."""
-    return ' · '.join([str(version)] + ([day.strftime(month + ' %Y')] if day else []))
+    return ' · '.join([str(version)] + ([month(day)] if day else []))
+
+
+def ofTargets(entry):
+    """Whether the regulation prior of an entry is one of miRNA targets."""
+    return filelabels.regulator(entry) == 'miRNA' and priors.motif(entry) is not None
 
 
 def built(entry):
@@ -78,7 +90,7 @@ def built(entry):
         said += ', one for men and one for women'
     if motif and priors.newer(motif):
         said += ' (version %d is available)' % priors.newer(motif).version
-    return ['%s: %s' % ('miRNA targets' if filelabels.regulator(entry) == 'miRNA' and motif else 'Motif', said),
+    return ['%s: %s' % ('miRNA targets' if ofTargets(entry) else 'Motif', said),
             'PPI: %s' % priors.words(priors.prior(entry.ppi))]
 
 
@@ -88,19 +100,10 @@ def underscores(name):
     return format_html_join(mark_safe('_<wbr>'), '{}', ((part,) for part in name.split('_')))
 
 
-@register.simple_tag
+@register.inclusion_tag('partials/versioncell.html')
 def version(entry):
-    return format_html(
-        '<a href="{}" class="text-decoration-none" data-bs-toggle="popover" data-bs-trigger="hover" data-bs-placement="top"'
-        ' data-bs-animation="false" data-bs-html="true" title="Version {}" data-bs-content="{}">{}</a>{}',
-        reverse('priors'), dated(entry.version, entry.versionDate), '<br>'.join(built(entry)), entry.version,
-        format_html('<br><small class="text-muted text-nowrap">{}</small>', entry.versionDate.strftime('%b %Y')) if entry.versionDate else '')
-
-
-@register.simple_tag
-def networkversion(network):
-    """'2 · December 2026' for a network of networks.py."""
-    return dated(network.version, network.version_date and datetime.date.fromisoformat(network.version_date))
+    return {'entry': entry, 'added': month(entry.versionDate, '%b %Y') if entry.versionDate else '', 'built': '<br>'.join(built(entry)),
+            'versions': networks.versions(entry, entry.motif, entry.ppi) if entry.history else [], 'targets': ofTargets(entry)}
 
 
 @register.simple_tag

@@ -526,7 +526,7 @@ class LungSets(SimpleTestCase):
             for key, name in self.scripts['lungTargetingTables'].FILES.items():
                 tables[name % sex] = (key, sex)
         with open(os.path.join(os.path.dirname(__file__), 'templates', 'downloads.html')) as handle:
-            rows = re.findall(r'<td>([^<]*gene indegrees[^<]*)</td>\s*<td>([^<]*)</td>\s*<td>([^<]*)</td>\s*<td>(\d+)\*(\d+)</td>\s*<td>\d+ MB</td>\s*<td[^<>]*>[12] · [^<]*</td>\s*<td><a href="([^"]*)"',
+            rows = re.findall(r'<td>([^<]*gene indegrees[^<]*)</td>\s*<td>([^<]*)</td>\s*<td>([^<]*)</td>\s*<td>(\d+)\*(\d+)</td>\s*<td>\d+ MB</td>\s*<td class="text-nowrap">.*</td>\s*<td><a href="([^"]*)"',
                               handle.read())
         self.assertEqual(sorted(row[1] for row in rows), sorted(tables))
         with open(os.path.join(self.data, '0284_lung_entries.json')) as handle:

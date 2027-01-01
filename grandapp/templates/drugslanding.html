@@ -158,7 +158,7 @@
                       data-bs-animation="false"
                       data-bs-placement="top"
                       title="Network version"
-                      data-bs-content="The version of the network and when it was added. Hover over the version to see the motif and the PPI used to build it.">
+                      data-bs-content="The version of the network and when it was added. Hover over the version to see the motif and the PPI used to build it. Click on it to see the earlier versions.">
                     </i></th>
                     <th scope="col">Precision<br><i class="far fa-question-circle"
                       data-bs-toggle="popover"
@@ -186,7 +186,7 @@
                     <td>{{ drug.tfs }}</td>
                     <td data-step="13" data-intro="The Connectivity Map project sequenced 1000 genes using the L1000 technology, however an additional set of genes were inferred using machine learning. This set can be accessed here." ><a href="/genes" class="text-decoration-none">{{ drug.genes }}</a></td>
                     <td data-step="15" data-intro="Clicking samples shows the individual experiments done using this small molecule (different doses and cell lines)." ><a href="#carddrug" class="text-decoration-none">{{ drug.samples }}</a> </td>
-                    <td>{% version drug %}</td>
+                    {% version drug %}
                     <td data-step="14" data-intro="Since we had to build gene regulatory networks for large number of experiments (~170k), we used single precision computation to speedup the process." >{% precision drug %}</td>
 		    <td><a href="#" data-bs-toggle="modal" data-bs-target="#publication" aria-label="Publication"><i class="fas fa-book"></i></a></td>
                     </tr>

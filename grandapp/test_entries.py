@@ -19,6 +19,7 @@ import re
 from unittest import mock
 
 import pandas as pd
+from django import template
 from django.conf import settings
 from django.core.management import CommandError, call_command
 from django.template import loader
@@ -106,8 +107,8 @@ class Versions(SimpleTestCase):
     day = datetime.date(2026, 12, 18)
 
     def said(self, model=models.Tissuelanding, **fields):
-        """What the pop-up of an entry says, line by line."""
-        tag = entries.version(model(versionDate=self.day, **fields))
+        """What the pop-up of an entry says, line by line, and the cell."""
+        tag = template.Template('{% load entries %}{% version entry %}').render(template.Context({'entry': model(versionDate=self.day, **fields)})).strip()
         self.assertIn('data-bs-toggle="popover" data-bs-trigger="hover"', tag)
         return html.unescape(re.search(r'data-bs-content="([^"]*)"', tag)[1]).split('<br>'), tag
 
@@ -115,7 +116,29 @@ class Versions(SimpleTestCase):
         lines, tag = self.said(tool='PANDA', reg='TF', version=2, motif=BUCKET + 'tissues/motif/tissues_motif.txt', ppi=BUCKET + 'tissues/ppi/tissues_ppi.txt')
         self.assertEqual(lines, ['Motif: CIS-BP, downloaded on July 7, 2015, discrete', 'PPI: STRING version 10.0'])
         self.assertIn('title="Version 2 · December 2026"', tag)
-        self.assertRegex(tag, r'<a href="/priors/"[^>]*>2</a><br><small [^>]*>Dec 2026</small>$')
+        self.assertRegex(tag, r'^<td data-order="2" data-search="2 Dec 2026"><a href="/priors/"[^>]*>2</a><br><small [^>]*>Dec 2026</small></td>$')
+        self.assertNotIn('<template>', tag)
+
+    def rows(self, text):
+        """The rows of the history in a text: the words of their cells."""
+        return [[' '.join(html.unescape(re.sub(r'<[^>]+>', ' ', cell)).split()) for cell in re.findall(r'<t[hd][ >].*?</t[hd]>', row, re.S)]
+                for row in re.findall(r'<tr>.*?</tr>', re.search(r'<div class="history">(.*?)</div>', text, re.S)[1], re.S)]
+
+    def test_the_history_in_the_table(self):
+        """One entry for a network: its version is a button, and the versions it opens wait in the cell."""
+        _, tag = self.said(tool='PUMA', reg='miRNA', version=2, motif=BUCKET + 'tissues/motif/tissue_TargetScan_prior.txt', ppi='-', history=[{'version': 1, 'date': '2021-01-26'}])
+        self.assertRegex(tag, r'^<td [^>]*><button type="button" class="versions" aria-expanded="false"[^>]*>2</button><br><small [^>]*>Dec 2026</small>\s*<template>')
+        self.assertEqual(self.rows(tag), [['Version', 'miRNA targets', 'PPI'], ['2 · December 2026', 'TargetScan release 7.1, discrete', 'none'],
+                                          ['1 · January 2021', 'TargetScan release 7.1, discrete', 'none']])
+
+    def test_an_earlier_version_with_other_priors_and_its_own_file(self):
+        _, tag = self.said(models.Celllanding, tool='LIONESS', reg='TF', version=3, motif=priors.address('netbooks/netZooPy/Building_a_regulation_prior_network/regMatCont2.csv'), ppi=BUCKET + 'optPANDA/ppi/ppi_complete.txt',
+                           history=[{'version': 2, 'date': '2026-11', 'network': BUCKET + 'cells/2026-11-02/network.csv'},
+                                    {'version': 1, 'date': '2021-03-25', 'motif': BUCKET + 'cells/motif/regMatCont2ProcessedEdges.csv', 'ppi': ''}])
+        self.assertEqual(self.rows(tag)[1:], [['3 · December 2026', 'CIS-BP build 1.94d, continuous, version 2', 'STRING version 11.0'],
+                                              ['2 · November 2026', 'CIS-BP build 1.94d, continuous, version 2', 'STRING version 11.0'],
+                                              ['1 · March 2021', 'CIS-BP build 1.94d, continuous, version 1 (version 2 is available)', 'none']])
+        self.assertEqual(re.findall(r'<a href="([^"]*network.csv)"', tag), [BUCKET + 'cells/2026-11-02/network.csv'])
 
     def test_a_motif_with_a_newer_version(self):
         lines, _ = self.said(models.Celllanding, tool='LIONESS', reg='TF', motif=BUCKET + 'cells/motif/regMatCont2ProcessedEdges.csv', ppi=BUCKET + 'optPANDA/ppi/ppi_complete.txt')
@@ -132,24 +155,38 @@ class Versions(SimpleTestCase):
     def test_every_table_has_the_column(self):
         for page, tables in (('tissueslanding', 1), ('cancerlanding', 1), ('celllanding', 2), ('drugslanding', 1)):
             text = read('grandapp', 'templates', page + '.html')
-            self.assertEqual((len(re.findall(r'<th scope="col">Version<br>', text)), len(re.findall(r'<td>\{% version \w+ %\}</td>', text))), (tables, tables), page)
+            self.assertEqual((len(re.findall(r'<th scope="col">Version<br>', text)), len(re.findall(r'(?m)^ *\{% version \w+ %\}$', text))), (tables, tables), page)
 
     def test_the_page_of_a_network(self):
-        network = mock.Mock(regulators='TF', version=1, version_date='2021-03-25', motif_file=BUCKET + 'cells/motif/regMatCont2ProcessedEdges.csv', ppi_file=None)
+        network = mock.Mock(targets=False, version=1, version_date='2021-03-25', history=[], motif_file=BUCKET + 'cells/motif/regMatCont2ProcessedEdges.csv', ppi_file=None)
         with mock.patch.object(networks, 'ofPage', return_value=network):
             page = loader.render_to_string('networksagg.html', views._networkPage('ACC', views.mapObjectkey('ACC')))
+            network.version, network.version_date = 2, '2027-01-15'
+            network.history = networks.versions(models.Celllanding(version=2, versionDate=datetime.date(2027, 1, 15), history=[{'version': 1, 'date': '2021-03-25'}]), network.motif_file, None)
+            later = loader.render_to_string('networksagg.html', views._networkPage('ACC', views.mapObjectkey('ACC')))
         lines = ['Version: 1 · March 2021', '<a href="/priors/#regMatCont2ProcessedEdges" class="text-decoration-none">CIS-BP build 1.94d, continuous, version 1</a> (version 2 is available)', 'PPI: none']
         for line in lines:                          # in both tabs
             self.assertEqual(page.count(line), 2, line)
+        self.assertNotIn('class="versions"', page)
+        self.assertEqual(later.count('<summary>Version: <span class="versions">2 · January 2027</span></summary>'), 2)
+        self.assertEqual([row[0] for row in self.rows(later)], ['Version', '2 · January 2027', '1 · March 2021'])
 
     def test_the_page_of_the_priors(self):
         use = collections.defaultdict(collections.Counter, {priors.PRIORS['cells/motif/regMatCont2ProcessedEdges.csv']: collections.Counter(CCLE=1375)})
         with mock.patch.object(views, '_priorUse', return_value=use):
             page = self.client.get('/priors/').content.decode()
-        rows = {anchor: ' '.join(html.unescape(re.sub(r'<[^>]+>', ' ', row.replace('<wbr>', ''))).split()) for anchor, row in re.findall(r'<tr id="([^"]+)">(.*?)</tr>', page, re.S)}
-        self.assertEqual(sorted(rows), sorted(priors.anchor(record) for record in priors.MOTIFS + priors.TARGETS + priors.PPIS))
+        found = re.findall(r'<tr id="([^"]+)"([^>]*)>(.*?)</tr>', page, re.S)
+        rows = {anchor: ' '.join(html.unescape(re.sub(r'<[^>]+>', ' ', row.replace('<wbr>', ''))).split()) for anchor, _, row in found}
+        every = priors.MOTIFS + priors.TARGETS + priors.PPIS
+        self.assertEqual(sorted(rows), sorted(priors.anchor(record) for record in every))
         self.assertEqual(rows['regMatCont2ProcessedEdges'], 'regMatCont2ProcessedEdges.csv Scaled from 0 to 1 1 · March 2021 CIS-BP build 1.94d Continuous 1,149 38,723 symbols CCLE (1,375)')
-        self.assertRegex(rows['regMatCont2-v2'], '2 · December 2026 .* None$')
+        self.assertRegex(rows['regMatCont2-v2'], r'2 · December 2026 .* CCLE \(1,375 with version 1\)$')
+        self.assertRegex(rows['regMatPval1e3-v2'], '2 · December 2026 .* None$')
+        # One row for each prior; its earlier versions are hidden in the rows below it, and its version is the button that opens them.
+        self.assertEqual([anchor for anchor, hidden, _ in found if not hidden], [priors.anchor(priors.versions(record)[-1]) for record in every if record.version == 1])
+        self.assertEqual({anchor: found[place - 1][0] for place, (anchor, hidden, _) in enumerate(found) if hidden == ' class="earlier" hidden'},
+                         {priors.anchor(record): priors.anchor(priors.newer(record)) for record in every if priors.newer(record)})
+        self.assertEqual([anchor for anchor, _, row in found if 'class="versions"' in row], [priors.anchor(record) for record in every if record.version > 1])
         for file in priors.PRIORS:
             self.assertIn(file.rsplit('/', 1)[1], page.replace('<wbr>', ''))
 
@@ -163,7 +200,8 @@ class Versions(SimpleTestCase):
     def test_the_downloads_page_has_the_version_of_each_file(self):
         text = read('grandapp', 'templates', 'downloads.html')
         rows = [row for row in re.findall(r'<tr>.*?</tr>', text, re.S) if '<th' not in row]
-        self.assertEqual(len(rows), len(re.findall(r'<td class="text-nowrap">[12] · [A-Z][a-z]+ 20\d\d</td>\s*<td><a href=', text)))
+        day = r'[A-Z][a-z]{2} 20\d\d'
+        self.assertEqual(len(rows), len(re.findall(r'<td class="text-nowrap">(?:1 · %s|<details class="versioned"><summary><span class="versions">2 · %s</span></summary>1 · %s</details>)</td>\s*<td><a href=' % (day, day, day), text)))
 
     def test_the_check_of_the_files(self):
         """It is satisfied with the files of the records, and names one that was written over."""

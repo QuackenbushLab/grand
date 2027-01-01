@@ -1,4 +1,4 @@
-{% load humanize entries %}{% comment %}The rows of the page of priors: `rows` from views.priorslist, and `regulators`, the word for them.  A PPI has no genes.{% endcomment %}
+{% load humanize entries %}{% comment %}A table of the page of priors: `entries` from views.priorslist, each the rows of its versions, the last one first, and `regulators`, the word for them.  A PPI has no genes.  The rows of the earlier versions are hidden until a click on the version (js/versions.js).{% endcomment %}
 <div class="table-responsive table-scroll">
 <table class="table table-hover align-middle small">
   <thead>
@@ -13,17 +13,17 @@
     </tr>
   </thead>
   <tbody>
-    {% for row in rows %}
-    <tr id="{{ row.anchor }}">
+    {% for entry in entries %}{% for row in entry %}
+    <tr id="{{ row.anchor }}"{% if not forloop.first %} class="earlier" hidden{% endif %}>
       <td style="min-width: 14rem">{% for name, address in row.files %}<a href="{{ address }}" class="text-decoration-none">{{ name|underscores }}</a>{% if not forloop.last %}<br>{% endif %}{% endfor %}{% if row.prior.note %}<br><span class="text-muted">{{ row.prior.note }}</span>{% endif %}</td>
-      <td class="text-nowrap">{{ row.prior.version }} · {{ row.prior.added|date:"F Y" }}</td>
+      <td class="text-nowrap">{% if forloop.first and not forloop.last %}<button type="button" class="versions" aria-expanded="false">{% dated row.prior.version row.prior.added %}</button>{% else %}{% dated row.prior.version row.prior.added %}{% endif %}</td>
       <td style="min-width: 8rem"><a href="{{ row.prior.source.address }}" class="text-decoration-none" target="_blank">{{ row.source }}</a></td>
       {% if genes %}<td>{{ row.prior.weights }}</td>{% endif %}
       <td>{{ row.prior.regulators|intcomma }}</td>
       {% if genes %}<td class="text-nowrap">{{ row.prior.genes|intcomma }} {{ row.prior.ids }}</td>{% endif %}
-      <td>{% for data, networks in row.use %}{{ data }} ({{ networks|intcomma }}{% if data == 'Connectivity Map' %} compounds{% endif %}){% if not forloop.last %}, {% endif %}{% empty %}None{% endfor %}</td>
+      <td>{% for data, networks, version in row.use %}{{ data }} ({{ networks|intcomma }}{% if data == 'Connectivity Map' %} compounds{% endif %}{% if version %} with version {{ version }}{% endif %}){% if not forloop.last %}, {% endif %}{% empty %}None{% endfor %}</td>
     </tr>
-    {% endfor %}
+    {% endfor %}{% endfor %}
   </tbody>
 </table>
 </div>

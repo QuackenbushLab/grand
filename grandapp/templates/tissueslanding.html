@@ -125,7 +125,7 @@
                       data-bs-animation="false"
                       data-bs-placement="top"
                       title="Network version"
-                      data-bs-content="The version of the network and when it was added. Hover over the version to see the motif and the PPI used to build it.">
+                      data-bs-content="The version of the network and when it was added. Hover over the version to see the motif and the PPI used to build it. Click on it to see the earlier versions.">
                     </i></th>
                     <th scope="col">Precision<br><i class="far fa-question-circle"
                             data-bs-toggle="popover"
@@ -169,7 +169,7 @@
                           {% else %}
                             <td><a href="{{ tissue.cardtissue }}" class="text-decoration-none">{{ tissue.samples }}</a></td>
                           {% endif %}
-                          <td>{% version tissue %}</td>
+                          {% version tissue %}
                           <td>{% precision tissue %}</td>
                           {% if tissue.tool == 'PANDA-LIONESS' %}
                           <td><a href="#"><i class="fas fa-book" data-bs-toggle="modal" data-bs-target="#exampleModal-{{ forloop.counter }}"></i></a>{% if tissue.refs2 and tissue.refs2 != '#' %}<a href="{{ tissue.refs2 }}" target="_blank"><i class="fas fa-book"></i></a>{% endif %}</td>

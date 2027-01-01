@@ -60,6 +60,9 @@ class Celllanding(models.Model):
     # labeled again are the next version (src/builddbDf/README.md, "Versions").
     version   = models.IntegerField(default=1)
     versionDate = models.DateField(null=True, blank=True)
+    # The versions before it, the last one first, each with its day (or its month, where only that is known) and with what
+    # was not the same as now: [{"version": 1, "date": "2021-01-26"}], and "network", "motif" or "ppi" with an address.
+    history   = models.JSONField(default=list, blank=True)
 
 class Egret(models.Model):
     sample    = models.CharField(max_length=200)
@@ -158,6 +161,7 @@ class Druglanding(models.Model):
     precision = models.CharField(max_length=1, default='S')     # as in Celllanding
     version   = models.IntegerField(default=1)                  # as in Celllanding
     versionDate = models.DateField(null=True, blank=True)
+    history   = models.JSONField(default=list, blank=True)
 
 class DrugResultUp(models.Model):
     idd       = models.IntegerField(default=0)
@@ -328,6 +332,7 @@ class Tissuelanding(models.Model):
     precision = models.CharField(max_length=1, default='D')     # as in Celllanding
     version   = models.IntegerField(default=1)                  # as in Celllanding
     versionDate = models.DateField(null=True, blank=True)
+    history   = models.JSONField(default=list, blank=True)
 
 
 class TissueTar(models.Model):
@@ -563,6 +568,7 @@ class Cancerlanding(models.Model):
     precision = models.CharField(max_length=1, default='D')     # as in Celllanding
     version   = models.IntegerField(default=1)                  # as in Celllanding
     versionDate = models.DateField(null=True, blank=True)
+    history   = models.JSONField(default=list, blank=True)
     # The link of a second publication.
     refs3     = models.CharField(max_length=200, default='#')
 

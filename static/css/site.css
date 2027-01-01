@@ -93,6 +93,20 @@
 /* Tables: js/responsive.js puts each of them in such a box, where it scrolls sideways if it is wider than the page */
 .table-scroll { clear: both; position: relative; width: 100%; overflow-x: auto; }
 
+/* The version of an entry, where a click opens the earlier ones (js/versions.js) */
+.versions { padding: .15rem .3rem; margin: -.15rem -.3rem; border: 0; background: none; color: #0d6efd; font: inherit; white-space: nowrap; cursor: pointer; }
+.versions::after { content: ""; display: inline-block; margin-left: .35em; vertical-align: .15em; border: .3em solid transparent; border-top-color: currentColor; border-bottom: 0; }
+.versions[aria-expanded="true"]::after, .versioned[open] .versions::after { transform: rotate(180deg); }
+.versioned > summary { list-style: none; }
+.versioned > summary::-webkit-details-marker { display: none; }
+.earlier { --bs-table-bg: #f8f9fa; }
+tr.earlier > td:first-child { padding-left: 2rem; }
+/* They stay in view in a table that is wider than the page */
+.history { position: sticky; left: .5rem; width: fit-content; max-width: calc(100vw - 6rem); }
+.versioned > .history { margin: .5rem auto; }
+/* The row that a link leads to */
+tr:target > * { background-color: #e7f1ff; }
+
 /* A touch screen has no pointer to put on a question mark. Safari passes a tap on to an element only if it looks
    like something to click on. */
 @media (hover: none) {

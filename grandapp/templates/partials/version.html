@@ -1,5 +1,8 @@
 {% load entries %}{% if network %}{% comment %}What the page of a network says of its version (networks.ofPage).{% endcomment %}
-<p class="card-text">Version: {% networkversion network %}</p>
-<p class="card-text">{% if network.regulators == 'miRNA' and network.motif %}miRNA targets{% else %}Motif{% endif %}: {% networkprior network.motif_file %}</p>
+{% if network.history %}<details class="versioned mb-3">
+  <summary>Version: <span class="versions">{% dated network.version network.version_date %}</span></summary>
+  {% include 'partials/history.html' with versions=network.history targets=network.targets %}
+</details>{% else %}<p class="card-text">Version: {% dated network.version network.version_date %}</p>{% endif %}
+<p class="card-text">{% if network.targets %}miRNA targets{% else %}Motif{% endif %}: {% networkprior network.motif_file %}</p>
 <p class="card-text">PPI: {% networkprior network.ppi_file %}</p>
 {% endif %}
